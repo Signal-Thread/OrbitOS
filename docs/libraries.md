@@ -1,7 +1,7 @@
 # SignalThread.Orbit
 
-The Star Citizen readers in OrbitOS are a library with no app dependency that other .NET developers can use, packed
-for NuGet from `src/SignalThread.Orbit`:
+The Star Citizen readers in OrbitOS are a library with no app dependency that other .NET developers can use. It is in
+`src/SignalThread.Orbit` and packed for NuGet, but not on nuget.org yet:
 
 | Namespace | What it is |
 |---|---|
@@ -10,7 +10,9 @@ for NuGet from `src/SignalThread.Orbit`:
 
 Licence: `MIT AND LicenseRef-StarCitizen-Developer-Terms`. **SignalThread.Orbit is unofficial and independent. It is
 neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.** The name uses our own brand, never
-"Star Citizen" or "RSI" (Developer Terms s.3). Quick start: [the package's README](../src/SignalThread.Orbit/README.md).
+"Star Citizen" or "RSI" (Developer Terms s.3). How to use it, from source for now, is on the
+[wiki](https://github.com/Signal-Thread/OrbitOS/wiki/Getting-started), and the [package's README](../src/SignalThread.Orbit/README.md)
+has a short version.
 
 `src/StarCitizen.Community` (Wiki and UEX clients) is not published: the Star Citizen Wiki API's terms don't
 allow commercial use, which doesn't fit an openly licensed package.
@@ -69,6 +71,21 @@ game. This is a plain-language summary for orientation, not legal advice; the fu
 
 Only the schemas and generated code carry these terms, and our own code is MIT. The two ship in one assembly
 though, so in practice the rules above apply to every application that uses SignalThread.Orbit.
+
+## Documentation
+
+The guides and the API reference are on the [wiki](https://github.com/Signal-Thread/OrbitOS/wiki). Don't edit them there: the guides are the
+files in [`docs/wiki`](wiki), and the reference is written from the doc comments. `.github/workflows/wiki.yml` builds and
+link-checks the pages on a pull request, and publishes them when the change reaches `main`. A public member without a doc
+comment fails the build. To build the pages locally into `artifacts/wiki`:
+
+```sh
+dotnet publish src/SignalThread.Orbit -c Release -o artifacts/lib
+dotnet run tools/BuildWiki.cs -- artifacts/lib/SignalThread.Orbit.dll docs/wiki artifacts/wiki https://github.com/Signal-Thread/OrbitOS/wiki
+```
+
+The wiki has to exist before the workflow can publish to it: turn on **Settings → General → Features → Wikis**, then save a
+first page on the wiki tab. The workflow replaces it.
 
 ## Errors
 

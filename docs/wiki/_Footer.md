@@ -1,0 +1,1 @@
+Published from [`docs/wiki`](https://github.com/Signal-Thread/OrbitOS/tree/main/docs/wiki) and the code's doc comments. Change those with a pull request: edits made here are overwritten. This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.

@@ -1,6 +1,8 @@
 namespace SignalThread.Orbit.Telemetry;
 
 /// <summary>A 0..max reading (health, oxygen, hunger...). <see cref="Fraction"/> is 0..1, or null when max is 0.</summary>
+/// <param name="Current">The current reading.</param>
+/// <param name="Max">The reading when full; 0 when the game sent no maximum.</param>
 public readonly record struct ScGauge(float Current, float Max)
 {
     /// <summary>Current / Max, clamped to 0..1; null when the game sent no max.</summary>
@@ -11,6 +13,15 @@ public readonly record struct ScGauge(float Current, float Max)
 /// Which of the vehicle's power groups are switched on, as the telemetry reports them. Every member is
 /// false when the frame carried no power state at all; see <see cref="ScVehicle.PowerGroups"/>.
 /// </summary>
+/// <param name="Powerplants">Power plants.</param>
+/// <param name="Engines">Engines.</param>
+/// <param name="Weapons">Weapons.</param>
+/// <param name="Coolers">Coolers.</param>
+/// <param name="LifeSupport">Life support.</param>
+/// <param name="GravityGenerators">Gravity generators.</param>
+/// <param name="Sensors">Sensors.</param>
+/// <param name="ShieldGenerators">Shield generators.</param>
+/// <param name="ShieldEmitters">Shield emitters.</param>
 public sealed record ScPowerGroups(
     bool Powerplants,
     bool Engines,

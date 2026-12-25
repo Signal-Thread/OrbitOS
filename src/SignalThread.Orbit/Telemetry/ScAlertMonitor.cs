@@ -64,6 +64,9 @@ public enum ScAlertKind
 }
 
 /// <summary>One raised alert: what it is, a sentence to show or speak, and whether it is urgent.</summary>
+/// <param name="Kind">What the alert is about.</param>
+/// <param name="Text">A sentence to show or speak.</param>
+/// <param name="Critical">True for an alert that needs attention at once.</param>
 public sealed record ScAlert(ScAlertKind Kind, string Text, bool Critical);
 
 /// <summary>

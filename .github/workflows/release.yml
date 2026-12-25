@@ -166,7 +166,7 @@ jobs:
             echo
             echo "This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games."
             echo
-            echo "**Privacy:** What OrbitOS reads from the game stays on your computer unless you turn on online lookups or Discord presence. Crash reports and usage statistics are separate choices, off until you agree, and never include anything from the game. [Full privacy policy](https://signal-thread.github.io/OrbitOS/privacy.html)."
+            echo "**Privacy:** The game's telemetry and Game.log stay on your computer unless you turn on online lookups or Discord presence. Crash reports and usage statistics are separate choices, off until you agree, and never include anything from the game. [Full privacy policy](https://signal-thread.github.io/OrbitOS/privacy.html)."
             echo
             echo "**Support and privacy questions:** <support@signal-and-thread.com>"
           } > release-notes.md

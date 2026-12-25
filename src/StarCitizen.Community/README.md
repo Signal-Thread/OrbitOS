@@ -1,7 +1,7 @@
 # StarCitizen.Community (experimental)
 
 Read-only .NET clients for two fan-run Star Citizen data services, plus pure helpers over their data.
-No dependency on EDNexus. Nothing here touches the game.
+No dependency on OrbitOS. Nothing here touches the game.
 
 | Type | Purpose |
 |---|---|
@@ -10,7 +10,7 @@ No dependency on EDNexus. Nothing here touches the game.
 | `Uex.UexTradeAdvisor` | `BestRoutes(prices, cargoScu, budget, top)` ranks single-hop buy→sell runs; `BestOreSellTerminals(prices, ore, top, scu)` for mining |
 | `Uex.UexRoutePlanner` | `Plan(prices, terminals, request)` chains trades from a location until they loop |
 
-Shared behaviour: per-request timeout (15 s wiki, 20 s UEX), body-size cap, `User-Agent: EDNexus` (no user,
+Shared behaviour: per-request timeout (15 s wiki, 20 s UEX), body-size cap, `User-Agent: OrbitOS` (no user,
 machine or version details), in-memory cache of successful answers only (24 h wiki specs; 10 min UEX prices;
 6 h UEX terminals/commodities/refinery yields). No public method throws for network, HTTP or JSON problems: they return
 null / an empty list. Only cancelling the caller's own token throws. Nothing is logged.

@@ -102,7 +102,7 @@ public class UexClientTests
         Assert.Equal(4, rows.Count);
         var req = Assert.Single(handler.Requests);
         Assert.Equal("https://api.uexcorp.uk/2.0/commodities_prices?commodity_name=Quantanium", req.RequestUri!.AbsoluteUri);
-        Assert.Equal("EDNexus", req.Headers.UserAgent.ToString());
+        Assert.Equal("OrbitOS", req.Headers.UserAgent.ToString());
         Assert.Null(req.Headers.Authorization);
 
         clock.Now += TimeSpan.FromMinutes(9);

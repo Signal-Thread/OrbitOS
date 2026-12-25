@@ -19,22 +19,22 @@ body:
     id: area
     attributes:
       label: Area
-      options: [engine, ui, colonisation, market, routes, exobio, overlay, infra]
+      options: [engine, ui, telemetry, game-log, trade, mining-salvage, overlay, infra]
     validations:
       required: true
   - type: textarea
     id: context
     attributes:
       label: Context & background
-      description: Why this matters, relevant journal events, links to related issues.
+      description: Why this matters, relevant telemetry fields or Game.log lines, links to related issues.
   - type: textarea
     id: entrypoints
     attributes:
       label: Entry points
       description: Files / classes to start from and where new code should live.
       placeholder: |
-        - src/EDNexus.Core/... (new service)
-        - Reads CommanderState; only StateTracker mutates state
+        - src/OrbitOS.App/... (new card)
+        - src/SignalThread.Orbit/GameLog/... (new event)
     validations:
       required: true
   - type: textarea
@@ -53,8 +53,8 @@ body:
       description: Exact commands / steps the agent must run to prove it works.
       value: |
         ```sh
-        dotnet build EDNexus.slnx
-        dotnet run --project src/EDNexus.Cli -- --once
+        dotnet build OrbitOS.slnx
+        dotnet test --solution OrbitOS.slnx
         ```
     validations:
       required: true

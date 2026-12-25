@@ -1,6 +1,7 @@
 # ADR 0001: Split Elite Dangerous and Star Citizen into two apps
 
-- Status: accepted (defaults chosen 2026-12-20; names are easy to change, see "Renaming")
+- Status: accepted, changed in part by [ADR 0002](0002-orbitos-in-its-own-repository.md) (repo layout, release cadence). Written in the EDNexus repository, whose issue numbers it uses.
+- Defaults chosen 2026-12-20; names are easy to change, see "Renaming"
 - Issue: #403, epic #402
 
 ## Context

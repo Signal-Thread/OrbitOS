@@ -17,8 +17,8 @@ public sealed class GameActionsGuardTests
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "EDNexus.slnx"))) dir = dir.Parent;
-        return dir?.FullName ?? throw new InvalidOperationException("EDNexus.slnx not found above the test output.");
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "OrbitOS.slnx"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("OrbitOS.slnx not found above the test output.");
     }
 
     private static List<(string File, SyntaxNode Root)> AppSources()

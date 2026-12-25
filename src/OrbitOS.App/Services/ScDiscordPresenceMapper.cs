@@ -58,7 +58,7 @@ public static class ScDiscordPresenceMapper
 
     /// <summary>The button every presence carries: where to get OrbitOS.</summary>
     public static readonly DiscordPresenceButton GetOrbitOSButton =
-        new("Get OrbitOS", $"https://github.com/{AppIdentity.DefaultRepository}/releases");
+        new("Get OrbitOS", $"https://github.com/{OrbitOSApp.Identity.Repository}/releases");
 
     // An art asset of the application above.
     private const string LargeImageKey = "orbitos_logo";

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OrbitOS: companion app for Star Citizen</title>
+<meta name="description" content="Free companion app for Star Citizen: live ship status, alerts, trade routes, mining and salvage, contracts and earnings on one dashboard. Windows and Linux.">
+<link rel="canonical" href="https://signal-thread.github.io/OrbitOS/">
+<meta name="theme-color" content="#04070B">
+<link rel="icon" type="image/svg+xml" href="assets/logo/orbitos-icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OrbitOS">
+<meta property="og:title" content="OrbitOS: companion app for Star Citizen">
+<meta property="og:description" content="Free companion app for Star Citizen: live ship status, alerts, trade routes, mining and salvage, contracts and earnings on one dashboard. Windows and Linux.">
+<meta property="og:url" content="https://signal-thread.github.io/OrbitOS/">
+<meta property="og:image" content="https://signal-thread.github.io/OrbitOS/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The OrbitOS logo above its dashboard. Unofficial companion app for Star Citizen.">
+<meta name="twitter:card" content="summary_large_image">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "OrbitOS",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Windows 10 or later, Linux",
+      "description": "Free companion app for Star Citizen: live ship status, alerts, trade routes, mining and salvage, contracts and earnings on one dashboard. Windows and Linux. This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.",
+      "url": "https://signal-thread.github.io/OrbitOS/",
+      "downloadUrl": "https://github.com/Signal-Thread/OrbitOS/releases/latest",
+      "image": "https://signal-thread.github.io/OrbitOS/assets/og-image.png",
+      "license": "https://opensource.org/license/mit",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Signal & Thread",
+        "url": "https://github.com/Signal-Thread"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is OrbitOS free?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes, with every feature. There is no account to create, and the source code is on GitHub."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it read the game’s memory or change the game?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. It reads the telemetry service that Star Citizen itself offers on your computer, and the Game.log file the game writes. There is no memory reading, no injection and no packet capture."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What do I need?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Star Citizen 5.0 or later with Game Telemetry turned on, and 64-bit Windows 10 (1607) or later, or Linux."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does it press buttons in the game for me?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Only if you turn on the Action pad, and only when you click one of its buttons. Telemetry, alerts and timers never trigger a game action."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What data leaves my computer?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nothing from the game, unless you turn on online lookups (the ship’s class name) or Discord presence. Crash reports and usage statistics are separate choices, off until you agree, and never include game data. The privacy policy lists everything."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What can’t it show?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Cargo, coordinates and reputation. Neither the telemetry nor Game.log reports them."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "I have OrbitOS 1.4 or older. Do I need to do anything?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. OrbitOS used to be released together with EDNexus, our Elite Dangerous app, and those versions still get their next update from there. You can also run the newest installer over the old version."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #04070B; --panel: #0B121B; --border: #1A2A3D;
+    --text: #E3EDF8; --muted: #8FA3BA; --accent: #2E9BFF; --accent-bright: #7CC1FF;
+  }
+  * { box-sizing: border-box; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: "Segoe UI", Inter, Arial, sans-serif; line-height: 1.6; }
+  a { color: var(--accent-bright); }
+  :focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  .hero { padding: 56px 0 48px; border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 1.35rem; font-weight: 700; }
+  .brand span span { color: var(--accent); }
+  h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.15; margin: 36px 0 0; max-width: 18em; text-wrap: balance; }
+  .tagline { color: var(--muted); font-size: 1.15rem; max-width: 38em; margin: 16px 0 0; }
+  .cta { margin-top: 28px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 12px 24px; border-radius: 4px; text-decoration: none; font-weight: 600; border: 1px solid var(--border); color: var(--text); }
+  .btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .btn.primary:hover { background: var(--accent-bright); }
+  .btn.secondary:hover { border-color: var(--accent); }
+  .notice { margin: 24px 0 0; color: var(--muted); font-size: 0.95rem; max-width: 44em; }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { color: var(--muted); font-size: 0.92rem; margin-top: 10px; }
+  .hero figure { margin-top: 44px; }
+  .hero figure img { border: 1px solid var(--border); }
+  section { padding: 56px 0; border-bottom: 1px solid var(--border); }
+  section:last-of-type { border-bottom: none; }
+  h2 { font-size: 1.7rem; margin: 0 0 8px; }
+  .lead { color: var(--muted); margin: 0 0 32px; max-width: 44em; }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 28px 44px; }
+  .features h3 { margin: 0 0 6px; font-size: 1.08rem; }
+  .features p { margin: 0; color: var(--muted); font-size: 0.97rem; }
+  .shots { display: grid; grid-template-columns: 3fr 2fr; gap: 36px; align-items: start; }
+  .shots .stack { display: grid; gap: 36px; }
+  .shots .trade img { max-width: 632px; }
+  @media (max-width: 760px) { .shots { grid-template-columns: 1fr; } }
+  ol.steps { margin: 0; padding-left: 1.3em; max-width: 44em; }
+  ol.steps li { margin: 0 0 14px; padding-left: 6px; }
+  ol.steps li::marker { color: var(--accent); font-weight: 700; }
+  code { color: var(--accent-bright); overflow-wrap: anywhere; }
+  details { border-bottom: 1px solid var(--border); max-width: 48em; }
+  summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
+  summary:hover { color: var(--accent-bright); }
+  details p { margin: 0; padding: 0 0 16px; color: var(--muted); }
+  footer { border-top: 1px solid var(--border); padding: 32px 0 56px; color: var(--muted); font-size: 0.92rem; }
+  footer p { margin: 0 0 10px; max-width: 52em; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="brand"><img src="assets/logo/orbitos-icon.svg" width="44" height="44" alt=""><span><span>Orbit</span>OS</span></div>
+    <h1>Your ship, your vitals and your next stop on one screen</h1>
+    <p class="tagline">OrbitOS is a free companion app for Star Citizen. It follows the game’s own telemetry and
+      shows what matters for what you are doing: flying, fighting, hauling, mining or walking around.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/Signal-Thread/OrbitOS/releases/latest">Download OrbitOS</a>
+      <a class="btn secondary" href="https://github.com/Signal-Thread/OrbitOS">Source on GitHub</a>
+    </div>
+    <p class="notice">This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.</p>
+    <figure>
+      <img src="assets/screenshots/dashboard-1440.webp"
+           srcset="assets/screenshots/dashboard-960.webp 960w, assets/screenshots/dashboard-1440.webp 1440w, assets/screenshots/dashboard-2880.webp 2880w"
+           sizes="(max-width: 1088px) calc(100vw - 48px), 992px" width="1440" height="1000" fetchpriority="high"
+           alt="The OrbitOS dashboard: pilot, vitals, flight and combat cards with dials for hull, shields and fuel.">
+      <figcaption>The Overview tab on sample data.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<main>
+<section id="features">
+  <div class="wrap">
+    <h2>What it shows</h2>
+    <p class="lead">OrbitOS is new, and the game’s log changes between patches, so expect rough edges and tell us about them.</p>
+    <div class="features">
+      <div><h3>Ship and flight</h3><p>Hull, shields, fuel and boost as dials, speed, heading, power groups, IFCS switches, warning lights and the quantum drive with its countdown.</p></div>
+      <div><h3>Combat console</h3><p>Each shield face around your ship, hull, guns, missiles and countermeasures, and a warning when a combat system has no power.</p></div>
+      <div><h3>Vitals</h3><p>Health, oxygen, hunger, thirst, temperature, radiation and whether the air outside is breathable.</p></div>
+      <div><h3>Alerts</h3><p>Low oxygen, collapsing shields, incoming missiles, too little quantum fuel for the jump you picked. In the app, in an overlay and spoken. The overlay and voice are Windows-only.</p></div>
+      <div><h3>Contracts and earnings</h3><p>The tracked contract with its objective and time left, your balance, aUEC per hour and where the money came from.</p></div>
+      <div><h3>Trade routes</h3><p>Routes from where you are that end in a loop you can repeat, for your hold and your budget, with UEX Corp prices.</p></div>
+      <div><h3>Mining and salvage</h3><p>Type a radar signature to see what it is, then see where a material sells best and which refinery has the best yield.</p></div>
+      <div><h3>Tabs that follow you</h3><p>Get in the seat, start mining or step outside, and the dashboard switches to the tab for it. Every tab and card can be rearranged.</p></div>
+      <div><h3>Session</h3><p>Shard, ping, server FPS and frame time, so you can tell whether it is you or the server.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="screenshots">
+  <div class="wrap">
+    <h2>A closer look</h2>
+    <p class="lead">All pictures use sample data.</p>
+    <div class="shots">
+      <div class="stack">
+        <figure>
+          <img src="assets/screenshots/card-combat.webp" width="1882" height="958" loading="lazy"
+               alt="Combat console: shield strength on four sides of the ship, hull, weapons, warning lights and countermeasures.">
+          <figcaption>Combat console: which shield face is weak, and what has no power.</figcaption>
+        </figure>
+        <figure class="trade">
+          <img src="assets/screenshots/card-trade.webp" width="632" height="488" loading="lazy"
+               alt="Trade card: a jump to the first market, then a loop of three trips with the profit of each.">
+          <figcaption>Trade: a route that starts where you are and ends in a loop.</figcaption>
+        </figure>
+      </div>
+      <figure>
+        <img src="assets/screenshots/card-mining.webp" width="936" height="1330" loading="lazy"
+             alt="Mining card: signature 10,755 is three gold rocks, with the best places to sell and refine gold.">
+        <figcaption>Mining: what a signature is, and where the ore pays best.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="data">
+  <div class="wrap">
+    <h2>What the game tells OrbitOS stays on your PC</h2>
+    <p class="lead">Anything that sends data is off until you turn it on. The <a href="privacy.html">privacy policy</a> has the full list.</p>
+    <div class="features">
+      <div><h3>Online lookups</h3><p>Opt-in. Sends your ship’s class name to the Star Citizen Wiki for its specs, and downloads prices from UEX Corp when you ask for them.</p></div>
+      <div><h3>Discord presence</h3><p>Opt-in. You choose whether it shows your location and your handle. It never shows your balance.</p></div>
+      <div><h3>Crash reports and statistics</h3><p>Two separate opt-ins. Neither includes anything from the game, and crash reports leave out the error text.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Get started</h2>
+    <p class="lead">Needs Star Citizen 5.0 or later.</p>
+    <ol class="steps">
+      <li>Get the newest version from the <a href="https://github.com/Signal-Thread/OrbitOS/releases/latest">releases page</a>. On Windows, run
+        <code>OrbitOS-&lt;version&gt;-setup.exe</code>. On Linux, install the <code>OrbitOS-&lt;version&gt;.flatpak</code> bundle.</li>
+      <li>In the game, open Options, then Comms, FOIP, VR &amp; Head Tracking, and set <strong>Game Telemetry</strong> to Yes.</li>
+      <li>Start OrbitOS. It connects by itself, before or after the game.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="faq" aria-labelledby="faq-title">
+  <div class="wrap">
+    <h2 id="faq-title">Questions</h2>
+    <details><summary>Is OrbitOS free?</summary><p>Yes, with every feature. There is no account to create, and the source code is on GitHub.</p></details>
+    <details><summary>Does it read the game’s memory or change the game?</summary><p>No. It reads the telemetry service that Star Citizen itself offers on your computer, and the Game.log file the game writes. There is no memory reading, no injection and no packet capture.</p></details>
+    <details><summary>What do I need?</summary><p>Star Citizen 5.0 or later with Game Telemetry turned on, and 64-bit Windows 10 (1607) or later, or Linux.</p></details>
+    <details><summary>Does it press buttons in the game for me?</summary><p>Only if you turn on the Action pad, and only when you click one of its buttons. Telemetry, alerts and timers never trigger a game action.</p></details>
+    <details><summary>What data leaves my computer?</summary><p>Nothing from the game, unless you turn on online lookups (the ship’s class name) or Discord presence. Crash reports and usage statistics are separate choices, off until you agree, and never include game data. The privacy policy lists everything.</p></details>
+    <details><summary>What can’t it show?</summary><p>Cargo, coordinates and reputation. Neither the telemetry nor Game.log reports them.</p></details>
+    <details><summary>I have OrbitOS 1.4 or older. Do I need to do anything?</summary><p>No. OrbitOS used to be released together with EDNexus, our Elite Dangerous app, and those versions still get their next update from there. You can also run the newest installer over the old version.</p></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games. Star Citizen, Roberts Space Industries and Cloud Imperium are trademarks of Cloud Imperium Games.</p>
+    <p><a href="privacy.html">Privacy</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="https://github.com/Signal-Thread/OrbitOS">GitHub</a> &middot;
+      <a href="mailto:support@signal-and-thread.com">support@signal-and-thread.com</a></p>
+    <p>By Signal &amp; Thread. We also make <a href="https://signal-thread.github.io/EDNexus/">EDNexus</a>, for Elite Dangerous.</p>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,22 +1,22 @@
-# .NET libraries
+# SignalThread.Orbit
 
-The game-specific parts of EDNexus and OrbitOS that other .NET developers can use are two libraries with no
-app dependency, packed for NuGet (#372). Each is one package and one assembly, with a namespace per part:
+The Star Citizen readers in OrbitOS are a library with no app dependency that other .NET developers can use, packed
+for NuGet from `src/SignalThread.Orbit`:
 
-| Package | Project | What's in it | Licence |
-|---|---|---|---|
-| `SignalThread.Elite` | `src/SignalThread.Elite` | Elite Dangerous: `Journal` (journal and status file reader, event bus) and clients for the community services: `Eddn`, `Edsm`, `EliteBgs`, `Galnet`, `Inara`, `RavenColonial`, `Spansh`. No package dependencies. | MIT |
-| `SignalThread.Orbit` | `src/SignalThread.Orbit` | Star Citizen: `Telemetry` (client for the game's local `sc.game.telemetry.v1` gRPC service) and `GameLog` (`Game.log` reader and session state). | `MIT AND LicenseRef-StarCitizen-Developer-Terms` |
+| Namespace | What it is |
+|---|---|
+| `SignalThread.Orbit.Telemetry` | Client for the game's local `sc.game.telemetry.v1` gRPC service |
+| `SignalThread.Orbit.GameLog` | `Game.log` reader and session state |
 
-Both are unofficial. **SignalThread.Orbit is unofficial and independent. It is neither endorsed nor supported
-by Roberts Space Industries or Cloud Imperium Games.** SignalThread.Elite is not affiliated with or endorsed by
-Frontier Developments. Package names use our own brand, never "Star Citizen" or "RSI" (Developer Terms s.3).
+Licence: `MIT AND LicenseRef-StarCitizen-Developer-Terms`. **SignalThread.Orbit is unofficial and independent. It is
+neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.** The name uses our own brand, never
+"Star Citizen" or "RSI" (Developer Terms s.3). Quick start: [the package's README](../src/SignalThread.Orbit/README.md).
 
 `src/StarCitizen.Community` (Wiki and UEX clients) is not published: the Star Citizen Wiki API's terms don't
 allow commercial use, which doesn't fit an openly licensed package.
 
-Quick starts are in each package's README: [Elite](../src/SignalThread.Elite/README.md),
-[Orbit](../src/SignalThread.Orbit/README.md).
+The Elite Dangerous counterpart, `SignalThread.Elite`, is in
+[Signal-Thread/EDNexus](https://github.com/Signal-Thread/EDNexus/blob/main/docs/libraries.md).
 
 ## What's in SignalThread.Orbit, licence-wise
 
@@ -72,19 +72,18 @@ though, so in practice the rules above apply to every application that uses Sign
 
 ## Errors
 
-The libraries don't log. A client returns a result that says what went wrong, and a failure it recovers from by itself is
+The library doesn't log. A client returns a result that says what went wrong, and a failure it recovers from by itself is
 also written to a [`DiagnosticListener`](https://learn.microsoft.com/dotnet/api/system.diagnostics.diagnosticlistener)
 named `SignalThread`, as the event `SignalThread.Fault` with a `KeyValuePair<string, Exception>`: where it happened and
-what was thrown. Nothing is written unless an application subscribes. API keys and the telemetry passphrase are never in
-it. `src/Nexus.Core/Telemetry/LibraryFaultListener.cs` is a complete subscriber.
+what was thrown. Nothing is written unless an application subscribes. The telemetry passphrase is never in
+it. `external/Nexus/src/Nexus.Core/Telemetry/LibraryFaultListener.cs` is a complete subscriber.
 
 ## Releasing
 
-`.github/workflows/libraries.yml` runs on a tag, one library at a time, each with its own version:
+`.github/workflows/libraries.yml` runs on a tag. The library has its own version, apart from the app's:
 
 ```sh
-git tag elite-lib-v0.1.0-preview.1 && git push origin elite-lib-v0.1.0-preview.1   # SignalThread.Elite
-git tag orbit-lib-v0.1.0-preview.1 && git push origin orbit-lib-v0.1.0-preview.1   # SignalThread.Orbit
+git tag orbit-lib-v0.1.0-preview.1 && git push origin orbit-lib-v0.1.0-preview.1
 ```
 
 The tag must point at a commit on `main`. The workflow runs that library's tests, packs it with the version from
@@ -99,17 +98,17 @@ there is no API key to store or renew.
 
 1. On GitHub, **Settings → Environments → New environment**, named `nuget`:
    - **Required reviewers**: the maintainer. Leave **Prevent self-review** off if they also push the tags.
-   - **Deployment branches and tags**: selected, with the tag rules `elite-lib-v*` and `orbit-lib-v*`.
+   - **Deployment branches and tags**: selected, with the tag rule `orbit-lib-v*`.
    - **Environment variables**: `NUGET_USER`, the nuget.org profile name (not the email address).
 2. On nuget.org, **username → Trusted Publishing**, add a policy:
-   - Repository owner `Signal-Thread`, repository `EDNexus`, workflow file `libraries.yml`, environment `nuget`.
-   - Scope: push new packages and package versions, glob pattern `SignalThread.*`.
+   - Repository owner `Signal-Thread`, repository `OrbitOS`, workflow file `libraries.yml`, environment `nuget`.
+   - Scope: push new packages and package versions, glob pattern `SignalThread.Orbit*`.
 
 Until `NUGET_USER` exists on the environment, the publish job fails instead of publishing without approval.
 
 ## Follow-ups
 
-- `SignalThread.Orbit.Testing`: the in-process fake game server and frame fixtures (#385) as a separate
+- `SignalThread.Orbit.Testing`: the in-process fake game server and frame fixtures (Signal-Thread/EDNexus#385) as a separate
   package, so other developers can test without the game.
 - Public API tracking (`Microsoft.CodeAnalysis.PublicApiAnalyzers`, `PublicAPI.Shipped.txt`) before 1.0.
 - `net8.0` target if it turns out to be cheap.

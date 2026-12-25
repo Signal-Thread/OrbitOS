@@ -9,7 +9,7 @@ the Star Citizen Developer Terms and Licence (`LicenseRef-StarCitizen-Developer-
 as `LicenseRef-StarCitizen-Developer-Terms.txt`. The C# that Grpc.Tools generates from them at build
 time is an adaptation under the same terms.
 
-EDNexus is unofficial and independent. It is neither endorsed nor supported by Roberts Space
+OrbitOS is unofficial and independent. It is neither endorsed nor supported by Roberts Space
 Industries or Cloud Imperium Games.
 
 To update: copy both files from the SDK release that matches the live game and change the release

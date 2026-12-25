@@ -30,10 +30,10 @@ body:
     id: environment
     attributes:
       label: Environment
-      placeholder: "OS, .NET version, EDNexus commit"
+      placeholder: "OS, OrbitOS version, Star Citizen version"
   - type: textarea
     id: logs
     attributes:
-      label: Relevant journal line / log output
-      description: Paste the offending `Journal` line or app log. Redact anything sensitive.
+      label: Relevant Game.log line / app log
+      description: Paste the `Game.log` line or app log. Remove your telemetry passphrase and anything else sensitive.
       render: text

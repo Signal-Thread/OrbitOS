@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OrbitOS.App/OrbitOS.App.csproj" />
+    <Project Path="src/OrbitOS.Cli/OrbitOS.Cli.csproj" />
+    <Project Path="src/SignalThread.Orbit/SignalThread.Orbit.csproj" />
+    <Project Path="src/StarCitizen.Community/StarCitizen.Community.csproj" />
+  </Folder>
+  <!-- Shared with EDNexus, from the submodule (docs/adr/0002). Their tests run there. -->
+  <Folder Name="/external/">
+    <Project Path="external/Nexus/src/Nexus.Core/Nexus.Core.csproj" />
+    <Project Path="external/Nexus/src/Nexus.UI/Nexus.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OrbitOS.App.Tests/OrbitOS.App.Tests.csproj" />
+    <Project Path="tests/OrbitOS.Cli.Tests/OrbitOS.Cli.Tests.csproj" />
+    <Project Path="tests/SignalThread.Orbit.Tests/SignalThread.Orbit.Tests.csproj" />
+    <Project Path="tests/StarCitizen.Community.Tests/StarCitizen.Community.Tests.csproj" />
+  </Folder>
+</Solution>

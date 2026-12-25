@@ -2,11 +2,11 @@
 
   <!--
     EXPERIMENTAL. Standalone Star Citizen library, published to NuGet as SignalThread.Orbit. No dependency on
-    EDNexus or OrbitOS. Two namespaces: Telemetry and GameLog. See docs/libraries.md.
+    OrbitOS. Two namespaces: Telemetry and GameLog. See docs/libraries.md.
 
     Telemetry: client for the game's local telemetry service, plaintext gRPC
     (sc.game.telemetry.v1.GameTelemetryService) that the game client serves on 127.0.0.1:2942 when
-    telemetry is on. No EDNexus dependency. ScTelemetryClient only reads (TelemetryStream); game actions
+    telemetry is on. ScTelemetryClient only reads (TelemetryStream); game actions
     (ListTriggerableActions / TriggerGameAction) live apart in ScGameActions, for player-initiated presses
     only. See docs/STAR_CITIZEN.md.
 
@@ -21,7 +21,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
-    <!-- NuGet package (#372). Our own brand, never a CIG trademark (Developer Terms s.3). -->
+    <!-- NuGet package. Our own brand, never a CIG trademark (Developer Terms s.3). -->
     <PackageId>SignalThread.Orbit</PackageId>
     <Description>Unofficial .NET library for tools that work with Star Citizen: a client for the local game telemetry service (sc.game.telemetry.v1 gRPC) with passphrase discovery, reconnect and a merged snapshot, optional player-initiated game actions, and a reader that turns the Game.log file into typed events and a session state. Not endorsed or supported by Roberts Space Industries or Cloud Imperium Games.</Description>
     <PackageTags>star-citizen;telemetry;grpc;game-telemetry;sc-game-telemetry-v1;game-log;log-parser;unofficial</PackageTags>
@@ -71,7 +71,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\LibraryFaults.cs" Link="Internal\LibraryFaults.cs" />
+    <Compile Include="..\..\external\Nexus\src\Shared\LibraryFaults.cs" Link="Internal\LibraryFaults.cs" />
   </ItemGroup>
 
 </Project>

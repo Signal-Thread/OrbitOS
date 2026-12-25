@@ -85,7 +85,7 @@ public class ScWikiClientTests
         var req = Assert.Single(handler.Requests);
         Assert.Equal("/api/vehicles/DRAK_Cutlass_Black", req.RequestUri!.AbsolutePath);
         Assert.Contains("locale=en_EN", req.RequestUri.Query);
-        Assert.Equal("EDNexus", req.Headers.UserAgent.ToString());
+        Assert.Equal("OrbitOS", req.Headers.UserAgent.ToString());
 
         clock.Now += TimeSpan.FromHours(23);
         Assert.Same(first, await client.GetVehicleAsync("drak_cutlass_black", ct));

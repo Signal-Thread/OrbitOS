@@ -4,9 +4,8 @@ A free desktop companion app for Star Citizen, by Signal & Thread.
 
 **This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.**
 
-> **Status.** OrbitOS was split out of EDNexus ([ADR 0001](adr/0001-split-elite-and-star-citizen-apps.md),
-> #402): the desktop app is `src/OrbitOS.App` and the headless harness `src/OrbitOS.Cli`. EDNexus no longer
-> has a Star Citizen mode. Developer notes: [STAR_CITIZEN.md](STAR_CITIZEN.md).
+> Developer notes: [STAR_CITIZEN.md](STAR_CITIZEN.md). Versions up to 1.4 were released together with EDNexus, our Elite
+> Dangerous app ([ADR 0002](adr/0002-orbitos-in-its-own-repository.md)).
 
 ## What it does
 
@@ -93,7 +92,7 @@ the pre-release in place.
 ## Support and privacy contact
 
 [support@signal-and-thread.com](mailto:support@signal-and-thread.com). Privacy policy:
-<https://signal-thread.github.io/EDNexus/privacy.html>.
+<https://signal-thread.github.io/OrbitOS/privacy.html>.
 
 ## Licence
 

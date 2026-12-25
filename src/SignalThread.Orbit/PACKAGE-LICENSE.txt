@@ -16,7 +16,7 @@ This package contains two kinds of material under two different licences.
 If you use this package, you receive Part B directly from Roberts Space Industries under its terms
 (full text in Part B below): free projects only, Star Citizen only, telemetry kept on the player's
 device, game actions only when the player deliberately initiates them. See
-https://github.com/Signal-Thread/EDNexus/blob/main/docs/libraries.md for a summary of what that
+https://github.com/Signal-Thread/OrbitOS/blob/main/docs/libraries.md for a summary of what that
 means for an application built on this package.
 
 This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space

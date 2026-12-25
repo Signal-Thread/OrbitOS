@@ -34,14 +34,17 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
 AppPublisherURL=https://github.com/Signal-Thread/OrbitOS
+; "Contact" in Apps & features.
+AppContact=support@signal-and-thread.com
 ; Shown in Apps & features. Star Citizen Developer Terms (#371): plain-text "for Star Citizen" and the
 ; independence disclaimer; no CIG/RSI marks.
 AppComments=Companion app for Star Citizen. Unofficial and independent: neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.
 DefaultDirName={autopf}\Signal & Thread\OrbitOS
 DefaultGroupName=OrbitOS
 DisableProgramGroupPage=yes
-; Short privacy summary with the policy's address, shown before installing (not in silent installs). Keep it
-; in step with docs/privacy.html and the app.
+; Short privacy summary with the policy's address and the support address, shown before installing (not in
+; silent installs). Keep it in step with docs/privacy.html, the app, and the shorter summaries in the winget
+; description, the Flatpak metainfo and the release notes (release.yml).
 InfoBeforeFile=orbitos-privacy.txt
 ; Always use the OrbitOS Start Menu folder, not the one a VerseNexus pre-release recorded.
 UsePreviousGroup=no

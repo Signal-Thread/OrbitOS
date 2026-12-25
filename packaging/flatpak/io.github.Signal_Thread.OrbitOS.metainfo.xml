@@ -18,12 +18,21 @@
       This project is unofficial and independent. It is neither endorsed nor supported by
       Roberts Space Industries or Cloud Imperium Games.
     </p>
+    <p>
+      Privacy: what OrbitOS reads from the game stays on your computer unless you turn on online
+      lookups or Discord presence. Crash reports and usage statistics are separate choices, off until
+      you agree, and never include anything from the game.
+    </p>
+    <p>Support and privacy questions: support@signal-and-thread.com</p>
   </description>
   <launchable type="desktop-id">io.github.Signal_Thread.OrbitOS.desktop</launchable>
   <!-- TODO before a Flathub submission: Flathub REQUIRES at least one <screenshots> entry whose
        <image> is a publicly reachable URL. None is listed because no screenshot is hosted yet. -->
   <url type="homepage">https://signal-thread.github.io/OrbitOS/</url>
   <url type="bugtracker">https://github.com/Signal-Thread/OrbitOS/issues</url>
+  <!-- AppStream has no privacy URL type and a description may not hold a web address, so this link leads to
+       the support address on the privacy policy page. -->
+  <url type="contact">https://signal-thread.github.io/OrbitOS/privacy.html#contact</url>
   <url type="vcs-browser">https://github.com/Signal-Thread/OrbitOS</url>
   <!-- Empty OARS rating = no mature content in any category. -->
   <content_rating type="oars-1.1" />

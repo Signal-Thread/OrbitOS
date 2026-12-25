@@ -70,4 +70,29 @@ public class OwnRepositoryTests
     [InlineData("installer/windows/orbitos-privacy.txt")]
     public void The_privacy_texts_mention_the_feedback_form(string file)
         => Assert.Contains("feedback form", Read(file), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Everything a user can read before installing carries the summary, a way to the policy and the support address.</summary>
+    [Theory]
+    [InlineData("installer/windows/orbitos-privacy.txt")]
+    [InlineData("packaging/winget/SignalThread.OrbitOS/SignalThread.OrbitOS.locale.en-US.yaml")]
+    [InlineData("packaging/flatpak/io.github.Signal_Thread.OrbitOS.metainfo.xml")]
+    [InlineData(".github/workflows/release.yml")]
+    public void What_is_read_before_installing_has_the_summary_and_the_support_address(string file)
+    {
+        var text = Read(file);
+        Assert.Contains("privacy", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Crash reports", text);
+        Assert.Contains("usage statistics", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(OrbitOSApp.Identity.PrivacyPolicyUrl, text);
+        Assert.Contains("support@signal-and-thread.com", text);
+    }
+
+    [Fact]
+    public void The_support_address_is_where_the_flatpak_contact_link_leads()
+    {
+        Assert.Contains($"<url type=\"contact\">{OrbitOSApp.Identity.PrivacyPolicyUrl}#contact</url>",
+            Read("packaging/flatpak/io.github.Signal_Thread.OrbitOS.metainfo.xml"));
+        var policy = Read("docs/privacy.html");
+        Assert.Contains("support@signal-and-thread.com", policy[policy.IndexOf("id=\"contact\"", StringComparison.Ordinal)..]);
+    }
 }

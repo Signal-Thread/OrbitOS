@@ -1,5 +1,5 @@
 ; OrbitOS Windows installer (Inno Setup 6 — free, open source). OrbitOS is the companion app
-; for Star Citizen split out of EDNexus (docs/adr/0001-split-elite-and-star-citizen-apps.md); it has
+; for Star Citizen (docs/adr/0001-split-elite-and-star-citizen-apps.md); it has
 ; its own AppId, Start Menu entry and uninstall entry, so it installs beside EDNexus, not over it.
 ;
 ; Installs a self-contained build to:
@@ -33,7 +33,7 @@ AppId={{F1DCA3C0-146F-4A91-8AC7-23D6BE1D2E6F}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
-AppPublisherURL=https://github.com/Signal-Thread/EDNexus
+AppPublisherURL=https://github.com/Signal-Thread/OrbitOS
 ; Shown in Apps & features. Star Citizen Developer Terms (#371): plain-text "for Star Citizen" and the
 ; independence disclaimer; no CIG/RSI marks.
 AppComments=Companion app for Star Citizen. Unofficial and independent: neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.
@@ -62,7 +62,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
-; Add an [InstallDelete] entry whenever a build stops shipping a file (see ednexus.iss): in-place
+; Add an [InstallDelete] entry whenever a build stops shipping a file: in-place
 ; upgrades never remove files on their own.
 
 [InstallDelete]
@@ -85,7 +85,7 @@ Name: "{autodesktop}\OrbitOS"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 Filename: "{app}\{#AppExe}"; Description: "Launch OrbitOS"; Flags: nowait postinstall skipifsilent
 
 [Code]
-// Offer to remove settings, logs and the downloaded-update cache. Same reasoning as ednexus.iss: default
+// Offer to remove settings, logs and the downloaded-update cache. Default
 // No (keep), silent uninstalls always keep, and the exact path is shown because an elevated uninstall
 // may resolve {localappdata} to the approving admin's profile.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

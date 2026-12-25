@@ -1,37 +1,13 @@
-# Per-app licence notices
+# Licence notices
 
-EDNexus and OrbitOS ship separately ([ADR 0001](../../docs/adr/0001-split-elite-and-star-citizen-apps.md)),
-so each app has its own third-party notices file, installed next to the app as `THIRD-PARTY-NOTICES.txt`.
+[`OrbitOS-THIRD-PARTY-NOTICES.txt`](OrbitOS-THIRD-PARTY-NOTICES.txt) is installed next to the app as
+`THIRD-PARTY-NOTICES.txt`, with `LICENSES/LicenseRef-StarCitizen-Developer-Terms.txt` beside it. `src/OrbitOS.App/OrbitOS.App.csproj`
+copies both.
 
-| App | Notices file in the repo | Also installed |
-|---|---|---|
-| EDNexus | [`THIRD-PARTY-NOTICES.txt`](../../THIRD-PARTY-NOTICES.txt) (repo root, linked by `src/EDNexus.App/EDNexus.App.csproj`) | |
-| OrbitOS | [`OrbitOS-THIRD-PARTY-NOTICES.txt`](OrbitOS-THIRD-PARTY-NOTICES.txt) | `LICENSES/LicenseRef-StarCitizen-Developer-Terms.txt` |
+The Developer Terms text has one copy in the repo, `src/SignalThread.Orbit/Protos/LicenseRef-StarCitizen-Developer-Terms.txt`,
+next to the vendored `.proto` files it covers, so a new SDK release updates one file (and
+`src/SignalThread.Orbit/PACKAGE-LICENSE.txt`, which `dotnet pack` checks).
 
-Only OrbitOS ships the Star Citizen Developer Terms. The Developer Terms text has one copy in the repo,
-`src/SignalThread.Orbit/Protos/LicenseRef-StarCitizen-Developer-Terms.txt`, next to the vendored `.proto`
-files it covers; it is not duplicated here, so a new SDK release updates one file.
-
-## Wiring (in `src/OrbitOS.App/OrbitOS.App.csproj`)
-
-```xml
-<ItemGroup>
-  <None Include="..\..\packaging\notices\OrbitOS-THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt"
-        CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-  <None Include="..\SignalThread.Orbit\Protos\LicenseRef-StarCitizen-Developer-Terms.txt"
-        Link="LICENSES\LicenseRef-StarCitizen-Developer-Terms.txt"
-        CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-</ItemGroup>
-```
-
-EDNexus has no Star Citizen code, so its notices file has no Star Citizen section and does not list gRPC for
-.NET or Google.Protobuf; `tests/EDNexus.App.Tests/ArchitectureTests.cs` fails if any of those libraries is
-copied next to EDNexus again.
-
-## Keeping them in step
-
-When a shipped dependency is added or changes licence, update the notices file of every app that ships it.
-Both apps share the desktop stack (Avalonia, SkiaSharp, Inter, Sentry, DiscordRichPresence, LibVLCSharp via
-`Nexus.Core`), so most changes touch both files. Only OrbitOS lists gRPC for .NET and Google.Protobuf
-(used by `SignalThread.Orbit`). If `OrbitOS.App` ends up not shipping a component listed here
-(for example LibVLC, if it has no radio), remove it from its file.
+When a shipped dependency is added, removed or changes licence, update the notices file. That includes what `Nexus.Core` and
+`Nexus.UI` bring in (Avalonia, SkiaSharp, Inter, Sentry, DiscordRichPresence, LibVLCSharp), so check it when the
+`external/Nexus` pin moves.

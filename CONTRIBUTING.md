@@ -1,46 +1,53 @@
-# Contributing to EDNexus
+# Contributing to OrbitOS
 
 ## Getting started
 
 ```sh
-dotnet build EDNexus.slnx
-dotnet test --solution EDNexus.slnx         # unit tests (xUnit) — keep them green
-dotnet run --project src/EDNexus.App        # the desktop app
-dotnet run --project src/EDNexus.Cli -- --once   # headless validation
+git clone --recurse-submodules https://github.com/Signal-Thread/OrbitOS
+dotnet build OrbitOS.slnx
+dotnet test --solution OrbitOS.slnx                  # unit tests (xUnit): keep them green
+dotnet run --project src/OrbitOS.App -- --sample     # the desktop app on sample data
+dotnet run --project src/OrbitOS.Cli                 # headless harness, see docs/STAR_CITIZEN.md
 ```
 
-Star Citizen support is a separate app, OrbitOS, in the same repo and solution
-([ADR 0001](docs/adr/0001-split-elite-and-star-citizen-apps.md)); EDNexus has no Star Citizen code. Run it with
-`dotnet run --project src/OrbitOS.App -- --sample` (sample data) and its headless harness with
-`dotnet run --project src/OrbitOS.Cli` (see [docs/STAR_CITIZEN.md](docs/STAR_CITIZEN.md#try-it)).
-Shared, game-agnostic code goes in `src/Nexus.Core` (and `src/Nexus.UI` for Avalonia pieces); `EDNexus.*` must
-not reference `SignalThread.Orbit`, `StarCitizen.*` or `OrbitOS.*`, and OrbitOS must not reference `EDNexus.*` (architecture tests
-on both sides enforce it).
-SC-specific docs: [docs/ORBITOS.md](docs/ORBITOS.md); licence notices per app:
-[packaging/notices/README.md](packaging/notices/README.md).
+Requires the **.NET 10 SDK**. `error MSB9008` or "project not found" under `external/Nexus` means the submodule is
+missing: `git submodule update --init`.
 
-Requires the **.NET 10 SDK**. The journal folder is auto-detected; override with
-`EDNEXUS_JOURNAL_DIR` if needed.
+## Shared code: `external/Nexus`
+
+`Nexus.Core` and `Nexus.UI` (settings, updates, crash reporting, the card system, themes, dialogs) are shared with
+EDNexus and live in [Signal-Thread/Nexus](https://github.com/Signal-Thread/Nexus). This repository has it as a submodule pinned to one commit
+([ADR 0002](docs/adr/0002-orbitos-in-its-own-repository.md)). To change shared code:
+
+1. Edit it in `external/Nexus`, try it here, and open a PR in Signal-Thread/Nexus.
+2. Once it is merged, move the pin here and commit it with whatever OrbitOS needs for it:
+
+   ```sh
+   git submodule update --remote external/Nexus     # Nexus's main
+   git add external/Nexus
+   ```
+
+Dependabot also proposes the newest pin every week. After a pull that moved the pin, run `git submodule update`
+(or set `git config submodule.recurse true` once).
 
 ## Workflow
 
-1. Pick or open an issue. Roadmap work lives under the [Epic](https://github.com/Signal-Thread/EDNexus/issues/7) and per-phase issues.
-2. Branch from `main` (e.g. `phase-3-colonisation`).
+1. Pick or open an issue.
+2. Branch from `main`.
 3. Make the change, following the conventions in [`AGENTS.md`](AGENTS.md).
-4. Validate against real journal data, and run `dotnet test --solution EDNexus.slnx`. Warnings are build
-   errors (see `Directory.Build.props`), so the build must be warning-free.
-5. Open a PR (the template is applied automatically), reference `Closes #<issue>`.
+4. Run the tests. Warnings are build errors (see `Directory.Build.props`), so the build must be warning-free.
+5. Open a PR (the template is applied automatically) and reference `Closes #<issue>`.
 
-## Conventions
+Never commit `Game.log` files, telemetry passphrases, secrets or build output.
 
-The authoritative list is in [`AGENTS.md`](AGENTS.md). The load-bearing ones:
+## Releasing
 
-- Only `StateTracker` mutates `CommanderState`; everything else reads it.
-- Parse journal events defensively — never assume a field exists.
-- OS-specific code goes behind an interface with a graceful fallback.
-- Never commit journal files, secrets, or build output.
+Push a tag `v<version>` on a commit on `main`. `.github/workflows/release.yml` tests it, builds the Windows installer and
+the Flatpak bundle, and publishes the GitHub release. Before tagging, add the version to the release list
+([packaging/flatpak/README.md](packaging/flatpak/README.md#release-list)).
 
-## Handing work to an agent
+Copies of OrbitOS 1.4 and older look for updates in EDNexus's latest release only. EDNexus's release workflow attaches the
+newest OrbitOS installer from here, so they get it with the next EDNexus release.
 
-Tasks labelled `agent-ready` are scoped for AI agents. Use the **🤖 Agent task** issue form to
-write new ones, and the agent definitions in [`.claude/agents/`](.claude/agents/) to run them.
+Actions secrets: `SENTRY_DSN` (crash reports are off in a build without it) and, optionally, `SENTRY_AUTH_TOKEN`
+(uploads debug symbols for readable stack traces) and `WINGET_TOKEN` ([packaging/winget](packaging/winget/README.md)).

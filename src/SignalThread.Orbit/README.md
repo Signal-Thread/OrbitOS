@@ -116,7 +116,7 @@ In short: keep your tool and all its features free, use it only for Star Citizen
 the player's device unless the player opts in to a documented transfer, and send game actions only
 when the player deliberately initiates them, never from a telemetry update or a timer. Read the full
 terms in `LICENSE.txt` in this package and the summary at
-<https://github.com/Signal-Thread/EDNexus/blob/main/docs/libraries.md>.
+<https://github.com/Signal-Thread/OrbitOS/blob/main/docs/libraries.md>.
 
 # Licence
 

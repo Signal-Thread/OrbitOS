@@ -1,12 +1,12 @@
 using SkiaSharp;
 using Svg.Skia;
 
-// IconGen — rasterizes assets/logo/ednexus-icon.svg into a multi-size Windows .ico and PNGs.
+// IconGen — rasterizes assets/logo/orbitos-icon.svg into a multi-size Windows .ico and PNGs.
 //   dotnet run --project tools/IconGen -- <input.svg> <outDir>
 // Defaults resolve relative to the current directory (run from the repo root).
 
 string root = Directory.GetCurrentDirectory();
-string input = args.Length > 0 ? args[0] : Path.Combine(root, "assets", "logo", "ednexus-icon.svg");
+string input = args.Length > 0 ? args[0] : Path.Combine(root, "assets", "logo", "orbitos-icon.svg");
 string outDir = args.Length > 1 ? args[1] : Path.Combine(root, "assets", "icons");
 Directory.CreateDirectory(outDir);
 
@@ -38,11 +38,11 @@ foreach (var size in sizes)
     using var data = image.Encode(SKEncodedImageFormat.Png, 100);
     var bytes = data.ToArray();
     pngBySize[size] = bytes;
-    File.WriteAllBytes(Path.Combine(outDir, $"ednexus-{size}.png"), bytes);
+    File.WriteAllBytes(Path.Combine(outDir, $"orbitos-{size}.png"), bytes);
     Console.WriteLine($"  png {size}x{size}");
 }
 
-var icoPath = Path.Combine(outDir, "ednexus.ico");
+var icoPath = Path.Combine(outDir, "orbitos.ico");
 WriteIco(icoPath, sizes, pngBySize);
 Console.WriteLine($"  ico -> {icoPath}");
 return 0;

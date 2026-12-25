@@ -7,12 +7,12 @@ PackageVersion: __VERSION__
 PackageLocale: en-US
 Publisher: Signal & Thread
 PublisherUrl: https://github.com/Signal-Thread
-PublisherSupportUrl: https://github.com/Signal-Thread/EDNexus/issues
-PrivacyUrl: https://signal-thread.github.io/EDNexus/privacy.html
+PublisherSupportUrl: https://github.com/Signal-Thread/OrbitOS/issues
+PrivacyUrl: https://signal-thread.github.io/OrbitOS/privacy.html
 PackageName: OrbitOS
-PackageUrl: https://github.com/Signal-Thread/EDNexus
+PackageUrl: https://signal-thread.github.io/OrbitOS/
 License: MIT
-LicenseUrl: https://github.com/Signal-Thread/EDNexus/blob/main/LICENSE
+LicenseUrl: https://github.com/Signal-Thread/OrbitOS/blob/main/LICENSE
 Copyright: Copyright (c) 2026 Signal & Thread
 ShortDescription: "Companion app for Star Citizen. Unofficial and independent."
 Description: |-
@@ -26,6 +26,6 @@ Tags:
   - star-citizen
   - companion
   - game-tools
-ReleaseNotesUrl: https://github.com/Signal-Thread/EDNexus/releases/tag/v__VERSION__
+ReleaseNotesUrl: https://github.com/Signal-Thread/OrbitOS/releases/tag/v__VERSION__
 ManifestType: defaultLocale
 ManifestVersion: 1.9.0

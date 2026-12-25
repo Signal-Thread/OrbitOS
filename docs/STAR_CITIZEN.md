@@ -1,7 +1,7 @@
 # Star Citizen: OrbitOS developer notes
 
-**OrbitOS** is the Star Citizen companion app built from this repository. It is a separate app from OrbitOS
-(the Elite Dangerous app), which has no Star Citizen code; see [ADR 0001](adr/0001-split-elite-and-star-citizen-apps.md).
+**OrbitOS** is built from this repository. The code it shares with EDNexus, our Elite Dangerous app, comes from the
+`external/Nexus` submodule ([ADR 0002](adr/0002-orbitos-in-its-own-repository.md)).
 The player-facing summary (what it does, data use, limits, contact) is [ORBITOS.md](ORBITOS.md); this page
 is the developer view: where the data comes from, what each card shows and how to try it.
 
@@ -12,8 +12,8 @@ is the developer view: where the data comes from, what each card shows and how t
 | `src/SignalThread.Orbit`, `src/StarCitizen.Community` | The game libraries; only OrbitOS projects reference them. |
 | `tests/OrbitOS.*.Tests`, `tests/SignalThread.Orbit.Tests`, `tests/StarCitizen.Community.Tests` | Tests for the above. |
 
-OrbitOS references no `EDNexus.*` or `SignalThread.Elite` project, and EDNexus references no `SignalThread.Orbit`, `StarCitizen.*` or
-`OrbitOS.*` project; architecture tests on both sides enforce this. Shared code goes in `Nexus.Core` / `Nexus.UI`.
+OrbitOS references no `EDNexus.*` or `SignalThread.Elite` project; an architecture test enforces this. Shared code goes in
+`Nexus.Core` / `Nexus.UI`, in [Signal-Thread/Nexus](https://github.com/Signal-Thread/Nexus).
 
 Licence notices: OrbitOS ships [its own notices file](../packaging/notices/OrbitOS-THIRD-PARTY-NOTICES.txt)
 and the Developer Terms text; see [packaging/notices/README.md](../packaging/notices/README.md).
@@ -37,7 +37,7 @@ specific transfer and the player turns it on. OrbitOS's defaults follow that:
 | Telemetry passphrase | Authenticating to the local telemetry service | Nobody: sent only to the game on `127.0.0.1` | Read from the game's profile, or pasted in Settings | In the settings file on this PC |
 
 Never: pooling data across players, tracking or profiling, sending telemetry to the Twitch stream card or the EBS
-(those are part of EDNexus, which cannot reference Star Citizen code; architecture tests enforce it), or triggering
+(those are part of EDNexus, which has no Star Citizen code), or triggering
 game actions from telemetry. Usage statistics count only what the player does in OrbitOS itself: nothing read from the game is
 sent, used as an attribute or able to trigger a count.
 
@@ -45,12 +45,12 @@ OrbitOS keeps its own `settings.json` in its own data folder. The online-lookups
 `CommunityDataOptIn` and the Discord choices under `Discord`. The older `UseCommunityData` key (from the Star Citizen
 mode EDNexus used to have) defaulted to on and was written whether or not the player chose, so it is ignored: every
 install starts with online lookups off. On first run, OrbitOS can import the `StarCitizen` section that EDNexus
-keeps verbatim in its own settings file (`AppSettings.LegacyStarCitizen`, #408).
+keeps verbatim in its own settings file (`AppSettings.LegacyStarCitizen`, Signal-Thread/EDNexus#408).
 
 Support and privacy contact: [support@signal-and-thread.com](mailto:support@signal-and-thread.com).
 
-The two readers below are one standalone library, `SignalThread.Orbit`, published to NuGet: see [libraries.md](libraries.md)
-for the packages, their licences and what applications built on them must do.
+The two readers below are one standalone library, `SignalThread.Orbit`, packed for NuGet: see [libraries.md](libraries.md)
+for the package, its licences and what applications built on them must do.
 
 ## Where the data comes from
 
@@ -257,5 +257,5 @@ Set `STARCITIZEN_GAMELOG` to a Game.log (or its folder) to skip detection.
 1. Capture 5.0 telemetry while flying (hull, shields, fuels, spool, power groups) and during a quantum jump; check units.
 2. Confirm the contract, crime, injury and party log lines in a real 5.0 session.
 3. A location/ship name data set (e.g. a community API such as UEX Corp or the Star Citizen Wiki) instead of the `ScNames` heuristics.
-4. Twitch card for SC: only if RSI confirms it is a permitted transfer and the player opts in (#384). Until then
+4. Twitch card for SC: only if RSI confirms it is a permitted transfer and the player opts in (Signal-Thread/EDNexus#384). Until then
    OrbitOS has no Twitch card; the stream card and the EBS belong to EDNexus.

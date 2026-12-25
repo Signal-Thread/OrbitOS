@@ -26,7 +26,7 @@ public sealed record UexClientOptions
     public long MaxResponseBytes { get; init; } = 32 * 1024 * 1024;
 
     /// <summary>User-Agent sent with every request. Deliberately carries no user or machine details.</summary>
-    public string UserAgent { get; init; } = "EDNexus";
+    public string UserAgent { get; init; } = "OrbitOS";
 
     /// <summary>Clock for the cache (tests substitute a fake one).</summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;

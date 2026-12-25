@@ -1,5 +1,5 @@
 name: ✨ Feature request
-description: Propose a new capability for EDNexus
+description: Propose a new capability for OrbitOS
 title: "[Feature] "
 labels: ["enhancement"]
 body:
@@ -17,30 +17,22 @@ body:
     id: proposal
     attributes:
       label: Proposed solution
-      description: What should EDNexus do?
+      description: What should OrbitOS do?
     validations:
       required: true
   - type: dropdown
     id: area
     attributes:
       label: Area
-      options:
-        - engine
-        - ui
-        - colonisation
-        - market
-        - routes
-        - exobio
-        - overlay
-        - infra
+      options: [engine, ui, telemetry, game-log, trade, mining-salvage, overlay, infra]
     validations:
       required: true
   - type: textarea
-    id: journal
+    id: source
     attributes:
-      label: Relevant journal events / status files
-      description: Which `Journal` events or `*.json` sidecar files does this rely on?
-      placeholder: "e.g. ColonisationConstructionDepot, Cargo.json"
+      label: Where the data comes from
+      description: Which telemetry fields, `Game.log` lines or community data does this rely on?
+      placeholder: "e.g. ActorState.location, a quantum arrival line"
   - type: textarea
     id: acceptance
     attributes:

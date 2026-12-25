@@ -76,7 +76,7 @@ public class ScComplianceTests
     public void Docs_carry_the_disclaimer(string relative)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "EDNexus.slnx"))) dir = dir.Parent;
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "OrbitOS.slnx"))) dir = dir.Parent;
         Assert.NotNull(dir);
         var text = File.ReadAllText(Path.Combine(dir!.FullName, relative));
         Assert.Contains(RequiredDisclaimer, text.Replace("\r\n", " ").Replace('\n', ' '));

@@ -9,7 +9,7 @@ public static class OrbitOSApp
     /// <summary>
     /// OrbitOS: <c>OrbitOS-&lt;version&gt;-setup.exe</c> assets, <c>OrbitOS-*</c> user agents, the
     /// <c>OrbitOS</c> data folder (next to EDNexus's) and single-instance key / AUMID, released from
-    /// <see cref="AppIdentity.DefaultRepository"/>.
+    /// <c>Signal-Thread/OrbitOS</c>.
     /// </summary>
     public static AppIdentity Identity { get; } = new("OrbitOS");
 

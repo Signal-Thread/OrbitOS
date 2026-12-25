@@ -14,7 +14,7 @@ UpgradeBehavior: install
 ProductCode: '{F1DCA3C0-146F-4A91-8AC7-23D6BE1D2E6F}_is1'
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/Signal-Thread/EDNexus/releases/download/v__VERSION__/OrbitOS-__VERSION__-setup.exe
+    InstallerUrl: https://github.com/Signal-Thread/OrbitOS/releases/download/v__VERSION__/OrbitOS-__VERSION__-setup.exe
     InstallerSha256: __SHA256__
 ManifestType: installer
 ManifestVersion: 1.9.0

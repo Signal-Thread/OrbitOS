@@ -1,6 +1,4 @@
 # Build output
-# EBS local SQLite database + Data Protection key ring (holds broadcaster credentials)
-src/EDNexus.Ebs/data/
 [Bb]in/
 [Oo]bj/
 [Oo]ut/
@@ -42,22 +40,12 @@ Thumbs.db
 # Local overrides
 *.local.json
 appsettings.*.Local.json
-# Per-environment ASP.NET config: the EBS's dev config holds the Twitch client secret and
-# extension secret, so it must never be committable.
-appsettings.Development.json
-# Container secrets. The committed .env.example is the template and holds no real values.
 .env
-!.env.example
-appsettings.*.Development.json
 
 # Installer build output
 installer/**/publish/
 installer/**/stage/
 installer/**/out/
-
-# Python bytecode (extension/dev/serve-https.py)
-__pycache__/
-*.pyc
 
 # Flatpak build output (out/ is covered above)
 packaging/flatpak/publish/

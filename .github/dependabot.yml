@@ -19,29 +19,9 @@ updates:
     groups:
       nuget:
         patterns: ['*']
-    # Stay on .NET 10 LTS (#284): ASP.NET Core 11 packages only restore into net11.0 projects.
-    ignore:
-      - dependency-name: 'Microsoft.AspNetCore.*'
-        update-types: ['version-update:semver-major']
 
-  # The EBS Cloudflare Worker (ebs-worker/).
-  - package-ecosystem: npm
-    directory: /ebs-worker
+  # The shared Nexus.* code: moves the external/Nexus pin to Nexus's main (docs/adr/0002).
+  - package-ecosystem: gitsubmodule
+    directory: /
     schedule:
       interval: weekly
-    groups:
-      npm:
-        patterns: ['*']
-
-  # The EBS container's base images (mcr.microsoft.com/dotnet/sdk + aspnet).
-  - package-ecosystem: docker
-    directory: /src/EDNexus.Ebs
-    schedule:
-      interval: weekly
-    groups:
-      docker:
-        patterns: ['*']
-    # Stay on .NET 10 LTS (#284): the aspnet 11 runtime image can't run the net10.0 EBS.
-    ignore:
-      - dependency-name: '*'
-        update-types: ['version-update:semver-major']

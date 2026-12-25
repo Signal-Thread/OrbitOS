@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Regenerates the NuGet half of src/EDNexus.App/Assets/third-party-licenses.json.
+  Regenerates the NuGet half of src/OrbitOS.App/Assets/third-party-licenses.json.
 
 .DESCRIPTION
   Reads obj/project.assets.json of the desktop app (run `dotnet restore` first), looks each resolved
@@ -13,8 +13,8 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$Assets = (Join-Path $PSScriptRoot '..\src\EDNexus.App\obj\project.assets.json'),
-  [string]$Out = (Join-Path $PSScriptRoot '..\src\EDNexus.App\Assets\third-party-licenses.json')
+  [string]$Assets = (Join-Path $PSScriptRoot '..\src\OrbitOS.App\obj\project.assets.json'),
+  [string]$Out = (Join-Path $PSScriptRoot '..\src\OrbitOS.App\Assets\third-party-licenses.json')
 )
 
 $ErrorActionPreference = 'Stop'

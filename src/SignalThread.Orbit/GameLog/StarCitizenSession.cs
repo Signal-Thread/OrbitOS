@@ -12,7 +12,7 @@ public sealed record ScContract(string Title, string? MissionId, DateTimeOffset 
 
 /// <summary>
 /// The derived state of one Star Citizen play session (one Game.log). Only <see cref="Apply"/> mutates it,
-/// mirroring EDNexus's one-writer rule for CommanderState. Fields stay null/empty until the log says
+/// the one writer of this state. Fields stay null/empty until the log says
 /// something about them: Game.log has no balance, cargo or full location, so neither does this.
 /// </summary>
 public sealed class StarCitizenSession

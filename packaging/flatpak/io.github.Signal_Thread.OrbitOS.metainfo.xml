@@ -22,12 +22,24 @@
   <launchable type="desktop-id">io.github.Signal_Thread.OrbitOS.desktop</launchable>
   <!-- TODO before a Flathub submission: Flathub REQUIRES at least one <screenshots> entry whose
        <image> is a publicly reachable URL. None is listed because no screenshot is hosted yet. -->
-  <url type="homepage">https://github.com/Signal-Thread/EDNexus</url>
-  <url type="bugtracker">https://github.com/Signal-Thread/EDNexus/issues</url>
+  <url type="homepage">https://signal-thread.github.io/OrbitOS/</url>
+  <url type="bugtracker">https://github.com/Signal-Thread/OrbitOS/issues</url>
+  <url type="vcs-browser">https://github.com/Signal-Thread/OrbitOS</url>
   <!-- Empty OARS rating = no mature content in any category. -->
   <content_rating type="oars-1.1" />
-  <!-- Newest first. add-release.sh adds an entry; see "Release list" in README.md. -->
+  <!-- Newest first. add-release.sh adds an entry; see "Release list" in README.md. Versions up to 1.4 were
+       released from the EDNexus repository. -->
   <releases>
+    <release version="1.4.0" date="2026-12-25">
+      <url type="details">https://github.com/Signal-Thread/EDNexus/releases/tag/v1.4.0</url>
+      <description>
+        <ul>
+          <li>Send feedback from Settings or About.</li>
+          <li>OrbitOS asks once whether it may send usage statistics. They are off until you agree, and never include anything from the game.</li>
+          <li>Discord shows OrbitOS under its own name.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.3.1" date="2026-12-25">
       <url type="details">https://github.com/Signal-Thread/EDNexus/releases/tag/v1.3.1</url>
       <description>

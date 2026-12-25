@@ -30,6 +30,14 @@
   <!-- Newest first. add-release.sh adds an entry; see "Release list" in README.md. Versions up to 1.4 were
        released from the EDNexus repository. -->
   <releases>
+    <release version="1.5.0" date="2026-12-25">
+      <url type="details">https://github.com/Signal-Thread/OrbitOS/releases/tag/v1.5.0</url>
+      <description>
+        <ul>
+          <li>OrbitOS has its own home: updates, source code, website, privacy policy and terms are now separate from EDNexus.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.4.0" date="2026-12-25">
       <url type="details">https://github.com/Signal-Thread/EDNexus/releases/tag/v1.4.0</url>
       <description>

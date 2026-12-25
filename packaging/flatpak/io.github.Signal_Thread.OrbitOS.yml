@@ -49,8 +49,8 @@ modules:
       # then paste the printed sha256 below. (Local iteration: swap this entry for a `type: dir` source
       # with `path: publish/OrbitOS`.)
       - type: archive
-        url: https://github.com/Signal-Thread/EDNexus/releases/download/v1.4.0/OrbitOS-1.4.0-linux-x64.tar.gz
-        sha256: 99dbcbbc7e16a1b43f4d4f8af710a5f444345ad66a46c6f8cf7c27cdaf9a95fa
+        url: https://github.com/Signal-Thread/OrbitOS/releases/download/v1.5.0/OrbitOS-1.5.0-linux-x64.tar.gz
+        sha256: 6d1a61987d42ec38716c11dacfc8294918bbb8fa046363ce4eb7bef2630a9c98
         dest: app-payload
       - type: file
         path: orbitos

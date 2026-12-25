@@ -1,7 +1,7 @@
 <Project>
 
   <!--
-    Shared NuGet packaging for the published library, SignalThread.Orbit.
+    Shared NuGet packaging for the library SignalThread.Orbit.
     Imported by its csproj only; the rest of the repo is untouched.
 
     Versions: set by CI from the tag (orbit-lib-v0.1.0 -> 0.1.0); local packs get the

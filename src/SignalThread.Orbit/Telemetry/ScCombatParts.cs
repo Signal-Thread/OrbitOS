@@ -33,9 +33,14 @@ public sealed record ScWeapon(string Name, bool Powered, bool Ready, bool InPres
 public sealed record ScTurret(bool LightAmplification);
 
 /// <summary>Resistance and damping for one axis (0..1 each).</summary>
+/// <param name="Resistance">Resistance, 0..1.</param>
+/// <param name="Damping">Damping, 0..1.</param>
 public readonly record struct ScAxisFeedback(float Resistance, float Damping);
 
 /// <summary>Force feedback for three axes.</summary>
+/// <param name="X">The X axis.</param>
+/// <param name="Y">The Y axis.</param>
+/// <param name="Z">The Z axis.</param>
 public readonly record struct ScFeedbackAxes(ScAxisFeedback X, ScAxisFeedback Y, ScAxisFeedback Z);
 
 /// <summary>Force feedback for input devices (<c>ForceFeedbackFrame</c>). CIG notes that 5.0 does not fill it yet.</summary>

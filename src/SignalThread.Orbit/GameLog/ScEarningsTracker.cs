@@ -51,9 +51,9 @@ public sealed class ScEarningsTracker
     /// <summary>Net change since <see cref="StartBalance"/> (0 before any reading).</summary>
     public long Net => Balance is { } b && StartBalance is { } s ? b - s : 0;
 
-    /// <summary>Total earned (positive changes) and spent (negative changes, as a positive number).</summary>
+    /// <summary>Total earned: the sum of the positive changes.</summary>
     public long Earned { get; private set; }
-    /// <inheritdoc cref="Earned"/>
+    /// <summary>Total spent: the negative changes, as a positive number.</summary>
     public long Spent { get; private set; }
 
     /// <summary>Net change per source, only for sources that moved the balance.</summary>

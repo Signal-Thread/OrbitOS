@@ -20,7 +20,7 @@
     </p>
     <p>
       Privacy: the game's telemetry and Game.log stay on your computer unless you turn on online
-      lookups or Discord presence. Crash reports and usage statistics are separate choices, off until
+      lookups, the UEX trade log or Discord presence. Crash reports and usage statistics are separate choices, off until
       you agree, and never include anything from the game.
     </p>
     <p>Support and privacy questions: support@signal-and-thread.com</p>
@@ -39,6 +39,19 @@
   <!-- Newest first. add-release.sh adds an entry; see "Release list" in README.md. Versions up to 1.4 were
        released from the EDNexus repository. -->
   <releases>
+    <release version="1.6.0" date="2026-12-27">
+      <url type="details">https://github.com/Signal-Thread/OrbitOS/releases/tag/v1.6.0</url>
+      <description>
+        <ul>
+          <li>The timeline names the player who killed you, when the game log records it.</li>
+          <li>Trade routes can stay inside armistice zones, and skip goods that are sold out.</li>
+          <li>Commodity trades have their own line on the Earnings card.</li>
+          <li>UEX trade log: add your own commodity trades to your UEX account. Off by default, and it starts in test mode.</li>
+          <li>On Windows, save an instant replay with NVIDIA or Xbox Game Bar when you are downed or killed, destroy another player's ship, or your CrimeStat goes up. Off by default.</li>
+        </ul>
+        <p>Saving a replay and sending a trade to UEX have not been tried with the live game yet.</p>
+      </description>
+    </release>
     <release version="1.5.0" date="2026-12-25">
       <url type="details">https://github.com/Signal-Thread/OrbitOS/releases/tag/v1.5.0</url>
       <description>

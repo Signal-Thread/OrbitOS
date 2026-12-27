@@ -123,6 +123,53 @@ public class EarningsTests
         Assert.Equal(60_000, e.Earned);
     }
 
+    // Shaped like real LIVE 5.0 lines (ids replaced).
+    private const string BuyLine = "<2026-12-15T06:01:00.000Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommodityBuyRequest> Sending SShopCommodityBuyRequest - playerId[1] shopId[2] shopName[SCShop_Admin_lt_base_g] kioskId[3] price[212416.000000] shopPricePerCentiSCU[75.862503] resourceGUID[a] autoLoading[0] quantity[2800.000000 cSCU] Cargo Box Data: boxSize[2.000000] | unitAmount[14] [Team_CoreGameplayFeatures][Shops][UI]";
+    private const string SellLine = "<2026-12-15T06:30:00.000Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommoditySellRequest> Sending SShopCommoditySellRequest - playerId[1] shopId[4] shopName[SCShop_Trdpst] kioskId[5] amount[215908.000000] resourceGUID[a] autoLoading[0] quantity[28] transactionMode[ResourceContainer] Cargo Box Data:  [boxSize[2] | unitAmount[14]] [Team_CoreGameplayFeatures][Shops][UI]";
+
+    [Fact]
+    public void A_commodity_run_is_netted_under_commodities()
+    {
+        var p = new GameLogParser();
+        var buy = Assert.IsType<CommodityTradeRequested>(Assert.Single(p.Feed(BuyLine)));
+        var sell = Assert.IsType<CommodityTradeRequested>(Assert.Single(p.Feed(SellLine)));
+        Assert.Equal((false, 212_416m, "SCShop_Admin_lt_base_g"), (buy.Selling, buy.Total, buy.Shop));
+        Assert.Equal((true, 215_908m, "SCShop_Trdpst"), (sell.Selling, sell.Total, sell.Shop));
+
+        var e = new ScEarningsTracker();
+        e.ObserveBalance(1_000_000, T0);
+        e.Apply(buy);
+        e.ObserveBalance(787_584, buy.Timestamp.AddSeconds(1));
+        e.ObserveBalance(1_003_492, sell.Timestamp.AddSeconds(-1)); // the frame came before the log line
+        e.Apply(sell);
+        Assert.Equal(3_492, e.BySource[ScEarningsSource.Commodities]);
+        Assert.Single(e.BySource);
+    }
+
+    [Fact]
+    public void A_commodity_request_that_failed_does_not_claim_another_change()
+    {
+        var e = new ScEarningsTracker();
+        e.ObserveBalance(1_000_000, T0);
+        e.Apply(new CommodityTradeRequested(T0.AddMinutes(1), "Shop", false, 200_000));
+        e.ObserveBalance(996_500, T0.AddMinutes(1).AddSeconds(20)); // a refuel
+        Assert.Equal(-3_500, e.BySource[ScEarningsSource.Other]);
+        Assert.False(e.BySource.ContainsKey(ScEarningsSource.Commodities));
+    }
+
+    [Fact]
+    public void A_sale_that_matches_its_amount_beats_a_later_contract()
+    {
+        var e = new ScEarningsTracker();
+        e.ObserveBalance(0, T0);
+        e.Apply(new CommodityTradeRequested(T0.AddMinutes(1), "Shop", true, 50_000));
+        e.Apply(new ContractUpdated(T0.AddMinutes(1).AddSeconds(1), ContractChange.Completed, "A", null));
+        e.ObserveBalance(50_000, T0.AddMinutes(1).AddSeconds(2));
+        e.ObserveBalance(60_000, T0.AddMinutes(1).AddSeconds(4));
+        Assert.Equal(50_000, e.BySource[ScEarningsSource.Commodities]);
+        Assert.Equal(10_000, e.BySource[ScEarningsSource.Contracts]);
+    }
+
     [Fact]
     public void A_log_line_read_after_the_balance_moved_still_explains_it()
     {

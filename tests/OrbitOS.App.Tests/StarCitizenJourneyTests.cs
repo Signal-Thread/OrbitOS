@@ -255,6 +255,20 @@ public sealed class StarCitizenJourneyTests
         Assert.Contains(h.Vm.EarningsLines, l => l.StartsWith("Contracts  +25,000", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Commodity_trades_have_their_own_earnings_line_and_an_unknown_balance_is_not_earned()
+    {
+        using var h = new Harness();
+        h.Send(OnFoot(balance: 0));                               // not sent yet
+        h.Send(OnFoot(balance: 500_000));
+        h.Vm.ApplyLogEvent(new CommodityTradeRequested(h.Now.AddSeconds(1), "SCShop_Trdpst", true, 325_315));
+        h.Now = T0.AddSeconds(3);
+        h.Send(OnFoot(balance: 825_315));
+        h.Send(OnFoot(balance: 825_315));
+
+        Assert.Equal("Commodity trading  +325,315", Assert.Single(h.Vm.EarningsLines));
+    }
+
     // --- #378 pilot and law
 
     [Fact]

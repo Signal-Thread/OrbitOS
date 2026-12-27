@@ -113,6 +113,8 @@ public sealed class ScSampleFeed
 
         events.Add(new ShopPurchaseRequested(Next(), "Cubby Blast", "medpen_01", 2, 1_200));
         events.Add(new ShopResult(Next(5, 10), "Cubby Blast", true, "Buying"));
+        events.Add(new CommodityTradeRequested(Next(), "SCShop_Admin", false, 96_000));
+        events.Add(new CommodityTradeRequested(Next(60, 180), "SCShop_Admin", true, 121_500));
         if (_rng.Next(2) == 0) events.Add(new FundsReceived(Next(), Pick(Party), _rng.Next(1, 20) * 5_000));
         if (_rng.Next(2) == 0)
         {
@@ -151,6 +153,7 @@ public sealed class ScSampleFeed
             {
                 ContractUpdated { Change: ContractChange.Completed } => _rng.Next(10, 60) * 1_000,
                 ShopResult { Success: true, Kind: "Buying" } => -2_400,
+                CommodityTradeRequested c => (long)(c.Selling ? c.Total : -c.Total),
                 FundsReceived f => f.Amount,
                 _ => 0,
             };

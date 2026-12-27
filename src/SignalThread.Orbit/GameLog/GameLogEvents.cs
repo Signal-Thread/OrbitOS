@@ -109,6 +109,12 @@ public sealed record ShopPurchaseRequested(DateTimeOffset Timestamp, string Shop
 /// <summary>The shop's answer to the last request (<paramref name="Success"/>; <paramref name="Kind"/> is Buying or Selling).</summary>
 public sealed record ShopResult(DateTimeOffset Timestamp, string Shop, bool Success, string Kind) : GameLogEvent(Timestamp);
 
+/// <summary>
+/// A commodity trade was requested at a commodity terminal: a sale when <paramref name="Selling"/>, else a purchase, for
+/// <paramref name="Total"/> aUEC in all. The log never says whether it went through; only the balance does.
+/// </summary>
+public sealed record CommodityTradeRequested(DateTimeOffset Timestamp, string Shop, bool Selling, decimal Total) : GameLogEvent(Timestamp);
+
 // ---------------------------------------------------------------- crime / health / combat
 
 /// <summary>A crime was committed (e.g. "Trespassing").</summary>

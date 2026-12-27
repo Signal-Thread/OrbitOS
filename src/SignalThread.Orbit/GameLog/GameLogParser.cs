@@ -31,6 +31,7 @@ public sealed class GameLogParser
     private static readonly Regex EndMissionType = new(@"CompletionType\[(?<t>[^\]]+)\]", Opts);
     private static readonly Regex ShopBuy = new(@"shopName\[(?<shop>[^\]]+)\].*?client_price\[(?<price>[\d.]+)\].*?itemName\[(?<item>[^\]]+)\] quantity\[(?<qty>\d+)\]", Opts);
     private static readonly Regex ShopResp = new(@"shopName\[(?<shop>[^\]]+)\].*?result\[(?<r>\w+)\] type\[(?<t>\w+)\]", Opts);
+    private static readonly Regex CommodityTrade = new(@"shopName\[(?<shop>[^\]]+)\].*? (?:price|amount)\[(?<total>[\d.]+)\]", Opts);
     private static readonly Regex Dead = new(@"Actor '(?<a>[^']+)'(?:.*?to zone '(?<z>[^']+)')?", Opts);
     private static readonly Regex MedBedVehicle = new(@"vehicle name: (?<v>[^,]+)", Opts);
     private static readonly Regex Disconnect = new(@"cause=(?<c>\d+) reason=""(?<r>[^""]*)"".*?isRemote=(?<remote>\d)", Opts);
@@ -198,6 +199,12 @@ public sealed class GameLogParser
                 if (ShopResp.Match(body) is { Success: true } r)
                     events.Add(new ShopResult(ts, r.Groups["shop"].Value,
                         string.Equals(r.Groups["r"].Value, "Success", StringComparison.OrdinalIgnoreCase), r.Groups["t"].Value));
+                return;
+            case "CEntityComponentCommodityUIProvider::SendCommodityBuyRequest":
+            case "CEntityComponentCommodityUIProvider::SendCommoditySellRequest":
+                if (CommodityTrade.Match(body) is { Success: true } ct
+                    && decimal.TryParse(ct.Groups["total"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var total))
+                    events.Add(new CommodityTradeRequested(ts, ct.Groups["shop"].Value, tag.EndsWith("SellRequest", StringComparison.Ordinal), total));
                 return;
             case "[ActorState] Dead":
                 if (Dead.Match(body) is { Success: true } d)

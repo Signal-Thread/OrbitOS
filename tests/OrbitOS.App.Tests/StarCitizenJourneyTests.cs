@@ -255,6 +255,42 @@ public sealed class StarCitizenJourneyTests
         Assert.Contains(h.Vm.EarningsLines, l => l.StartsWith("Contracts  +25,000", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void A_late_commodity_sale_corrects_the_last_payout()
+    {
+        using var h = new Harness();
+        h.Send(OnFoot(balance: 10_000, contract: Contract(1, done: 2)));
+        h.Now = T0.AddSeconds(10);
+        h.Send(OnFoot(balance: 10_000, contract: Contract(2, done: 3)));
+        h.Now = T0.AddSeconds(20);
+        h.Send(OnFoot(balance: 60_000));
+        h.Send(OnFoot(balance: 60_000));
+        Assert.StartsWith("Last payout: +50,000", h.Vm.LastPayout);
+
+        h.Vm.ApplyLogEvent(new CommodityTradeRequested(T0.AddSeconds(19), "SCShop_Trdpst", true, 50_000));
+        h.Send(OnFoot(balance: 60_000));
+        Assert.Equal("", h.Vm.LastPayout);
+
+        h.Now = T0.AddSeconds(22);
+        h.Send(OnFoot(balance: 85_000));
+        h.Send(OnFoot(balance: 85_000));
+        Assert.Equal("Last payout: +25,000 aUEC for Covalex Local Delivery", h.Vm.LastPayout);
+    }
+
+    [Fact]
+    public void Commodity_trades_have_their_own_earnings_line_and_an_unknown_balance_is_not_earned()
+    {
+        using var h = new Harness();
+        h.Send(OnFoot(balance: 0));                               // not sent yet
+        h.Send(OnFoot(balance: 500_000));
+        h.Vm.ApplyLogEvent(new CommodityTradeRequested(h.Now.AddSeconds(1), "SCShop_Trdpst", true, 325_315));
+        h.Now = T0.AddSeconds(3);
+        h.Send(OnFoot(balance: 825_315));
+        h.Send(OnFoot(balance: 825_315));
+
+        Assert.Equal("Commodity trading  +325,315", Assert.Single(h.Vm.EarningsLines));
+    }
+
     // --- #378 pilot and law
 
     [Fact]

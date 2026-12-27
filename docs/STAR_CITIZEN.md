@@ -169,7 +169,7 @@ polling and restarts when the game starts a new log; `GameLogParser` turns lines
 | Location | location with a local inventory (station/outpost/city), jurisdiction, armistice zone, monitored space, private property |
 | Travel | quantum target selected, quantum arrival, ship controls taken/released (ship class) |
 | Contracts | offered/shared/accepted/completed/failed/abandoned, objectives new/complete, server `EndMission`, blueprints received |
-| Money | aUEC sent to you by players, shop kiosk purchases (request + result) |
+| Money | aUEC sent to you by players, shop kiosk purchases (request + result), commodity terminal buys and sells (request with its total; the log has no result) |
 | Crime/health | crime committed, crime committed against you (names the attacker), CrimeStat up/down/cleared, injuries (part, severity, tier), med bed treatment, vehicles destroyed (owner, killer), player death (and who destroyed the ship) |
 | Social | party members connected/disconnected (with times) |
 | Other | every other HUD notification, verbatim |
@@ -239,7 +239,9 @@ by adding `Sc<Kind>` (e.g. `ScHungry`) to the voice `DisabledCallouts` in settin
 
 **Earnings** attribution is a heuristic: a balance change goes to the most recent unclaimed contract completion
 (3 min window), shop sale/purchase or player transfer (60 s) of the right sign; a log line read up to 15 s after the
-balance moved still claims it. Anything else is "Other" (fines, rentals, refuels, claims...). The rate appears
+balance moved still claims it. A commodity trade is logged only as a request, so the change must also be within 2% of
+the requested total. That match beats a contract or other cause known only by its sign, even when the line is read late. Buys and sells are netted under "Commodity trading" (selling mined ore or salvage at a commodity
+terminal lands there too). Anything else is "Other" (fines, rentals, refuels, claims...). The rate appears
 after 5 minutes. A new Game.log starts a new earnings session.
 
 **Feed status**: the bar at the bottom shows where the data comes from. A problem the player can fix (a refused or

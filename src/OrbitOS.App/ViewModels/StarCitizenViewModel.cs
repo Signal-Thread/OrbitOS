@@ -474,7 +474,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
 
         if (snap.Actor is { } a)
         {
-            if (snap.Frames > 0 && !_runningDev) _earnings.ObserveBalance(a.Balance, snap.ReceivedAt);
+            // An unknown balance reads as 0; counting it would book the whole wallet as earned under Other.
+            if (snap.Frames > 0 && !_runningDev && a.KnownBalance is { } known) _earnings.ObserveBalance(known, snap.ReceivedAt);
             Balance = snap.Frames > 0 ? a.Balance.ToString("N0", Inv) + " aUEC" : None;
             Health = Pct(a.Health?.Fraction);
             Oxygen = Pct(a.Oxygen?.Fraction);
@@ -615,6 +616,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         ScEarningsSource.Sales => "Sales",
         ScEarningsSource.Purchases => "Purchases",
         ScEarningsSource.PlayerTransfers => "From players",
+        ScEarningsSource.Commodities => "Commodity trading",
         _ => "Other",
     };
 

@@ -31,6 +31,7 @@ public sealed class GameLogParser
     private static readonly Regex EndMissionType = new(@"CompletionType\[(?<t>[^\]]+)\]", Opts);
     private static readonly Regex ShopBuy = new(@"shopName\[(?<shop>[^\]]+)\].*?client_price\[(?<price>[\d.]+)\].*?itemName\[(?<item>[^\]]+)\] quantity\[(?<qty>\d+)\]", Opts);
     private static readonly Regex ShopResp = new(@"shopName\[(?<shop>[^\]]+)\].*?result\[(?<r>\w+)\] type\[(?<t>\w+)\]", Opts);
+    private static readonly Regex CommodityTrade = new(@"shopName\[(?<shop>[^\]]+)\].*? (?:price|amount)\[(?<total>[\d.]+)\]", Opts);
     private static readonly Regex Dead = new(@"Actor '(?<a>[^']+)'(?:.*?to zone '(?<z>[^']+)')?", Opts);
     private static readonly Regex DeadVehicle = new(@"ejected from zone '[^']*' \[(?<id>\d+)\]", Opts);
     private static readonly Regex Destroyed = new(@"^Vehicle '[^']*' \[(?<id>\d+)\](?:.*?\(owner player \[(?<owner>\d+)\])?.*? reason \[(?<r>\w+)\].*? killer '(?<k>[^']*)' \[(?<kid>\d+)\]", Opts);
@@ -215,6 +216,12 @@ public sealed class GameLogParser
                     events.Add(new VehicleDestroyed(ts, vd.Groups["id"].Value, IdOrNull(vd.Groups["owner"].Value),
                         killerId is null ? null : vd.Groups["k"].Value, killerId));
                 }
+                return;
+            case "CEntityComponentCommodityUIProvider::SendCommodityBuyRequest":
+            case "CEntityComponentCommodityUIProvider::SendCommoditySellRequest":
+                if (CommodityTrade.Match(body) is { Success: true } ct
+                    && decimal.TryParse(ct.Groups["total"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var total))
+                    events.Add(new CommodityTradeRequested(ts, ct.Groups["shop"].Value, tag.EndsWith("SellRequest", StringComparison.Ordinal), total));
                 return;
             case "[ActorState] Dead":
                 if (Dead.Match(body) is { Success: true } d)

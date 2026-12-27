@@ -17,6 +17,7 @@ public sealed class DeathReplayTrigger
 
     private DateTimeOffset? _lastSaved;
     private DateTimeOffset? _downedAt;
+    private DateTimeOffset? _lastDeathAt;
 
     /// <summary>The player was downed. True: save a replay.</summary>
     public bool Downed(DateTimeOffset now)
@@ -31,8 +32,11 @@ public sealed class DeathReplayTrigger
     public bool Died(DateTimeOffset now)
     {
         var bledOut = _downedAt is { } downed && now - downed < LongestBleedOut;
+        // The other source's report of a death that saved nothing (a bleed-out) must save nothing either.
+        var sameDeath = _lastDeathAt is { } last && now - last < SameMoment;
         _downedAt = null;
-        if (bledOut || IsSameMoment(now)) return false;
+        _lastDeathAt = now;
+        if (bledOut || sameDeath || IsSameMoment(now)) return false;
         _lastSaved = now;
         return true;
     }

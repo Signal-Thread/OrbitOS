@@ -272,6 +272,29 @@ public sealed class ReplayTests
         Assert.Equal(1, h.Saved);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Both_sources_reporting_a_bleed_out_save_nothing_more(bool telemetryFirst)
+    {
+        using var h = new Harness();
+        void FromLog() => h.Vm.ApplyLogEvent(new PlayerDied(h.Now, "Pilot", null));
+        void FromTelemetry() => h.Frame(0, EventType.ActorDead);
+
+        h.Frame(0, EventType.ActorDowned);
+        h.After(200);
+        if (telemetryFirst) FromTelemetry(); else FromLog();
+        h.After(1);
+        if (telemetryFirst) FromLog(); else FromTelemetry();
+        Assert.Equal(1, h.Saved);
+
+        h.After(60);
+        h.Frame(100, EventType.ActorRespawn);
+        h.After(60);
+        h.Frame(0, EventType.ActorDead);
+        Assert.Equal(2, h.Saved);
+    }
+
     [Fact]
     public void Old_log_lines_other_players_and_sample_data_save_nothing()
     {

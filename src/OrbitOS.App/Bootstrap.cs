@@ -5,6 +5,7 @@ using Nexus.UI.Overlay;
 using Nexus.UI.Services;
 using Nexus.UI.Telemetry;
 using OrbitOS.App.Services;
+using OrbitOS.App.Services.Replay;
 using OrbitOS.App.Settings;
 using OrbitOS.App.Telemetry;
 
@@ -30,6 +31,9 @@ public sealed class Bootstrap
 
     /// <summary>Spoken callouts: Windows SAPI, or a no-op elsewhere.</summary>
     public IVoice Voice { get; } = Nexus.UI.Services.Voice.VoiceFactory.Create();
+
+    /// <summary>Saves the NVIDIA or Xbox Game Bar instant replay after a death; a no-op away from Windows.</summary>
+    public ReplaySaver Replay { get; } = new(InstantReplay.CreateForPlatform(ScOverlayContent.GameProcessNames));
 
     /// <summary>Backs Star Citizen's keybinds up to OneDrive (or the folder set in Settings) while that is on.</summary>
     public KeybindBackupMonitor KeybindBackup { get; }
@@ -112,7 +116,8 @@ public sealed class Bootstrap
 
     /// <summary>Persist the Star Citizen page of Settings.</summary>
     public void ApplyGameSettings(bool readPassphraseFromGame, string? pastedPassphrase, bool communityData, bool shieldAdvice,
-        bool gameActions, bool speakAlerts, IEnumerable<string> tabFollowOff, int tabFollowDelaySeconds)
+        bool gameActions, bool saveReplayOnDeath, bool saveReplayOnShipKill, bool saveReplayOnCrimeStat, bool speakAlerts,
+        IEnumerable<string> tabFollowOff, int tabFollowDelaySeconds)
     {
         var s = Settings;
         s.ReadPassphraseFromGame = readPassphraseFromGame;
@@ -121,6 +126,10 @@ public sealed class Bootstrap
         s.CommunityDataPrompted = true;
         s.ShieldAdvice = shieldAdvice;
         s.GameActionsEnabled = gameActions;
+        s.SaveReplayOnDeath = saveReplayOnDeath;
+        s.SaveReplayOnShipKill = saveReplayOnShipKill;
+        s.SaveReplayOnCrimeStat = saveReplayOnCrimeStat;
+        if (!saveReplayOnDeath && !saveReplayOnShipKill && !saveReplayOnCrimeStat) UserPrompts.Clear(ReplaySaver.Area);
         s.SpeakAlerts = speakAlerts;
         s.TabFollowOff = tabFollowOff.Distinct(StringComparer.Ordinal).ToList();
         s.TabFollowDelaySeconds = Math.Clamp(tabFollowDelaySeconds, 0, 120);

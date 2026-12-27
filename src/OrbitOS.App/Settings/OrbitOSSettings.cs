@@ -99,6 +99,18 @@ public sealed class OrbitOSSettings : NexusSettings
     public List<string> ActionPad { get; set; } = new();
 
     /// <summary>
+    /// Save an instant replay (NVIDIA's or the Xbox Game Bar's, whichever is on) when the player is downed or
+    /// killed. Off by default. The recorder makes the clip and keeps it on this PC.
+    /// </summary>
+    public bool SaveReplayOnDeath { get; set; }
+
+    /// <summary>Save an instant replay when the player destroys a ship another player owns. Off by default.</summary>
+    public bool SaveReplayOnShipKill { get; set; }
+
+    /// <summary>Save an instant replay when the player's CrimeStat goes up. Off by default.</summary>
+    public bool SaveReplayOnCrimeStat { get; set; }
+
+    /// <summary>
     /// The dashboard's workspaces and card arrangement. Empty until first changed (the default tabs are used).
     /// </summary>
     public DashboardSettings Dashboard { get; set; } = new();

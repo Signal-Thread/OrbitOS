@@ -37,6 +37,11 @@ public partial class SettingsWindow : Window
         ScPassphraseBox.Text = s.TelemetryPassphrase;
         ShieldAdviceToggle.IsChecked = s.ShieldAdvice;
         GameActionsToggle.IsChecked = s.GameActionsEnabled;
+        ReplayToggle.IsChecked = s.SaveReplayOnDeath;
+        ReplayShipKillToggle.IsChecked = s.SaveReplayOnShipKill;
+        ReplayCrimeStatToggle.IsChecked = s.SaveReplayOnCrimeStat;
+        ReplaySettingsButton.IsEnabled = boot.Replay.IsSupported;
+        ShowReplayStatus();
         SpeakAlertsToggle.IsChecked = s.SpeakAlerts;
         foreach (var (activity, toggle) in FollowToggles())
             toggle.IsChecked = !s.TabFollowOff.Contains(activity, StringComparer.Ordinal);
@@ -108,6 +113,9 @@ public partial class SettingsWindow : Window
             communityData: CommunityDataToggle.IsChecked == true,
             shieldAdvice: ShieldAdviceToggle.IsChecked == true,
             gameActions: GameActionsToggle.IsChecked == true,
+            saveReplayOnDeath: ReplayToggle.IsChecked == true,
+            saveReplayOnShipKill: ReplayShipKillToggle.IsChecked == true,
+            saveReplayOnCrimeStat: ReplayCrimeStatToggle.IsChecked == true,
             speakAlerts: SpeakAlertsToggle.IsChecked == true,
             tabFollowOff: FollowToggles().Where(t => t.Toggle.IsChecked != true).Select(t => t.Activity),
             tabFollowDelaySeconds: (int)(FollowDelayBox.Value ?? 0));
@@ -263,6 +271,52 @@ public partial class SettingsWindow : Window
             CheckNowButton.IsEnabled = true;
         }
     }
+
+    /// <summary>Which replay is on, and a button for each that can be turned on while none is.</summary>
+    private void ShowReplayStatus(string? problem = null)
+    {
+        if (_boot is null) return;
+        ReplayStatus.Text = problem ?? _boot.Replay.Status;
+        ReplayNvidiaButton.IsVisible = _boot.Replay.CanTurnOnNvidia;
+        ReplayGameBarButton.IsVisible = _boot.Replay.CanTurnOnGameBar;
+    }
+
+    private async void OnTurnOnNvidiaReplay(object? sender, RoutedEventArgs e)
+    {
+        if (_boot is null) return;
+        ReplayNvidiaButton.IsEnabled = false;
+        try
+        {
+            var replay = _boot.Replay;
+            ShowReplayStatus(await Task.Run(replay.TurnOnNvidiaAsync) ? null : StarCitizenStrings.ReplayNvidiaNotTurnedOn);
+        }
+        catch (Exception ex)
+        {
+            Failures.Report("Replay: turn on NVIDIA's", ex);
+            ShowReplayStatus(StarCitizenStrings.ReplayNvidiaNotTurnedOn);
+        }
+        finally
+        {
+            ReplayNvidiaButton.IsEnabled = true;
+        }
+    }
+
+    private void OnTurnOnGameBarReplay(object? sender, RoutedEventArgs e)
+    {
+        if (_boot is null) return;
+        try
+        {
+            ShowReplayStatus(_boot.Replay.TurnOnGameBar() ? StarCitizenStrings.ReplayGameBarTurnedOn : StarCitizenStrings.ReplayGameBarNotTurnedOn);
+        }
+        catch (Exception ex)
+        {
+            Failures.Report("Replay: turn on the Game Bar's", ex);
+            ShowReplayStatus(StarCitizenStrings.ReplayGameBarNotTurnedOn);
+        }
+    }
+
+    private void OnOpenCaptureSettings(object? sender, RoutedEventArgs e)
+        => SystemShell.Open("ms-settings:gaming-gamedvr", "Windows' capture settings");
 
     private void OnOpenPrivacyPolicy(object? sender, RoutedEventArgs e) => AppWindows.OpenPrivacyPolicy(OrbitOSApp.Identity);
 

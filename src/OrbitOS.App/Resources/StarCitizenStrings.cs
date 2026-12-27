@@ -86,6 +86,30 @@ public static class StarCitizenStrings
     /// keep it in step with the README and docs/STAR_CITIZEN.md.
     /// </summary>
     public static string Disclaimer => Get(nameof(Disclaimer));
+    /// <summary>Settings: which kills save a replay.</summary>
+    public static string ReplayShipKillHint => Get(nameof(ReplayShipKillHint));
+    /// <summary>Settings: which crimes save a replay.</summary>
+    public static string ReplayCrimeStatHint => Get(nameof(ReplayCrimeStatHint));
+    /// <summary>Settings: what saving a replay does and needs.</summary>
+    public static string ReplayHint => Get(nameof(ReplayHint));
+    /// <summary>Settings: the replay that is on ({0}).</summary>
+    public static string ReplayStatusOn => Get(nameof(ReplayStatusOn));
+    /// <summary>Settings: none is on.</summary>
+    public static string ReplayStatusOff => Get(nameof(ReplayStatusOff));
+    /// <summary>Settings: NVIDIA's did not come on after its button.</summary>
+    public static string ReplayNvidiaNotTurnedOn => Get(nameof(ReplayNvidiaNotTurnedOn));
+    /// <summary>Settings: the Game Bar's setting was changed.</summary>
+    public static string ReplayGameBarTurnedOn => Get(nameof(ReplayGameBarTurnedOn));
+    /// <summary>Settings: the Game Bar's setting could not be changed.</summary>
+    public static string ReplayGameBarNotTurnedOn => Get(nameof(ReplayGameBarNotTurnedOn));
+    /// <summary>Settings: not Windows.</summary>
+    public static string ReplayStatusUnsupported => Get(nameof(ReplayStatusUnsupported));
+    /// <summary>Prompt: no replay was on at a death.</summary>
+    public static string ReplayNoneOn => Get(nameof(ReplayNoneOn));
+    /// <summary>Prompt: the Xbox Game Bar wrote no clip after a death.</summary>
+    public static string ReplayNotSavedXbox => Get(nameof(ReplayNotSavedXbox));
+    /// <summary>Prompt: NVIDIA wrote no clip after a death.</summary>
+    public static string ReplayNotSavedNvidia => Get(nameof(ReplayNotSavedNvidia));
     /// <summary>
     /// What OrbitOS does with data, shown in the first-run prompt and Settings:
     /// local only, the two opt-ins, and the support/privacy contact.

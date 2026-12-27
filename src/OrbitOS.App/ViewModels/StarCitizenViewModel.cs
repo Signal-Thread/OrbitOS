@@ -334,6 +334,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _session.Apply(e);
         _earnings.Apply(e);
         NoteRefinery(e);
+        ReplayOnLog(e);
         if (Describe(e) is { } text) AddTimelineOnce(TimelineKind(e), e.Timestamp, text, fromTelemetry: false);
     }
 
@@ -453,9 +454,12 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
                 if (e.Kind == ScTelemetryEventKind.Died) _telemetryDeaths++;
                 if (e.Kind == ScTelemetryEventKind.Downed) _telemetryDowns++;
                 if (e.Kind != ScTelemetryEventKind.Other) AddTimeline(e.At, e.Description);
+                ReplayOnTelemetry(e);
             }
         }
         _telemetryEventsSeen = snap.EventCount;
+        ReplayOnHealth(snap);
+        ReplayOnRating(snap);
 
         if (live && snap.Frames > 0)
         {

@@ -29,6 +29,18 @@ public class GameLogLineTests
 
 public class GameLogParserTests
 {
+    [Theory]
+    [InlineData("200", "Some_Pilot", "100", "200", "Some_Pilot", "100")]
+    [InlineData("0", "Some_Pilot", "100", null, "Some_Pilot", "100")]
+    [InlineData("200", "none", "0", "200", null, null)]
+    public void Reads_who_destroyed_whose_vehicle(string owner, string killer, string killerId, string? expectedOwner, string? expectedKiller, string? expectedId)
+    {
+        var line = $"<2026-12-24T20:00:30.000Z> [Notice] <Vehicle Destroyed> Vehicle 'AEGS_Avenger_Titan_11' [11] class 'AEGS_Avenger_Titan' "
+            + $"(owner player [{owner}], driver [0]) destroyed: reason [Combat] level [0] -> [2] flags [4066] killer '{killer}' [{killerId}] authority [0] [Team_CGP4][Vehicle]";
+        var e = Assert.Single(new GameLogParser().Feed(line).OfType<VehicleDestroyed>());
+        Assert.Equal(new VehicleDestroyed(e.Timestamp, "11", expectedOwner, expectedKiller, expectedId), e);
+    }
+
     private static List<GameLogEvent> Fixture() => GameLogTailer.ReadAll(Path.Combine(AppContext.BaseDirectory, "Fixtures", "session.log")).ToList();
 
     [Fact]

@@ -111,6 +111,39 @@ Actions** option must be on too): one press per click on a button the player put
 telemetry, alerts or timers. Only actions the running game lists are sent, and the same action within 200 ms is
 refused before it is sent. `GameActionsGuardTests` fails the build if any other code path calls `TriggerAsync`.
 
+**Replay after a death** (Settings → Star Citizen, off by default, `Services/Replay`) is not a game action: it presses a
+recorder's own shortcut with `SendInput`. Telemetry's downed and dead events trigger it; in `Game.log` only
+`[ActorState] Dead` (seen when a destroyed ship throws you out, not for a death on foot) and the "Incapacitated:" notice
+do. One clip per incident: the death after being downed saves nothing more. It is pressed 3 s later, only while
+`StarCitizen` is the foreground process and no other modifier is held. If no new `.mp4` reaches the recorder's folder
+within a minute, OrbitOS says what to check.
+
+**Replay after a ship kill** is a separate option with the same saving. Its only source is `Game.log`:
+`<Vehicle Destroyed> Vehicle '..' [id] .. (owner player [id], driver [0]) .. killer 'Handle' [id]`, written for every
+vehicle destroyed near you. It counts when the killer is your handle and the owner is another player (0 is an NPC's).
+`driver` has only been seen as 0, so an empty ship counts too. Not covered: kills on foot, and ships that are disabled
+but not reported as destroyed. An event within 3 s of the last one shares its clip.
+
+**Replay after a CrimeStat** is the third option. Telemetry's `crime_stat` counts when it rises between two readings in
+the same jurisdiction; in `Game.log` it is the "CrimeStat Rating Increased" notice (English only). The game repeats that
+notice when you enter or respawn in a jurisdiction where you already have a CrimeStat, so one within 10 s of "Entered ...
+Jurisdiction" is ignored. A CrimeStat within 10 s of a saved replay adds none: it belongs to the kill that caused it.
+
+Neither recorder has an API or documentation for this, so the names below can change with an update. All are under
+`HKCU`; NVIDIA stores numbers as 4 bytes.
+
+| | NVIDIA overlay (used first) | Xbox Game Bar |
+|---|---|---|
+| Key | `Software\NVIDIA Corporation\Global\ShadowPlay\NVSPCAPS` | `Software\Microsoft\Windows\CurrentVersion\GameDVR` |
+| On | `{1B1D3DAA-601D-49E5-8508-81736CA28C6D}` = 1, `IsShadowPlayEnabled` = 1 and the overlay running | `HistoricalCaptureEnabled`, `AppCaptureEnabled` and `System\GameConfigStore\GameDVR_Enabled` = 1 |
+| Turn on | Its toggle shortcut, `IRToggleHKey*` | Set those values |
+| Save | `DVRHKey*` (Alt+F10) | Win+Alt+G |
+| Clips | `DefaultPathW`, a folder per game | The Captures known folder |
+
+OrbitOS never turns one on by itself. Settings shows which is on and, while none is, a button for each. NVIDIA's
+shortcut is a toggle, so it is pressed only when replay is known to be off: if `irEnabled` in the overlay's
+`ShareSettings.json` disagrees with the registry, there is no button for it.
+
 ### 2. Game.log (events)
 
 ```
@@ -152,8 +185,8 @@ Not available from either source: anything about the rock, laser, scraper or hop
 ## What the app shows
 
 - **First run**: a consent prompt over the dashboard asks about online lookups (closing it asks again next launch).
-- **Settings → Star Citizen**: telemetry port and passphrase, the shield hint, the Action pad, "Speak Star Citizen
-  alerts" (on by default; needs voice callouts on), which activities switch tabs, and "Look up ship specs and trade
+- **Settings → Star Citizen**: telemetry port and passphrase, the shield hint, the Action pad, the replays after a
+  death, a ship kill and a CrimeStat, "Speak Star Citizen alerts" (on by default; needs voice callouts on), which activities switch tabs, and "Look up ship specs and trade
   prices online" (off by default). **Settings → Discord presence**: "Show Star Citizen activity on Discord" (off by
   default). Also overlay & voice, keybind backup (`actionmaps.xml`), updates and developer mode.
 - **Look**: the Blue palette from `Nexus.UI` (blues on near-black). The header shows the RSI handle and aUEC.

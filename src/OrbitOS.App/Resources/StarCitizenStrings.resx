@@ -145,6 +145,42 @@
   <data name="Disclaimer" xml:space="preserve">
     <value>This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.</value>
   </data>
+  <data name="ReplayShipKillHint" xml:space="preserve">
+    <value>Read from Game.log. It does not say whether anyone was aboard, so an empty ship counts too. NPC ships, your own ships and kills on foot do not.</value>
+  </data>
+  <data name="ReplayCrimeStatHint" xml:space="preserve">
+    <value>Any crime that raises the level counts, on foot or in a ship. A crime that leaves the level as it was does not, nor does entering a place where you already have a CrimeStat.</value>
+  </data>
+  <data name="ReplayHint" xml:space="preserve">
+    <value>All are off by default and Windows only. They use the instant replay that is on, NVIDIA's first and then the Xbox Game Bar's. OrbitOS never turns one on by itself. Three seconds after the event it presses that program's save shortcut. The clip lands in that program's usual folder, and its settings decide how far back it goes. Nothing is saved while another window is in front.</value>
+  </data>
+  <data name="ReplayStatusOn" xml:space="preserve">
+    <value>Instant replay on now: {0}.</value>
+  </data>
+  <data name="ReplayStatusOff" xml:space="preserve">
+    <value>No instant replay is on now, so there is nothing to save. Turn one on:</value>
+  </data>
+  <data name="ReplayNvidiaNotTurnedOn" xml:space="preserve">
+    <value>NVIDIA's did not come on. Open its overlay (Alt+Z) and turn on Instant Replay there.</value>
+  </data>
+  <data name="ReplayGameBarTurnedOn" xml:space="preserve">
+    <value>The Xbox Game Bar's is turned on. If Star Citizen is running, restart it.</value>
+  </data>
+  <data name="ReplayGameBarNotTurnedOn" xml:space="preserve">
+    <value>Windows did not accept the change. Turn on "Record what happened" in its capture settings.</value>
+  </data>
+  <data name="ReplayStatusUnsupported" xml:space="preserve">
+    <value>Not available on this operating system.</value>
+  </data>
+  <data name="ReplayNoneOn" xml:space="preserve">
+    <value>Nothing was saved: no instant replay was on. Turn one on in Settings, Star Citizen. You can also use the NVIDIA overlay (Alt+Z) or "Record what happened" in Windows Settings, Gaming, Captures.</value>
+  </data>
+  <data name="ReplayNotSavedXbox" xml:space="preserve">
+    <value>The Xbox Game Bar did not save your last replay. Check that Win+Alt+G saves a clip while Star Citizen is in front. If "Record what happened" was only just turned on, restart the game. If you run the game as administrator, run OrbitOS as administrator too.</value>
+  </data>
+  <data name="ReplayNotSavedNvidia" xml:space="preserve">
+    <value>NVIDIA did not save your last replay. Open its overlay (Alt+Z) and check that Instant Replay is on and that its save shortcut works in Star Citizen. If you run the game as administrator, run OrbitOS as administrator too.</value>
+  </data>
   <data name="ModeDisclosure" xml:space="preserve">
     <value>OrbitOS (experimental) shows your pilot, ship, location and contracts from Star Citizen's local telemetry (127.0.0.1) and its Game.log. That data stays on this PC: nothing is sent anywhere unless you turn on online lookups (ship class names to the Star Citizen Wiki, prices from UEX Corp) or Discord presence, both off by default. Crash reports and usage statistics, also off by default, never include it. It only reads the game; it never sends game commands on its own. Support and privacy: support@signal-and-thread.com</value>
   </data>

@@ -116,7 +116,20 @@ public sealed record ShopResult(DateTimeOffset Timestamp, string Shop, bool Succ
 /// <param name="Shop">The terminal's internal shop name.</param>
 /// <param name="Selling">True for a sale, false for a purchase.</param>
 /// <param name="Total">The price of the whole trade in aUEC, always positive.</param>
-public sealed record CommodityTradeRequested(DateTimeOffset Timestamp, string Shop, bool Selling, decimal Total) : GameLogEvent(Timestamp);
+public sealed record CommodityTradeRequested(DateTimeOffset Timestamp, string Shop, bool Selling, decimal Total) : GameLogEvent(Timestamp)
+{
+    /// <summary>The game's id for the commodity, or null when the log gave none.</summary>
+    public Guid? ResourceGuid { get; init; }
+
+    /// <summary>How much is traded, in SCU, or null when the log gave none.</summary>
+    public decimal? Scu { get; init; }
+
+    /// <summary>
+    /// True when the trade is one size of box and the boxes add up to <see cref="Scu"/>: the two ways the log states
+    /// the amount agree. False means the amount is worth checking.
+    /// </summary>
+    public bool ScuMatchesBoxes { get; init; }
+}
 
 // ---------------------------------------------------------------- crime / health / combat
 

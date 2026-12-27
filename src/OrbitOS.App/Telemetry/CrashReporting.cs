@@ -21,7 +21,8 @@ public sealed class CrashReporting : CrashReporter
     /// <summary>A note at every start is a usage statistic, and agreeing to crash reports is not agreeing to those.</summary>
     protected override bool SendsReleaseHealth => false;
 
-    /// <summary>The passphrase, in case it turns up in what is left.</summary>
+    /// <summary>The passphrase and the UEX keys, in case they turn up in what is left.</summary>
     protected override IEnumerable<string?> SensitiveValues(NexusSettings? settings) =>
-        [(settings as OrbitOSSettings)?.TelemetryPassphrase, StarCitizenViewModel.LastPassphrase];
+        [(settings as OrbitOSSettings)?.TelemetryPassphrase, StarCitizenViewModel.LastPassphrase,
+            (settings as OrbitOSSettings)?.UexTradeLog.AppToken, (settings as OrbitOSSettings)?.UexTradeLog.SecretKey];
 }

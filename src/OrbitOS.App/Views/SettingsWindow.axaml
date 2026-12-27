@@ -93,7 +93,7 @@
             <StackPanel Spacing="10">
               <CheckBox x:Name="CommunityDataToggle" Content="Look up ship specs and trade prices online (off by default)" />
               <TextBlock Classes="hint"
-                         Text="When on, the ship's class name (for example DRAK_Cutlass_Black) is sent to the Star Citizen Wiki API when you board a ship, and pressing Find trade routes downloads UEX Corp's full price, terminal and commodity lists without sending anything about you; your position, balance and handle never leave this PC." />
+                         Text="When on, the ship's class name (for example DRAK_Cutlass_Black) is sent to the Star Citizen Wiki API when you board a ship, and pressing Find trade routes downloads UEX Corp's full price, terminal and commodity lists without sending anything about you: not your position, balance or handle." />
               <CheckBox x:Name="CrashToggle" Content="Send anonymous crash &amp; error reports (off by default)" />
               <TextBlock Classes="hint"
                          Text="App version, OS, basic PC details (memory, language, time zone), the type of error and where in OrbitOS's code it happened, plus a random install id, sent to Sentry. Never the text of the error message, your telemetry, passphrase, Game.log, handle or user name." />
@@ -103,6 +103,22 @@
               <TextBlock x:Name="SentryStatus" Classes="hint" />
               <Button Content="Privacy policy ↗" Click="OnOpenPrivacyPolicy" HorizontalAlignment="Left"
                       Padding="8,2" FontSize="11" ToolTip.Tip="Opens the privacy policy in your default browser." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="UEX TRADE LOG" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="UexLogToggle" Content="Add my commodity trades to my UEX trade log (off by default)" />
+              <TextBlock Classes="hint"
+                         Text="Sends each commodity trade to your own account on UEX Corp: the commodity, the terminal (so where you were), buy or sell, the SCU and the price. The commodity's game id also goes to the Star Citizen Wiki API to get its name. Never your balance or handle. A trade is sent by itself only when OrbitOS is sure of every detail; the Trade log card asks you about the rest." />
+              <CheckBox x:Name="UexTestToggle" Content="Test mode: mark the trades as tests" />
+              <TextBlock Classes="hint" Text="Leave this on for a first trade to see that your keys work, then turn it off to log for real." />
+              <TextBox x:Name="UexTokenBox" PasswordChar="•" PlaceholderText="App token (create an app under My Apps on uexcorp.space)" MaxLength="512" />
+              <TextBox x:Name="UexKeyBox" PasswordChar="•" PlaceholderText="Secret key (from your UEX profile)" MaxLength="128" />
+              <TextBlock Classes="hint" Text="UEX needs your RSI account verified in your UEX profile. Both keys stay in your settings file on this PC and are sent only to UEX." />
             </StackPanel>
           </Border>
         </StackPanel>

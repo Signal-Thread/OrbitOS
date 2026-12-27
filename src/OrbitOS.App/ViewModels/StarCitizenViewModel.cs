@@ -32,7 +32,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     private readonly Action<ScAlert>? _onAlert;
     private readonly UsageStats? _usage;
     private StarCitizenSession _session = new();
-    private ScEarningsTracker _earnings = new();
+    private ScEarningsTracker _earnings = null!;   // see NewEarnings
     private readonly ScAlertMonitor _alerts = new();
     private CancellationTokenSource? _cts;
     private ScTelemetryClient? _telemetry;
@@ -62,6 +62,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _devMode = devMode ?? (() => false);
         _onAlert = onAlert;
         _usage = usage;
+        TradeLog = new ScTradeLogViewModel(() => _settings().UexTradeLog, () => Uex.Value, () => Wiki.Value, () => Clock());
+        NewEarnings();
         InitMaterials();
         InitCards(saveSettings);
     }
@@ -158,6 +160,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             SalvageMarket.Clear();
         }
         _runningDev = dev;
+        _startedAt = Clock();
         IsSampleData = _runningDev;
         if (_runningDev)
         {
@@ -247,6 +250,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         ShowVitals(snap);
         ShowPerformance(snap);
         ShowActions(snap);
+        ShowTradeLog();
         foreach (var card in _allCards)
             if (card.IsCollapsed) card.RefreshCollapsedSummary();
     }
@@ -254,7 +258,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     private void ResetState()
     {
         _session = new StarCitizenSession();
-        _earnings = new ScEarningsTracker();
+        NewEarnings();
         _alerts.Reset();
         _lastFrameBeforeDrop = null;
         _feedProblems = [];
@@ -284,6 +288,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             if (item is GameLogEvent e) ApplyLog(e);
             else _earnings.ObserveBalance((long)item, at);
         }
+        TradeLog.ShowSample(ScSampleTradeMarket.Terminals, now);
         ShowTelemetry(sample.Snapshot, live: true);
         ShowSession();
     }
@@ -330,6 +335,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             _telemetryDeaths = _telemetryDowns = 0;
         }
         _session.Apply(e);
+        NoteTrade(e);   // before the earnings, which may confirm it at once
         _earnings.Apply(e);
         NoteRefinery(e);
         if (Describe(e) is { } text) AddTimelineOnce(TimelineKind(e), e.Timestamp, text, fromTelemetry: false);

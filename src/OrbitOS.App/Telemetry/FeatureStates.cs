@@ -13,6 +13,7 @@ public static class FeatureStates
     public static IReadOnlyDictionary<string, bool> Capture(OrbitOSSettings s) => new SortedDictionary<string, bool>(StringComparer.Ordinal)
     {
         ["online_lookups"] = s.UseCommunityData,
+        ["uex_trade_log"] = s.UexTradeLog.Enabled,
         ["discord_presence"] = s.Discord.Enabled,
         ["discord_show_location"] = s.Discord.ShowLocation,
         ["discord_show_handle"] = s.Discord.ShowHandle,

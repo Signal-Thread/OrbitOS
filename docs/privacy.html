@@ -25,7 +25,7 @@
 <body>
 <main>
   <h1>Privacy policy</h1>
-  <p class="meta">OrbitOS, by Signal &amp; Thread. Effective 25 December 2026.</p>
+  <p class="meta">OrbitOS, by Signal &amp; Thread. Effective 27 December 2026.</p>
 
   <p>This policy covers the <strong>OrbitOS desktop app</strong> for Star Citizen and this website. OrbitOS is free, open-source
   software; the code that does everything described here is public at
@@ -33,9 +33,9 @@
 
   <h2>What stays on your computer</h2>
   <p>OrbitOS reads Star Citizen's local telemetry service (on <code>127.0.0.1</code>) and its <code>Game.log</code>
-  on your computer. That data stays on your computer unless you turn on online lookups or Discord presence below. It is not
+  on your computer. That data stays on your computer unless you turn on online lookups, the UEX trade log or Discord presence below. It is not
   pooled across players and not used for tracking or profiling, and crash reports and usage statistics never include it.</p>
-  <p>Settings (including a telemetry passphrase you paste in), logs and downloaded updates are kept in OrbitOS's own folder:
+  <p>Settings (including a telemetry passphrase or UEX keys you paste in), logs and downloaded updates are kept in OrbitOS's own folder:
   <code>%LOCALAPPDATA%\OrbitOS</code> on Windows, or the standard per-user data folders on Linux. The Windows uninstaller offers
   to delete them.</p>
   <p>On its first run, OrbitOS copies the Star Citizen settings you had in EDNexus, our Elite Dangerous app, if you used it for
@@ -48,6 +48,10 @@
   <ul>
     <li><strong>Star Citizen Wiki API and UEX Corp</strong> (opt-in, off by default): the ship's class name for ship
       specs, and a plain download of commodity prices. Never your position, balance or handle.</li>
+    <li><strong>UEX Corp: your trade log</strong> (a separate opt-in, off by default): each commodity trade you make in the
+      game is added to your own UEX account: the commodity, the terminal (so where you were), buy or sell, the amount and the
+      price, with the UEX app token and secret key you entered. The commodity's game id goes to the Star Citizen Wiki API to
+      look up its name. Never your balance or handle. To have trades deleted, use your UEX account.</li>
     <li><strong>Discord</strong> (opt-in, off by default): Rich Presence goes to the Discord app on your own computer;
       options hide the location and your handle. Never your aUEC balance.</li>
     <li><strong>GitHub</strong>: a check for the latest release, only if automatic updates are on or you press Check for updates.</li>

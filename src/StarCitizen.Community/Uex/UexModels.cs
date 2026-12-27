@@ -110,7 +110,32 @@ public sealed record UexCommodity(
     bool IsMineral,
     bool IsIllegal,
     bool IsBuyable,
-    bool IsSellable);
+    bool IsSellable)
+{
+    /// <summary>The game's id for it (<c>uuid</c>). UEX leaves it empty for most commodities.</summary>
+    public Guid? GameId { get; init; }
+}
+
+/// <summary>One purchase or sale for a player's own UEX trade log.</summary>
+/// <param name="IdTerminal">UEX terminal id.</param>
+/// <param name="IdCommodity">UEX commodity id.</param>
+/// <param name="Selling">True for a sale, false for a purchase.</param>
+/// <param name="Scu">Whole SCU traded.</param>
+/// <param name="PricePerScu">aUEC per SCU.</param>
+public sealed record UexUserTrade(int IdTerminal, int IdCommodity, bool Selling, int Scu, decimal PricePerScu);
+
+/// <summary>What UEX said to <see cref="UexClient.AddUserTradeAsync"/>.</summary>
+/// <param name="Ok">UEX accepted the trade.</param>
+/// <param name="HttpStatus">The HTTP status, or 0 when no answer arrived.</param>
+/// <param name="Status">UEX's own status word, e.g. "ok" or "user_not_verified", when it gave one.</param>
+public sealed record UexTradeResult(bool Ok, int HttpStatus, string? Status)
+{
+    /// <summary>
+    /// False when UEX may or may not have saved the trade: no answer arrived, its server failed, or it reported
+    /// success with an answer that could not be read.
+    /// </summary>
+    public bool Answered => HttpStatus is >= 300 and < 500 || (HttpStatus is >= 200 and < 300 && Status is not null);
+}
 
 /// <summary>A ranked buy→sell pair from <see cref="UexTradeAdvisor.BestRoutes"/>.</summary>
 /// <param name="CommodityName">What to carry.</param>

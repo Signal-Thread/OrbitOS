@@ -5,6 +5,7 @@
              xmlns:dash="clr-namespace:Nexus.UI.Dashboard;assembly=Nexus.UI"
              xmlns:controls="clr-namespace:Nexus.UI.Controls;assembly=Nexus.UI"
              xmlns:res="clr-namespace:OrbitOS.App.Resources"
+             xmlns:uex="clr-namespace:StarCitizen.Community.Uex;assembly=StarCitizen.Community"
              x:Class="OrbitOS.App.Views.StarCitizenDashboard"
              x:DataType="vm:StarCitizenViewModel">
 
@@ -771,6 +772,32 @@
                     </ItemsControl>
                     <TextBlock Classes="label" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
                                Text="Data: UEX Corp, reported by players. Stock may not refill between laps." />
+                  </StackPanel>
+                </DataTemplate>
+                <DataTemplate DataType="vm:ScTradeLogCard">
+                  <StackPanel>
+                    <TextBlock Classes="label" Text="{Binding Sc.TradeLog.Status}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding Sc.TradeLog.Entries}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ScTradeLogEntry">
+                          <StackPanel Margin="0,0,0,12" Spacing="4">
+                            <TextBlock Classes="scvalue" Text="{Binding Title}" TextWrapping="Wrap" />
+                            <TextBlock Classes="label" Text="{Binding Detail}" TextWrapping="Wrap" />
+                            <TextBlock Classes="label" Text="{Binding Message}" TextWrapping="Wrap" />
+                            <StackPanel IsVisible="{Binding NeedsPlayer}" Spacing="6">
+                              <ComboBox ItemsSource="{Binding Commodities}" SelectedItem="{Binding Commodity}" HorizontalAlignment="Stretch"
+                                        PlaceholderText="Commodity" DisplayMemberBinding="{Binding Name, DataType=uex:UexCommodity}" />
+                              <ComboBox ItemsSource="{Binding Terminals}" SelectedItem="{Binding Terminal}" HorizontalAlignment="Stretch"
+                                        PlaceholderText="Terminal" DisplayMemberBinding="{Binding Name, DataType=uex:UexTerminal}" />
+                              <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="mini" Content="Send to UEX" Command="{Binding SendCommand}" />
+                                <Button Classes="mini" Content="Don't log" Command="{Binding DropCommand}" />
+                              </StackPanel>
+                            </StackPanel>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                   </StackPanel>
                 </DataTemplate>
                 <DataTemplate DataType="vm:ScMiningCard">

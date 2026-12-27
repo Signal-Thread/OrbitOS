@@ -127,6 +127,17 @@ public sealed class Bootstrap
         Save();
     }
 
+    /// <summary>Persist the UEX trade log page of Settings. The dashboard reads it on its next tick.</summary>
+    public void ApplyUexTradeLog(bool enabled, bool testMode, string? appToken, string? secretKey)
+    {
+        var u = Settings.UexTradeLog;
+        u.Enabled = enabled;
+        u.TestMode = testMode;
+        u.AppToken = string.IsNullOrWhiteSpace(appToken) ? null : appToken.Trim();
+        u.SecretKey = string.IsNullOrWhiteSpace(secretKey) ? null : secretKey.Trim();
+        Save();
+    }
+
     /// <summary>Persist the Discord choices and apply them to the live presence.</summary>
     public void ApplyDiscordChoice(bool enabled, bool showLocation, bool showHandle)
     {

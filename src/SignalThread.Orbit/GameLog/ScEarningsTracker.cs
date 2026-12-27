@@ -46,6 +46,13 @@ public sealed class ScEarningsTracker
     /// <summary>How far, as a share of the requested total, a commodity trade's balance change may be from it.</summary>
     private const decimal AmountTolerance = 0.02m;
 
+    /// <summary>
+    /// Raised when the balance changed by about a commodity trade's total, so the trade went through (the log only
+    /// says that it was requested). Raised at most once per trade, from inside <see cref="Apply"/> or
+    /// <see cref="ObserveBalance"/>.
+    /// </summary>
+    public event Action<CommodityTradeRequested>? CommodityTradeConfirmed;
+
     /// <summary>The balance when this session's tracking began, or null before the first reading.</summary>
     public long? StartBalance { get; private set; }
     /// <summary>The latest balance reading.</summary>
@@ -104,6 +111,7 @@ public sealed class ScEarningsTracker
         Add(cause?.Source ?? ScEarningsSource.Other, delta);
         _provisional.RemoveAll(p => at - p.At > LateCauseWindow);
         if (cause?.Expected is null) _provisional.Add((at, delta, cause));
+        if (cause?.Trade is { } trade) CommodityTradeConfirmed?.Invoke(trade);
     }
 
     private void Add(ScEarningsSource source, long delta)
@@ -129,7 +137,7 @@ public sealed class ScEarningsTracker
                 else Note(e.Timestamp, ScEarningsSource.Purchases, -1);
                 return;
             case CommodityTradeRequested c:
-                Note(e.Timestamp, ScEarningsSource.Commodities, c.Selling ? +1 : -1, c.Total);
+                Note(e.Timestamp, ScEarningsSource.Commodities, c.Selling ? +1 : -1, c);
                 return;
             case FundsReceived:
                 Note(e.Timestamp, ScEarningsSource.PlayerTransfers, +1);
@@ -137,12 +145,12 @@ public sealed class ScEarningsTracker
         }
     }
 
-    private void Note(DateTimeOffset at, ScEarningsSource source, int sign, decimal? expected = null)
+    private void Note(DateTimeOffset at, ScEarningsSource source, int sign, CommodityTradeRequested? trade = null)
     {
         // The HUD and the server both report one completed contract; keep a single cause for the pair.
         if (source == ScEarningsSource.Contracts && _causes.Any(c => c.Source == source && (at - c.At).Duration() < TimeSpan.FromSeconds(5)))
             return;
-        Place(new Cause(at, source, sign, expected));
+        Place(new Cause(at, source, sign, trade));
     }
 
     /// <summary>Puts a cause to a change that already happened (the telemetry frame often beats the log line), or keeps it for one to come.</summary>
@@ -165,6 +173,7 @@ public sealed class ScEarningsTracker
         Add(cause.Source, delta);
         // The displaced cause has no amount, so it can't displace another: this ends here.
         if (displaced is { } d) Place(d);
+        if (cause.Trade is { } trade) CommodityTradeConfirmed?.Invoke(trade);
     }
 
     /// <summary>Takes the latest cause that explains the change; one that names the amount is the better explanation.</summary>
@@ -178,9 +187,12 @@ public sealed class ScEarningsTracker
         return cause;
     }
 
-    /// <summary>Something the log said that may move the balance. <paramref name="Expected"/> is the amount, when the log gave one.</summary>
-    private readonly record struct Cause(DateTimeOffset At, ScEarningsSource Source, int Sign, decimal? Expected)
+    /// <summary>Something the log said that may move the balance. <paramref name="Trade"/> is the commodity trade, when it is one.</summary>
+    private readonly record struct Cause(DateTimeOffset At, ScEarningsSource Source, int Sign, CommodityTradeRequested? Trade)
     {
+        /// <summary>The amount, when the log gave one.</summary>
+        public decimal? Expected => Trade?.Total;
+
         /// <summary>Whether a balance change has the right sign, time and (when known) amount for this cause.</summary>
         public bool Explains(DateTimeOffset changedAt, long delta)
             => Math.Sign(delta) == Sign

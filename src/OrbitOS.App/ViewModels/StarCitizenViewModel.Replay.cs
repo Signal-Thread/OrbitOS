@@ -21,8 +21,11 @@ public sealed partial class StarCitizenViewModel
     /// <summary>The start of the game's own notice, in an English game.</summary>
     private const string IncapacitatedNotice = "Incapacitated:";
 
-    /// <summary>Saves one replay. Null: this app has no instant replay to save.</summary>
-    internal Func<Task>? SaveReplay { get; set; }
+    /// <summary>Saves one replay; true when a clip was written. Null: this app has no instant replay to save.</summary>
+    internal Func<Task<bool>>? SaveReplay { get; set; }
+
+    /// <summary>The replay saved last, for tests to wait on.</summary>
+    internal Task LastReplay { get; private set; } = Task.CompletedTask;
 
     private readonly DeathReplayTrigger _replayTrigger = new();
     private readonly HashSet<string> _shipsKilled = new(StringComparer.Ordinal);
@@ -59,6 +62,10 @@ public sealed partial class StarCitizenViewModel
                 break;
             case HudNotification n when n.Text.StartsWith(IncapacitatedNotice, StringComparison.Ordinal):
                 ReplayIf(e.Timestamp, _replayTrigger.Downed);
+                break;
+            case LogStarted:
+                _shipsKilled.Clear();
+                _enteredJurisdictionAt = null;
                 break;
             case JurisdictionEntered:
                 _enteredJurisdictionAt = e.Timestamp;
@@ -109,7 +116,19 @@ public sealed partial class StarCitizenViewModel
         if (!trigger(now)) return;
         // The replay about to be saved for the last event will include this one.
         if (_lastReplayAt is { } last && now - last < ReplaySaver.Aftermath) return;
+        LastReplay = SaveReplayAsync(save, now);
+        LastReplay.Forget(ReplaySaver.Area);
+    }
+
+    /// <summary>Events close to a save share its clip, unless no clip came of it.</summary>
+    private async Task SaveReplayAsync(Func<Task<bool>> save, DateTimeOffset now)
+    {
         _lastReplayAt = now;
-        save().Forget(ReplaySaver.Area);
+        var saved = false;
+        try { saved = await save(); }
+        finally
+        {
+            if (!saved && _lastReplayAt == now) _lastReplayAt = null; // unless a newer save has started
+        }
     }
 }

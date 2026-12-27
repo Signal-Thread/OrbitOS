@@ -28,7 +28,7 @@ public sealed class ReplayTests
             Vm = new StarCitizenViewModel(() => Settings, () => sample)
             {
                 Clock = () => Now,
-                SaveReplay = () => { Saved++; return Task.CompletedTask; },
+                SaveReplay = () => { Saved++; return Result; },
             };
             if (sample) Vm.Start();
             else Frame(); // the first frame only sets where counting starts
@@ -38,6 +38,8 @@ public sealed class ReplayTests
         public StarCitizenViewModel Vm { get; }
         public DateTimeOffset Now { get; private set; } = T0;
         public int Saved { get; private set; }
+        /// <summary>What a save comes to: whether a clip was written.</summary>
+        public Task<bool> Result { get; set; } = Task.FromResult(true);
 
         public void After(double seconds) => Now = Now.AddSeconds(seconds);
 
@@ -260,6 +262,56 @@ public sealed class ReplayTests
         h.After(30);
         h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, +1));
         Assert.Equal(1, h.Saved);
+    }
+
+    [Fact]
+    public async Task A_save_that_failed_does_not_hold_back_the_next_one()
+    {
+        using var h = CrimeStats();
+        var first = new TaskCompletionSource<bool>();
+        h.Result = first.Task;
+        h.Vm.ApplyLogEvent(Destroyed(h.Now));
+        h.After(4);
+        h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, +1)); // still being saved: the clip will show this too
+        Assert.Equal(1, h.Saved);
+
+        first.SetResult(false); // the game was not in front
+        await h.Vm.LastReplay;
+        h.Result = Task.FromResult(true);
+        h.After(1);
+        h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, +1));
+        Assert.Equal(2, h.Saved);
+    }
+
+    [Fact]
+    public async Task A_late_failure_does_not_undo_a_newer_save()
+    {
+        using var h = CrimeStats();
+        var first = new TaskCompletionSource<bool>();
+        h.Result = first.Task;
+        h.Vm.ApplyLogEvent(Destroyed(h.Now));
+        var failing = h.Vm.LastReplay;
+        h.After(20);
+        h.Result = Task.FromResult(true);
+        h.Vm.ApplyLogEvent(Destroyed(h.Now, ship: "12"));
+        first.SetResult(false);
+        await failing;
+
+        h.After(5);
+        h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, +1));
+        Assert.Equal(2, h.Saved);
+    }
+
+    [Fact]
+    public void A_new_game_session_forgets_the_ships_of_the_last_one()
+    {
+        using var h = ShipKills();
+        h.Vm.ApplyLogEvent(Destroyed(h.Now));
+        h.After(60);
+        h.Vm.ApplyLogEvent(new LogStarted(h.Now));
+        h.Vm.ApplyLogEvent(new PlayerLoggedIn(h.Now, "Pilot"));
+        h.Vm.ApplyLogEvent(Destroyed(h.Now));
+        Assert.Equal(2, h.Saved);
     }
 
     [Fact]

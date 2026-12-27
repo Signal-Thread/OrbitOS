@@ -47,8 +47,8 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   what you do in OrbitOS itself is counted, never anything the game reports, and nothing in developer mode. Everything
   sent is defined in `src/OrbitOS.App/Telemetry/UsageMetrics.cs`:
   - `app.launch`: once per launch, with the on/off state of each feature in `FeatureStates` (online lookups, Discord
-    presence and its privacy options, overlay options, voice callouts, spoken alerts, shield hint, Action pad, keybind
-    backup, automatic updates, crash reports)
+    presence and its privacy options, overlay options, voice callouts, spoken alerts, shield hint, Action pad, replay
+    after a death, keybind backup, automatic updates, crash reports)
   - `settings.feature_toggled`: when one of those is switched on or off (`feature`, `enabled`)
   - `settings.opened`
   - `trade.route`: Find trade routes was pressed; `market.prices`: Get prices was pressed (`card`: mining or salvage)
@@ -64,6 +64,10 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   there is nothing to retain or delete.
 - Game actions (the opt-in Action pad) are sent only when you press a button; telemetry, alerts and timers
   never trigger a game action.
+- **Replay after a death** (opt-in, default off, Windows only): when you are downed or killed, OrbitOS presses the Xbox
+  Game Bar shortcut Win+Alt+G so Windows saves what just happened. The shortcut is for Windows; no
+  game action is sent. Windows makes the clip and keeps it in your Captures folder; OrbitOS only checks that a new file appeared
+  there, and never opens or sends it.
 
 The full table (purpose, recipient, default, retention) is in [STAR_CITIZEN.md](STAR_CITIZEN.md#data-use).
 

@@ -86,6 +86,10 @@ public static class StarCitizenStrings
     /// keep it in step with the README and docs/STAR_CITIZEN.md.
     /// </summary>
     public static string Disclaimer => Get(nameof(Disclaimer));
+    /// <summary>Settings: what saving a replay after a death does and needs.</summary>
+    public static string ReplayHint => Get(nameof(ReplayHint));
+    /// <summary>Prompt: Windows wrote no clip after a death.</summary>
+    public static string ReplayNotSaved => Get(nameof(ReplayNotSaved));
     /// <summary>
     /// What OrbitOS does with data, shown in the first-run prompt and Settings:
     /// local only, the two opt-ins, and the support/privacy contact.

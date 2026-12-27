@@ -24,6 +24,7 @@ public static class FeatureStates
         ["speak_alerts"] = s.SpeakAlerts,
         ["shield_advice"] = s.ShieldAdvice,
         ["action_pad"] = s.GameActionsEnabled,
+        ["replay_on_death"] = s.SaveReplayOnDeath,
         ["keybind_backup"] = s.KeybindBackup.Enabled,
         ["auto_download_updates"] = s.AutoDownloadUpdates,
         ["crash_reports"] = s.CrashReportingEnabled == true,

@@ -111,6 +111,13 @@ Actions** option must be on too): one press per click on a button the player put
 telemetry, alerts or timers. Only actions the running game lists are sent, and the same action within 200 ms is
 refused before it is sent. `GameActionsGuardTests` fails the build if any other code path calls `TriggerAsync`.
 
+**Replay after a death** (Settings → Star Citizen, off by default, `Services/Replay`) is not a game action: it presses
+Win+Alt+G, the Xbox Game Bar's "Record last 30 seconds", with `SendInput`. Windows has no API that lets one app save
+another's replay. Telemetry's downed and dead events trigger it; in `Game.log` only `[ActorState] Dead` (written when a
+destroyed ship throws you out, not for a death on foot) and the "Incapacitated:" notice do. One clip per incident: the
+death after being downed saves nothing more. It is pressed 3 s later, only while `StarCitizen` is the foreground process
+and Shift and Ctrl are up. If no new `.mp4` reaches the Captures folder within a minute, OrbitOS shows what to turn on.
+
 ### 2. Game.log (events)
 
 ```
@@ -149,7 +156,7 @@ Not available from either source: anything about the rock, laser, scraper or hop
 ## What the app shows
 
 - **First run**: a consent prompt over the dashboard asks about online lookups (closing it asks again next launch).
-- **Settings → Star Citizen**: telemetry port and passphrase, the shield hint, the Action pad, "Speak Star Citizen
+- **Settings → Star Citizen**: telemetry port and passphrase, the shield hint, the Action pad, the replay after a death, "Speak Star Citizen
   alerts" (on by default; needs voice callouts on), which activities switch tabs, and "Look up ship specs and trade
   prices online" (off by default). **Settings → Discord presence**: "Show Star Citizen activity on Discord" (off by
   default). Also overlay & voice, keybind backup (`actionmaps.xml`), updates and developer mode.

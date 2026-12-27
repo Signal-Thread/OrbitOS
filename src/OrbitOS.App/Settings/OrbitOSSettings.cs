@@ -99,6 +99,12 @@ public sealed class OrbitOSSettings : NexusSettings
     public List<string> ActionPad { get; set; } = new();
 
     /// <summary>
+    /// Save the Windows instant replay (Xbox Game Bar, "Record what happened") when the player is downed or killed.
+    /// Off by default. The clip is made and kept by Windows, on this PC.
+    /// </summary>
+    public bool SaveReplayOnDeath { get; set; }
+
+    /// <summary>
     /// The dashboard's workspaces and card arrangement. Empty until first changed (the default tabs are used).
     /// </summary>
     public DashboardSettings Dashboard { get; set; } = new();

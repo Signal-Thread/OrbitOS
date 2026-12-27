@@ -88,6 +88,35 @@ public class TradeRouteCardTests
         Assert.Equal("", vm.TradeCargo);
     }
 
+    [Fact]
+    public async Task Armistice_choice_is_saved_and_kept_to()
+    {
+        var settings = new OrbitOSSettings { GameLogPath = Path.Combine(Path.GetTempPath(), "no-such-Game.log"), TelemetryPort = 1 };
+        var saves = 0;
+        using var vm = new StarCitizenViewModel(() => settings, () => true, saveSettings: () => saves++);
+        vm.Start();
+        vm.Refresh();
+        vm.TradeStayInSystem = false;   // Checkmate in Pyro pays best in the sample market, and has no armistice
+        vm.TradeArmisticeOnly = true;
+        Assert.True(settings.TradeArmisticeOnly);
+        Assert.Equal(1, saves);
+        await vm.FindTradeRoutesCommand.ExecuteAsync(null);
+        Assert.NotEmpty(vm.TradeLoop);
+        Assert.DoesNotContain(vm.TradeLeadIn.Concat(vm.TradeLoop), l => l.Route.Contains("Checkmate", StringComparison.Ordinal));
+
+        var checkmate = ScSampleTradeMarket.Terminals[4];
+        vm.ShowTradeRoute(new UexRoutePlan(checkmate, ScSampleTradeMarket.Terminals[0], [], [new(checkmate, checkmate, null, 0, 0, 0)]), true, armisticeOnly: true);
+        Assert.Equal("Checkmate isn't listed as an armistice zone, so start with a jump.", vm.TradeStatus);
+    }
+
+    [Theory]
+    [InlineData(400d, 0.5, "400 SCU in stock, reported within the hour")]
+    [InlineData(1_200d, 5d, "1,200 SCU in stock, reported 5 h ago")]
+    [InlineData(null, 80d, "Stock not known, price reported 3 days ago")]
+    [InlineData(null, null, "")]
+    public void Stock_reports_show_their_age(double? stock, double? hours, string text)
+        => Assert.Equal(text, StarCitizenViewModel.StockReport(stock, hours is { } h ? TimeSpan.FromHours(h) : null));
+
     [Theory]
     [InlineData("RR_P3_LEO", "Pyro", "RR P3 LEO")]
     [InlineData("Outpost_OLP_Pyro2_Ashgrove", "Pyro", "Outpost OLP Pyro2 Ashgrove")]

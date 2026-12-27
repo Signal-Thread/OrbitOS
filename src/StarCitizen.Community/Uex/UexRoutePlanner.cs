@@ -19,6 +19,12 @@ public sealed record UexRouteRequest(int CargoScu, double Budget)
     /// <summary>Never plan a leg that crosses to another star system.</summary>
     public bool StayInSystem { get; init; } = true;
 
+    /// <summary>
+    /// Buy and sell only where <see cref="UexTerminal.IsArmistice"/> is true. A terminal where it is unknown is left
+    /// out as well, so fill it in first with <see cref="UexPlace.MarkArmistice"/>.
+    /// </summary>
+    public bool ArmisticeOnly { get; init; }
+
     /// <summary>Commodity ids to leave out (e.g. illegal goods).</summary>
     public IReadOnlySet<int> ExcludedCommodities { get; init; } = new HashSet<int>();
 }
@@ -34,6 +40,12 @@ public sealed record UexRouteLeg(UexTerminal From, UexTerminal To, string? Commo
 {
     /// <summary>aUEC profit of the trip.</summary>
     public double Profit => Scu * (SellPrice - BuyPrice);
+
+    /// <summary>SCU for sale at <see cref="From"/> when last reported; null when no amount was reported.</summary>
+    public double? Stock { get; init; }
+
+    /// <summary>When the price and stock at <see cref="From"/> were last reported, when known.</summary>
+    public DateTimeOffset? ReportedAt { get; init; }
 }
 
 /// <summary>
@@ -72,6 +84,7 @@ public static class UexRoutePlanner
     /// player's market when that has something worth carrying, otherwise with a trip to the best first pick-up
     /// (in the player's star system, when that is known and <see cref="UexRouteRequest.StayInSystem"/> is set).
     /// Each leg carries one commodity, limited by the hold, the money so far, and any reported stock and demand.
+    /// Goods last reported sold out, and terminals last reported full, are left out.
     /// The search is bounded, so the result is a very good route rather than a proven best one.
     /// </summary>
     public static UexRoutePlan? Plan(IEnumerable<UexCommodityPrice> prices, IEnumerable<UexTerminal> terminals, UexRouteRequest request, CancellationToken ct = default)
@@ -199,7 +212,7 @@ public static class UexRoutePlanner
     /// <summary>Every possible trade, by the terminal it is bought at.</summary>
     private sealed class Market
     {
-        private sealed record Offer(string Commodity, UexTerminal To, double Buy, double Sell, int MaxScu);
+        private sealed record Offer(string Commodity, UexTerminal To, double Buy, double Sell, int MaxScu, double? Stock, DateTimeOffset? ReportedAt);
 
         private readonly Dictionary<int, UexTerminal> _terminals;
         private readonly Dictionary<int, List<Offer>> _offers = [];
@@ -209,11 +222,11 @@ public static class UexRoutePlanner
         public Market(IEnumerable<UexCommodityPrice> prices, List<UexTerminal> terminals, UexRouteRequest request)
         {
             _terminals = terminals.ToDictionary(t => t.Id);
-            var rows = prices.Where(p => _terminals.ContainsKey(p.IdTerminal) && !request.ExcludedCommodities.Contains(p.IdCommodity));
+            var rows = prices.Where(p => _terminals.TryGetValue(p.IdTerminal, out var at) && (!request.ArmisticeOnly || at.IsArmistice == true) && !request.ExcludedCommodities.Contains(p.IdCommodity));
             foreach (var group in rows.GroupBy(p => p.IdCommodity))
             {
-                var sells = group.Where(p => p.PriceSell > 0).ToList();
-                foreach (var buy in group.Where(p => p.PriceBuy > 0))
+                var sells = group.Where(p => p.PriceSell > 0 && !p.HasNoDemand).ToList();
+                foreach (var buy in group.Where(p => p.PriceBuy > 0 && !p.IsSoldOut))
                 {
                     var from = _terminals[buy.IdTerminal];
                     foreach (var sell in sells)
@@ -226,7 +239,7 @@ public static class UexRoutePlanner
                         if (sell.ScuSell is > 0 and var demand) max = Math.Min(max, Math.Floor(demand));
                         if (max < 1) continue;
                         if (!_offers.TryGetValue(from.Id, out var list)) _offers[from.Id] = list = [];
-                        list.Add(new Offer(buy.CommodityName, to, buy.PriceBuy, sell.PriceSell, (int)max));
+                        list.Add(new Offer(buy.CommodityName, to, buy.PriceBuy, sell.PriceSell, (int)max, buy.ScuBuy is > 0 ? buy.ScuBuy : null, buy.DateModified));
                         _enough[from.Id] = Math.Max(_enough.GetValueOrDefault(from.Id), max * buy.PriceBuy);
                     }
                 }
@@ -241,7 +254,7 @@ public static class UexRoutePlanner
             if (_best.TryGetValue(key, out var cached)) return cached;
             var from = _terminals[terminal];
             return _best[key] = offers
-                .Select(o => new UexRouteLeg(from, o.To, o.Commodity, (int)Math.Min(o.MaxScu, Math.Floor(budget / o.Buy)), o.Buy, o.Sell))
+                .Select(o => new UexRouteLeg(from, o.To, o.Commodity, (int)Math.Min(o.MaxScu, Math.Floor(budget / o.Buy)), o.Buy, o.Sell) { Stock = o.Stock, ReportedAt = o.ReportedAt })
                 .Where(l => l.Scu > 0)
                 .GroupBy(l => l.To.Id).Select(g => g.MaxBy(l => l.Profit)!)
                 .OrderByDescending(l => l.Profit).ThenBy(l => l.To.Id)

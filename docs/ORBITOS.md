@@ -30,7 +30,8 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   below.
 - **Online lookups** (opt-in, default off): the ship's class name (e.g. `DRAK_Cutlass_Black`) to the Star
   Citizen Wiki API for specs, cached in memory for 24 h; plain downloads of UEX Corp's full price, terminal and
-  commodity lists for the Trade routes card, and of its price, raw ore price, refinery yield and terminal lists for
+  commodity lists for the Trade routes card (with *Only trade in armistice zones*, its station, city and outpost
+  lists too), and of its price, raw ore price, refinery yield and terminal lists for
   the Mining and Salvage cards, only when you press the button, cached in memory for 10 min (prices) or 6 h (the
   other lists). Never your position, balance or handle.
 - **Discord presence** (opt-in, default off): the ship, flying / landed / on foot / in quantum, party size and

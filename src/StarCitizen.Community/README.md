@@ -53,6 +53,7 @@ Endpoints used. All are documented with no authorization requirement.
 | `GetAllRawCommodityPricesAsync()` | `commodities_raw_prices_all` | every raw price row in one call; no location names |
 | `GetRefineryYieldsAsync()` | `refineries_yields` | yield bonus in percent per raw commodity and refinery |
 | `GetTerminalsAsync(type = "commodity")` | `terminals?type=` | |
+| `GetPlacesAsync()` | `space_stations`, `cities`, `outposts` | for `is_armistice`, which `terminals` lacks; `UexPlace.MarkArmistice` joins them |
 | `GetCommoditiesAsync()` | `commodities` | raw/refined/mineral flags |
 
 Every response is the envelope `{"status": "ok", "http_code": 200, "data": [...]}`. Any other `status`
@@ -78,12 +79,13 @@ affiliated with Cloud Imperium Games.
 
 - `BestRoutes` pairs each commodity's buy rows with sell rows at a *different* terminal. The SCU carried is
   `min(hold, floor(budget / buy price), reported buy stock, reported sell demand)`. Stock and demand only limit it
-  when UEX reported a positive figure. Results are ranked by run profit, then margin per SCU, then lower outlay.
+  when UEX reported a positive figure: a 0 can mean "not reported". Sold out is `status_buy` 1 and no demand is
+  `status_sell` 7 (`commodities_status`); both are skipped here and in `UexRoutePlanner`. Results are ranked by run profit, then margin per SCU, then lower outlay.
   Single hop only: no distances, travel time, pad sizes or risk.
 - `UexRoutePlanner.Plan` starts at the player's market (or with an empty trip to the best first pick-up when they are
   in space or have nothing worth carrying there), chains one-commodity trades, and closes them into a loop. Money
   earned pays for later legs. Routes are compared by profit over 12 trips: the lead-in once, then laps. The trip that
-  closes a loop may be empty. It is a bounded search, and like `BestRoutes` it ignores distance and travel time.
+  closes a loop may be empty. `ArmisticeOnly` keeps every stop in an armistice zone. It is a bounded search, and like `BestRoutes` it ignores distance and travel time.
 - `BestOreSellTerminals` ranks rows that buy the named ore (by name or code) by sell price. A trailing
   `(Ore)` / `(Raw)` is ignored, so `"Quantanium"` matches raw-price rows named `"Quantanium (Raw)"`. Pass
   `commodities_prices` rows for refined ore and `commodities_raw_prices` rows for raw ore.
@@ -92,5 +94,5 @@ affiliated with Cloud Imperium Games.
 
 ```sh
 dotnet run --project src/OrbitOS.Cli -- --sc-ship "Cutlass Black"   # or DRAK_Cutlass_Black
-dotnet run --project src/OrbitOS.Cli -- --sc-trade 96 100000 --from "Area18"   # hold SCU, budget aUEC, start
+dotnet run --project src/OrbitOS.Cli -- --sc-trade 96 100000 --from "Area18" --armistice   # hold SCU, budget aUEC, start, armistice zones only
 ```

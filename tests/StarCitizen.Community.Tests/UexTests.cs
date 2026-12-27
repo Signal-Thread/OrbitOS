@@ -85,6 +85,36 @@ public class UexClientTests
         Assert.True(c[1].IsRaw);
     }
 
+    [Fact]
+    public async Task ArmisticeComesFromThePlaceATerminalIsAt()
+    {
+        const string terminals = """{"status":"ok","data":[{"id":1,"name":"Admin - ARC-L1","id_space_station":1,"id_city":0,"id_outpost":0},{"id":2,"name":"Chawla's Beach","id_space_station":0,"id_city":0,"id_outpost":99},{"id":3,"name":"TDD - Area 18","id_space_station":0,"id_city":1,"id_outpost":0},{"id":4,"name":"Nowhere","id_space_station":0,"id_city":0,"id_outpost":7}]}""";
+        var failOutposts = false;
+        var (client, _, _) = Make(r => r.RequestUri!.Segments[^1] switch
+        {
+            "terminals" => FakeHandler.Json(terminals),
+            "space_stations" => FakeHandler.Json("""{"status":"ok","data":[{"id":1,"name":"ARC-L1 Wide Forest Station","is_armistice":1}]}"""),
+            "cities" => FakeHandler.Json("""{"status":"ok","data":[{"id":1,"name":"Area 18","is_armistice":1}]}"""),
+            _ => failOutposts ? FakeHandler.Status(HttpStatusCode.InternalServerError)
+                : FakeHandler.Json("""{"status":"ok","data":[{"id":99,"name":"Chawla's Beach","is_armistice":0},{"id":1,"name":"ArcCorp Mining Area 045"}]}"""),
+        });
+        var ct = TestContext.Current.CancellationToken;
+        var marked = UexPlace.MarkArmistice(await client.GetTerminalsAsync(ct: ct), await client.GetPlacesAsync(ct));
+        Assert.Equal([true, false, true, null], marked.Select(t => t.IsArmistice));
+
+        client.ClearCache();
+        failOutposts = true;
+        Assert.Empty(await client.GetPlacesAsync(ct));   // two lists out of three would hide the outposts
+    }
+
+    [Fact]
+    public void ParsesStockStatus()
+    {
+        var row = Assert.Single(UexClient.ParsePrices("""{"status":"ok","data":[{"id_commodity":1,"id_terminal":6,"commodity_name":"Quartz","terminal_name":"ArcCorp 045","price_buy":3705,"scu_buy":0,"status_buy":1,"status_sell":0}]}""")!);
+        Assert.True(row.IsSoldOut);
+        Assert.Null(row.StatusSell);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("<html>")]

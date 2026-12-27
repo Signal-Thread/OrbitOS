@@ -9,7 +9,7 @@ namespace OrbitOS.Cli;
 /// <summary>
 /// EXPERIMENTAL Star Citizen harness behind OrbitOS.Cli: <c>[--sc-log &lt;Game.log&gt;] [--watch] [--events]</c>,
 /// <c>--sc-telemetry [port] [s] [--dump &lt;file&gt;]</c> for the live telemetry stream,
-/// plus the community-data lookups <c>--sc-ship &lt;name&gt;</c> and <c>--sc-trade [scu] [budget] [--from &lt;place&gt;]</c>.
+/// plus the community-data lookups <c>--sc-ship &lt;name&gt;</c> and <c>--sc-trade [scu] [budget] [--from &lt;place&gt;] [--armistice]</c>.
 /// A leading <c>--sc</c> (from the old <c>EDNexus.Cli --sc</c> mode) is accepted and ignored.
 /// Replays a Game.log (auto-detected, or the given path / a logbackups file) into a
 /// <see cref="StarCitizenSession"/> and prints it; <c>--watch</c> then follows the live file.
@@ -226,9 +226,10 @@ internal static class StarCitizenHarness
     }
 
     /// <summary>
-    /// <c>--sc-trade [scu] [budget] [--from &lt;place&gt;]</c>: fetch every UEX commodity price (one GET) and print the most
+    /// <c>--sc-trade [scu] [budget] [--from &lt;place&gt;] [--armistice]</c>: fetch every UEX commodity price (one GET) and print the most
     /// profitable single-hop buy-then-sell runs for that hold (default 96 SCU) and budget (default 100,000 aUEC),
-    /// then the looping route from <c>--from</c> (place names outermost first, separated by <c>&gt;</c>).
+    /// then the looping route from <c>--from</c> (place names outermost first, separated by <c>&gt;</c>),
+    /// which <c>--armistice</c> keeps to places in an armistice zone.
     /// An optional UEX app token is read from <c>UEX_API_TOKEN</c>. Exit 0 with routes, 1 with none.
     /// </summary>
     private static async Task<int> TradeAsync(string[] args, int at)
@@ -256,9 +257,12 @@ internal static class StarCitizenHarness
         var from = Array.IndexOf(args, "--from") is var f and >= 0 && f + 1 < args.Length
             ? args[f + 1].Split('>', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : [];
         var illegal = (await uex.GetCommoditiesAsync()).Where(c => c.IsIllegal).Select(c => c.Id).ToHashSet();
-        var plan = UexRoutePlanner.Plan(prices, await uex.GetTerminalsAsync(),
-            new UexRouteRequest(scu, budget) { Location = from, ExcludedCommodities = illegal });
-        Console.WriteLine($"Route from {(from.Length == 0 ? "anywhere" : string.Join(" > ", from))} (legal goods, one star system):");
+        var armistice = args.Contains("--armistice");
+        var terminals = await uex.GetTerminalsAsync();
+        if (armistice) terminals = UexPlace.MarkArmistice(terminals, await uex.GetPlacesAsync());
+        var plan = UexRoutePlanner.Plan(prices, terminals,
+            new UexRouteRequest(scu, budget) { Location = from, ExcludedCommodities = illegal, ArmisticeOnly = armistice });
+        Console.WriteLine($"Route from {(from.Length == 0 ? "anywhere" : string.Join(" > ", from))} (legal goods, one star system{(armistice ? ", armistice zones only" : "")}):");
         if (plan is null) Console.WriteLine("  none profitable.");
         else
         {
@@ -272,7 +276,7 @@ internal static class StarCitizenHarness
     }
 
     private static void PrintLeg(UexRouteLeg leg) => Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-        $"    {leg.From.PlaceName} -> {leg.To.PlaceName}: {(leg.CommodityName is null ? "empty" : $"{leg.Scu} SCU {leg.CommodityName} @ {leg.BuyPrice:N0} -> {leg.SellPrice:N0}, profit {leg.Profit:N0} aUEC")}"));
+        $"    {leg.From.PlaceName} -> {leg.To.PlaceName}: {(leg.CommodityName is null ? "empty" : $"{leg.Scu} SCU {leg.CommodityName} @ {leg.BuyPrice:N0} -> {leg.SellPrice:N0}, profit {leg.Profit:N0} aUEC (stock {leg.Stock?.ToString("N0", CultureInfo.InvariantCulture) ?? "?"}, reported {leg.ReportedAt?.ToString("u", CultureInfo.InvariantCulture) ?? "?"})")}"));
 
     private static void Print(StarCitizenSession s)
     {

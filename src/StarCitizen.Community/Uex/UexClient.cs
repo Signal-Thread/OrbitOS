@@ -51,6 +51,7 @@ public sealed class UexClient : IDisposable
     private readonly Dictionary<string, string>? _headers;
     private readonly TtlCache<IReadOnlyList<UexCommodityPrice>> _priceCache;
     private readonly TtlCache<IReadOnlyList<UexTerminal>> _terminalCache;
+    private readonly TtlCache<IReadOnlyList<UexPlace>> _placeCache;
     private readonly TtlCache<IReadOnlyList<UexCommodity>> _commodityCache;
     private readonly TtlCache<IReadOnlyList<UexRefineryYield>> _yieldCache;
 
@@ -67,6 +68,7 @@ public sealed class UexClient : IDisposable
             _headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + apiToken.Trim() };
         _priceCache = new(_options.PriceCacheDuration, _options.TimeProvider);
         _terminalCache = new(_options.ReferenceCacheDuration, _options.TimeProvider);
+        _placeCache = new(_options.ReferenceCacheDuration, _options.TimeProvider);
         _commodityCache = new(_options.ReferenceCacheDuration, _options.TimeProvider);
         _yieldCache = new(_options.ReferenceCacheDuration, _options.TimeProvider);
     }
@@ -121,6 +123,20 @@ public sealed class UexClient : IDisposable
         return await CachedAsync(_terminalCache, url, ParseTerminals, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Every space station, city and outpost (three requests), for <see cref="UexPlace.MarkArmistice"/>. Empty when any
+    /// of the three lists could not be fetched, so a partial answer is never mistaken for the whole.
+    /// </summary>
+    public async Task<IReadOnlyList<UexPlace>> GetPlacesAsync(CancellationToken ct = default)
+    {
+        var lists = await Task.WhenAll(
+            List("space_stations", UexPlaceKind.SpaceStation), List("cities", UexPlaceKind.City), List("outposts", UexPlaceKind.Outpost)).ConfigureAwait(false);
+        return lists.Any(l => l.Count == 0) ? [] : [.. lists.SelectMany(l => l)];
+
+        Task<IReadOnlyList<UexPlace>> List(string resource, UexPlaceKind kind)
+            => CachedAsync(_placeCache, new Uri(_options.BaseUrl, resource), json => ParsePlaces(json, kind), ct);
+    }
+
     /// <summary>Every commodity UEX knows, with its raw/refined/mineral flags.</summary>
     public async Task<IReadOnlyList<UexCommodity>> GetCommoditiesAsync(CancellationToken ct = default)
     {
@@ -133,6 +149,7 @@ public sealed class UexClient : IDisposable
     {
         _priceCache.Clear();
         _terminalCache.Clear();
+        _placeCache.Clear();
         _commodityCache.Clear();
         _yieldCache.Clear();
     }
@@ -209,7 +226,11 @@ public sealed class UexClient : IDisposable
                 ScuBuy: r.Prop("scu_buy").Num(),
                 ScuSellStock: r.Prop("scu_sell_stock").Num(),
                 ScuSell: r.Prop("scu_sell").Num(),
-                DateModified: Timestamp(r.Prop("date_modified"))));
+                DateModified: Timestamp(r.Prop("date_modified")))
+            {
+                StatusBuy = Id(r.Prop("status_buy")),
+                StatusSell = Id(r.Prop("status_sell")),
+            });
         }
         return list;
     }
@@ -256,7 +277,24 @@ public sealed class UexClient : IDisposable
                 MaxContainerSize: r.Prop("max_container_size").Int())
             {
                 IsAvailable = r.Prop("is_available_live").Int() != 0,
+                IdSpaceStation = Id(r.Prop("id_space_station")),
+                IdCity = Id(r.Prop("id_city")),
+                IdOutpost = Id(r.Prop("id_outpost")),
             });
+        }
+        return list;
+    }
+
+    /// <summary>Parse a <c>space_stations</c>, <c>cities</c> or <c>outposts</c> response.</summary>
+    public static IReadOnlyList<UexPlace>? ParsePlaces(string json, UexPlaceKind kind)
+    {
+        using var doc = CommunityHttp.TryParse(json);
+        if (doc is null || Rows(doc) is not { } rows) return null;
+        var list = new List<UexPlace>(rows.Count);
+        foreach (var r in rows)
+        {
+            if (r.Prop("name").Str() is not { } name || r.Prop("id").Int() is not { } id) continue;
+            list.Add(new UexPlace(kind, id, name, r.Prop("is_armistice").Int() is { } armistice ? armistice != 0 : null));
         }
         return list;
     }
@@ -276,6 +314,9 @@ public sealed class UexClient : IDisposable
         }
         return list;
     }
+
+    /// <summary>An id or status code; UEX writes 0 for "none".</summary>
+    private static int? Id(JsonElement? e) => e.Int() is > 0 and var id ? id : null;
 
     private static string? Location(JsonElement r)
         => r.Prop("space_station_name").Str() ?? r.Prop("city_name").Str() ?? r.Prop("outpost_name").Str()

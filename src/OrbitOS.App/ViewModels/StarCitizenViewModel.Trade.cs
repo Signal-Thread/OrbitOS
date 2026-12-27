@@ -34,6 +34,24 @@ public sealed partial class StarCitizenViewModel
     [ObservableProperty] private string _tradeMaxLegs = "4";
     [ObservableProperty] private bool _tradeStayInSystem = true;
     [ObservableProperty] private bool _tradeIncludeIllegal;
+    /// <summary>Buy and sell only inside armistice zones. Saved in the settings, so it is still on next time.</summary>
+    public bool TradeArmisticeOnly
+    {
+        get => _settings().TradeArmisticeOnly;
+        set
+        {
+            if (_settings().TradeArmisticeOnly == value) return;
+            _settings().TradeArmisticeOnly = value;
+            OnPropertyChanged();
+            _saveSettings?.Invoke();
+            // A route planned under the old choice must not stay, or still arrive, under the new one.
+            if (_tradeSearch == 0) return;
+            _tradeSearch++;
+            TradeBusy = false;
+            ClearTradeRoute();
+            TradeStatus = "The armistice choice changed: press Find trade routes again.";
+        }
+    }
     /// <summary>The empty trip to the first pick-up; blank when trading starts where the player is.</summary>
     [ObservableProperty] private string _tradeTravel = "";
     /// <summary>Heading over the loop, with what a lap earns; blank without a route.</summary>
@@ -102,6 +120,7 @@ public sealed partial class StarCitizenViewModel
         if (!TryWhole(TradeMaxLegs, out var legs) || legs is < 2 or > UexRoutePlanner.MaxLegs) { TradeStatus = $"Trades must be a whole number from 2 to {UexRoutePlanner.MaxLegs}."; return; }
 
         _usage?.Count(UsageMetrics.TradeRoute);
+        var armistice = TradeArmisticeOnly;
         var search = ++_tradeSearch;
         TradeBusy = true;
         ClearTradeRoute();
@@ -110,6 +129,7 @@ public sealed partial class StarCitizenViewModel
         {
             var prices = dev ? ScSampleTradeMarket.Prices : await Uex.Value.GetAllCommodityPricesAsync().ConfigureAwait(true);
             var terminals = dev ? ScSampleTradeMarket.Terminals : await Uex.Value.GetTerminalsAsync().ConfigureAwait(true);
+            IReadOnlyList<UexPlace> places = !dev && armistice ? await Uex.Value.GetPlacesAsync().ConfigureAwait(true) : [];
             var illegal = new HashSet<int>();
             var legalityKnown = true;
             if (!dev && !TradeIncludeIllegal)
@@ -120,17 +140,29 @@ public sealed partial class StarCitizenViewModel
             }
             if (search != _tradeSearch) return;
             if (prices.Count == 0 || terminals.Count == 0) { TradeStatus = "UEX did not answer; try again later."; return; }
+            if (!dev && armistice)
+            {
+                if (places.Count == 0) { TradeStatus = "UEX did not say which places are armistice zones, so no route was planned; try again later."; return; }
+                terminals = UexPlace.MarkArmistice(terminals, places);
+            }
 
             TradeStatus = "Planning…";
             var location = _tradeLocation;
             var request = new UexRouteRequest((int)cargo, budget)
             {
                 Location = location, MaxLegs = (int)legs, StayInSystem = TradeStayInSystem, ExcludedCommodities = illegal,
+                ArmisticeOnly = armistice,
             };
             var plan = await Task.Run(() => UexRoutePlanner.Plan(prices, terminals, request)).ConfigureAwait(true);
-            if (search != _tradeSearch) return;   // developer mode was switched meanwhile
-            if (plan is null) { TradeStatus = "No profitable route fits this cargo and budget."; return; }
-            ShowTradeRoute(plan, location.Count > 0);
+            if (search != _tradeSearch) return;   // developer mode or the armistice choice was switched meanwhile
+            if (plan is null)
+            {
+                TradeStatus = !armistice ? "No profitable route fits this cargo and budget."
+                    : "No profitable route between armistice zones fits this cargo and budget."
+                      + (request.StayInSystem ? " Your star system may have few of them: try without Stay in one star system." : "");
+                return;
+            }
+            ShowTradeRoute(plan, location.Count > 0, armistice);
             if (request.StayInSystem && location.Count > 0 && plan.TravelTo is not null && UexRoutePlanner.FindSystem(terminals, location) is null)
                 TradeStatus += " Your star system isn't known, so the first pick-up may be in another one.";
             if (!legalityKnown) TradeStatus += " UEX did not say which goods are illegal, so check before you buy.";
@@ -144,28 +176,42 @@ public sealed partial class StarCitizenViewModel
     }
 
     /// <summary>Puts a planned route on the card.</summary>
-    internal void ShowTradeRoute(UexRoutePlan plan, bool locationKnown)
+    internal void ShowTradeRoute(UexRoutePlan plan, bool locationKnown, bool armisticeOnly = false)
     {
         ClearTradeRoute();
         TradeStatus = plan switch
         {
             { TravelTo: null, Origin: { } o } => $"Starting at {o.PlaceName}, where you are.",
+            { Origin: { IsArmistice: not true } o } when armisticeOnly => $"{o.PlaceName} isn't listed as an armistice zone, so start with a jump.",
             { Origin: { } o } => $"Nothing worth carrying from {o.PlaceName}, so start with a jump.",
             _ when locationKnown => "You're not at a market, so start with a jump.",
             _ => "Your location isn't known, so this starts at the best pick-up.",
         };
         if (plan.TravelTo is { } to) TradeTravel = $"Jump to {Place(to)}";
         var n = 0;
+        var now = Clock();
         foreach (var leg in plan.LeadIn) TradeLeadIn.Add(Line(++n, leg));
         foreach (var leg in plan.Loop) TradeLoop.Add(Line(++n, leg));
         TradeLoopTitle = $"Loop: repeat these {plan.Loop.Count} trips · +{plan.LoopProfit.ToString("N0", Inv)} aUEC a lap";
 
         static string Place(UexTerminal t) => t.BodyName is { } body && body != t.PlaceName ? $"{t.PlaceName} ({body})" : t.PlaceName;
-        static TradeLegLine Line(int number, UexRouteLeg leg) => new(
+        TradeLegLine Line(int number, UexRouteLeg leg) => new(
             $"{number.ToString(Inv)}. {leg.From.PlaceName} → {Place(leg.To)}",
             leg.CommodityName is null ? "Fly back empty: nothing profitable to carry"
                 : $"Buy {leg.Scu.ToString("N0", Inv)} SCU {leg.CommodityName} at {leg.BuyPrice.ToString("N0", Inv)}, sell at {leg.SellPrice.ToString("N0", Inv)}",
-            leg.CommodityName is null ? "" : $"+{leg.Profit.ToString("N0", Inv)} aUEC");
+            leg.CommodityName is null ? "" : $"+{leg.Profit.ToString("N0", Inv)} aUEC",
+            leg.CommodityName is null ? "" : StockReport(leg.Stock, now - leg.ReportedAt));
+    }
+
+    /// <summary>What was for sale when a player last looked, and how long ago: old reports are the ones to doubt.</summary>
+    internal static string StockReport(double? stock, TimeSpan? age)
+    {
+        if (stock is null && age is null) return "";
+        var amount = stock is { } scu ? $"{scu.ToString("N0", Inv)} SCU in stock, reported" : "Stock not known, price reported";
+        if (age is not { } a) return amount + " at an unknown time";
+        return a.TotalHours < 1 ? amount + " within the hour"
+            : a.TotalHours < 48 ? $"{amount} {((int)a.TotalHours).ToString(Inv)} h ago"
+            : $"{amount} {((int)a.TotalDays).ToString("N0", Inv)} days ago";
     }
 
     /// <summary>Drops the route and abandons a search in progress (developer mode was switched).</summary>
@@ -195,4 +241,5 @@ public sealed partial class StarCitizenViewModel
 /// <param name="Route">"1. Everus Harbor → Area18 (ArcCorp)".</param>
 /// <param name="Trade">What to buy and sell, or that the hold stays empty.</param>
 /// <param name="Profit">"+57,600 aUEC", or blank for an empty trip.</param>
-public sealed record TradeLegLine(string Route, string Trade, string Profit);
+/// <param name="Stock">"400 SCU in stock, reported 3 h ago"; blank for an empty trip or when nothing is known.</param>
+public sealed record TradeLegLine(string Route, string Trade, string Profit, string Stock = "");

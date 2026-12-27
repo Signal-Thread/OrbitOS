@@ -60,6 +60,9 @@ public sealed class OrbitOSSettings : NexusSettings
     /// </summary>
     public bool ShieldAdvice { get; set; }
 
+    /// <summary>Plan trade routes only between places in an armistice zone. Off by default.</summary>
+    public bool TradeArmisticeOnly { get; set; }
+
     /// <summary>
     /// Whether the first-run prompt about online lookups (<see cref="UseCommunityData"/>) has been answered.
     /// Closing the prompt leaves it unanswered, so it is asked again on the next launch.

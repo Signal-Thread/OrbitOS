@@ -28,8 +28,8 @@ internal static class ScSampleTradeMarket
     ];
 
     private static UexTerminal Terminal(int id, string name, string system, string planet, string? station = null, string? city = null)
-        => new(id, name, null, null, "commodity", system, planet, null, station, city, null, false, true, 32);
+        => new(id, name, null, null, "commodity", system, planet, null, station, city, null, false, true, 32) { IsArmistice = system == "Stanton" };
 
     private static UexCommodityPrice Price(int commodity, string name, int terminal, double buy = 0, double sell = 0)
-        => new(commodity, name, null, terminal, Terminals.First(t => t.Id == terminal).Name, null, null, null, buy, sell, null, null, null, null);
+        => new(commodity, name, null, terminal, Terminals.First(t => t.Id == terminal).Name, null, null, null, buy, sell, buy > 0 ? 400 : null, null, null, DateTimeOffset.UtcNow.AddHours(-5 * commodity * commodity));
 }

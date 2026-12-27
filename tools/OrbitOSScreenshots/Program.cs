@@ -65,7 +65,9 @@ foreach (var (name, wanted) in new (string, Func<bool>)[]
     vm.SelectTabByIndexCommand.Execute("1");
 }
 
-// Fill the Mining and Salvage cards (sample prices, no network).
+// Fill the Trade routes, Mining and Salvage cards (sample prices, no network).
+vm.StarCitizen.TradeArmisticeOnly = true;
+vm.StarCitizen.FindTradeRoutesCommand.Execute(null);
 vm.StarCitizen.RockSignature = "10,755";
 vm.StarCitizen.WreckSignature = "12,000";
 vm.StarCitizen.MiningMarket.Material = "Gold";

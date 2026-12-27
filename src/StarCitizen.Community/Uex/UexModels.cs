@@ -33,7 +33,23 @@ public sealed record UexCommodityPrice(
     double? ScuBuy,
     double? ScuSellStock,
     double? ScuSell,
-    DateTimeOffset? DateModified);
+    DateTimeOffset? DateModified)
+{
+    /// <summary>Reported stock level where you buy, UEX's <c>commodities_status</c> code: 1 (out of stock) to 7 (full); null when not reported.</summary>
+    public int? StatusBuy { get; init; }
+
+    /// <summary>Reported stock level where you sell: 1 (empty, so it wants more) to 7 (full, no demand); null when not reported.</summary>
+    public int? StatusSell { get; init; }
+
+    /// <summary>
+    /// The last report found nothing to buy. A 0 in <see cref="ScuBuy"/> alone does not say so: UEX also writes 0
+    /// when nobody reported an amount.
+    /// </summary>
+    public bool IsSoldOut => StatusBuy == 1;
+
+    /// <summary>The last report found the terminal full: it takes no more of this.</summary>
+    public bool HasNoDemand => StatusSell == 7 && ScuSell is not > 0;
+}
 
 /// <summary>How much more or less of a raw commodity one refinery gives, from the <c>refineries_yields</c> endpoint.</summary>
 /// <param name="CommodityName">Raw commodity name, e.g. "Gold (Ore)".</param>
@@ -82,11 +98,64 @@ public sealed record UexTerminal(
     /// <summary>False when UEX marks the terminal as not available in the live game; true when it says nothing.</summary>
     public bool IsAvailable { get; init; } = true;
 
+    /// <summary>UEX id of the space station it is at, when any.</summary>
+    public int? IdSpaceStation { get; init; }
+
+    /// <summary>UEX id of the city it is at, when any.</summary>
+    public int? IdCity { get; init; }
+
+    /// <summary>UEX id of the outpost it is at, when any.</summary>
+    public int? IdOutpost { get; init; }
+
+    /// <summary>
+    /// Whether its place is an armistice zone (no weapons). Null when unknown: the <c>terminals</c> endpoint does not
+    /// say, so fill it in with <see cref="UexPlace.MarkArmistice"/>.
+    /// </summary>
+    public bool? IsArmistice { get; init; }
+
     /// <summary>The station, city or outpost it is at, else its own name.</summary>
     public string PlaceName => SpaceStationName ?? CityName ?? OutpostName ?? Name;
 
     /// <summary>The moon or planet it is at, else the star system; null when none is known.</summary>
     public string? BodyName => MoonName ?? PlanetName ?? StarSystemName;
+}
+
+/// <summary>What kind of place a <see cref="UexPlace"/> is. Each kind has its own ids.</summary>
+public enum UexPlaceKind
+{
+    /// <summary>From <c>space_stations</c>.</summary>
+    SpaceStation,
+    /// <summary>From <c>cities</c>.</summary>
+    City,
+    /// <summary>From <c>outposts</c>.</summary>
+    Outpost,
+}
+
+/// <summary>A station, city or outpost, from the <c>space_stations</c>, <c>cities</c> and <c>outposts</c> endpoints.</summary>
+/// <param name="Kind">Which list it is from.</param>
+/// <param name="Id">UEX id, unique within <paramref name="Kind"/>.</param>
+/// <param name="Name">Name, e.g. "Everus Harbor".</param>
+/// <param name="IsArmistice">Whether UEX marks it as an armistice zone; null when it does not say.</param>
+public sealed record UexPlace(UexPlaceKind Kind, int Id, string Name, bool? IsArmistice)
+{
+    /// <summary>
+    /// The terminals with <see cref="UexTerminal.IsArmistice"/> filled in from the place each one is at. It stays
+    /// null for a terminal whose place is not in <paramref name="places"/>.
+    /// </summary>
+    public static IReadOnlyList<UexTerminal> MarkArmistice(IEnumerable<UexTerminal> terminals, IEnumerable<UexPlace> places)
+    {
+        ArgumentNullException.ThrowIfNull(terminals);
+        ArgumentNullException.ThrowIfNull(places);
+        var known = places.GroupBy(p => (p.Kind, p.Id)).ToDictionary(g => g.Key, g => g.First().IsArmistice);
+        return terminals.Select(t => t with { IsArmistice = Find(t) }).ToList();
+
+        // The same order as PlaceName: a station over a city belongs to itself, not to the city.
+        bool? Find(UexTerminal t)
+            => t.IdSpaceStation is { } s ? known.GetValueOrDefault((UexPlaceKind.SpaceStation, s))
+                : t.IdCity is { } c ? known.GetValueOrDefault((UexPlaceKind.City, c))
+                : t.IdOutpost is { } o ? known.GetValueOrDefault((UexPlaceKind.Outpost, o))
+                : null;
+    }
 }
 
 /// <summary>A commodity as UEX's <c>commodities</c> endpoint describes it (used to tell raw ore from refined).</summary>

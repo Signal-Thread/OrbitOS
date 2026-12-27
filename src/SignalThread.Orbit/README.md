@@ -10,6 +10,8 @@ An unofficial .NET library for tools that work with Star Citizen. Two parts:
 > This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space
 > Industries or Cloud Imperium Games.
 
+Guides and the API reference: <https://github.com/Signal-Thread/OrbitOS/wiki>.
+
 # Telemetry
 
 - Passphrase authentication (`authorization: Bearer <passphrase>`), as the game requires since Alpha 5.0

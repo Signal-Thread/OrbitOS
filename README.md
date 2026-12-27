@@ -43,7 +43,7 @@ dotnet test --solution OrbitOS.slnx
 In a clone without it, run `git submodule update --init`. More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The telemetry and `Game.log` readers are also a library for other .NET tools, `SignalThread.Orbit`: see
-[docs/libraries.md](docs/libraries.md).
+its [guides and API reference](https://github.com/Signal-Thread/OrbitOS/wiki) and [docs/libraries.md](docs/libraries.md).
 
 ## Licence
 

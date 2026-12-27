@@ -54,8 +54,8 @@ public sealed class GameLogParser
 
     private const int MaxContinuationLines = 8;
     private const int MaxDestroyedVehicles = 64;
-    /// <summary>Who destroyed each recent vehicle, by vehicle id: the player's death line, which follows, does not say.</summary>
-    private readonly Dictionary<string, (string Name, string Id, string Reason)> _destroyedBy = new();
+    /// <summary>The last destroyed vehicles, oldest first, and who did it: the player's death line, which follows, does not say.</summary>
+    private readonly List<(string VehicleId, string Name, string Id, string Reason)> _destroyed = [];
     private StringBuilder? _pending;
     private DateTimeOffset _pendingTs;
     private int _pendingLines;
@@ -92,7 +92,7 @@ public sealed class GameLogParser
     }
 
     /// <summary>Forgets any partial notification (the file was truncated or replaced).</summary>
-    public void Reset() { _pending = null; _lastTs = DateTimeOffset.MinValue; _lastEmitted = null; _lastHandle = null; _lastVersion = null; _lastDisconnect = null; _destroyedBy.Clear(); }
+    public void Reset() { _pending = null; _lastTs = DateTimeOffset.MinValue; _lastEmitted = null; _lastHandle = null; _lastVersion = null; _lastDisconnect = null; _destroyed.Clear(); }
 
     /// <summary>
     /// The live log repeats some facts many times (the handle on every login/connection line, the
@@ -209,8 +209,8 @@ public sealed class GameLogParser
             case "Vehicle Destroyed":
                 if (Destroyed.Match(body) is { Success: true } vd)
                 {
-                    if (_destroyedBy.Count >= MaxDestroyedVehicles) _destroyedBy.Clear();
-                    _destroyedBy[vd.Groups["id"].Value] = (vd.Groups["k"].Value, vd.Groups["kid"].Value, vd.Groups["r"].Value);
+                    if (_destroyed.Count >= MaxDestroyedVehicles) _destroyed.RemoveAt(0);
+                    _destroyed.Add((vd.Groups["id"].Value, vd.Groups["k"].Value, vd.Groups["kid"].Value, vd.Groups["r"].Value));
                 }
                 return;
             case "[ActorState] Dead":
@@ -249,7 +249,8 @@ public sealed class GameLogParser
     {
         if (DeadVehicle.Match(body) is not { Success: true } m) return death;
         var vehicleId = m.Groups["id"].Value;
-        if (!_destroyedBy.TryGetValue(vehicleId, out var killer)
+        var killer = _destroyed.FindLast(x => x.VehicleId == vehicleId);
+        if (string.IsNullOrWhiteSpace(killer.Name) // no such vehicle, or no name
             || killer.Id == "0" || killer.Id == vehicleId
             || string.Equals(killer.Name, death.Actor, StringComparison.OrdinalIgnoreCase))
             return death;

@@ -25,6 +25,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     private const string None = "—";
     private const int TimelineLimit = 200;
     private const int TimelineShown = 30;
+    private const string DiedText = "Died"; // also ScTelemetryEvent.Description
+    private const string KilledByPrefix = "Killed by ";
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private readonly Func<OrbitOSSettings> _settings;
@@ -338,7 +340,11 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     private void AddTimeline(DateTimeOffset at, string text)
     {
         // Telemetry and the log can both report one moment (a death, a seat change): keep the first.
-        if (_timeline.Any(x => x.Text == text && (x.At - at).Duration() < TimeSpan.FromSeconds(15))) return;
+        bool SameMoment((DateTimeOffset At, string Text) x) => (x.At - at).Duration() < TimeSpan.FromSeconds(15);
+        if (_timeline.Any(x => x.Text == text && SameMoment(x))) return;
+        // A death with a known killer stands in for the plain one, whichever arrives first.
+        if (text == DiedText && _timeline.Any(x => x.Text.StartsWith(KilledByPrefix, StringComparison.Ordinal) && SameMoment(x))) return;
+        if (text.StartsWith(KilledByPrefix, StringComparison.Ordinal)) _timeline.RemoveAll(x => x.Text == DiedText && SameMoment(x));
         var i = _timeline.Count;
         while (i > 0 && _timeline[i - 1].At > at) i--;
         _timeline.Insert(i, (at, text));
@@ -631,13 +637,13 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         FundsReceived f => $"{f.From} sent {f.Amount.ToString("N0", Inv)} aUEC",
         ShopResult { Success: true } r => $"{r.Kind} at {r.Shop}",
         CrimeCommitted c => "Crime: " + c.Crime,
-        CrimeAgainstPlayer { IsKilling: true } c => "Killed by " + c.Attacker,
+        CrimeAgainstPlayer { IsKilling: true } c => KilledByPrefix + c.Attacker,
         CrimeAgainstPlayer c => $"{c.Attacker} committed {c.Crime} against you",
         CrimeStatChanged cs => cs.Direction switch { > 0 => "CrimeStat increased", < 0 => "CrimeStat decreased", _ => "CrimeStat cleared" },
         InjuryDetected i => $"{i.Severity} injury: {i.BodyPart}",
         MedBedHealed => "Treated in a med bed",
-        PlayerDied { Killer: { } killer } d => "Killed by " + (d.KilledByPlayer ? killer : ScNames.Weapon(killer)),
-        PlayerDied => "Died",
+        PlayerDied { Killer: { } killer } d => KilledByPrefix + (d.KilledByPlayer ? killer : ScNames.Weapon(killer)),
+        PlayerDied => DiedText,
         PlayerSpawned => "Spawned",
         PartyMemberChanged p => $"{p.Member} {(p.Connected ? "joined" : "left")} the party",
         JoinedShard s => "Joined shard " + ScNames.ShardRegion(s.Shard),

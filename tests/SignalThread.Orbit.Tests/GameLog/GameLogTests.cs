@@ -147,6 +147,7 @@ public class GameLogParserTests
     [InlineData("Collision", "BANU_EnergyRepeater_S2_1000000000009", 1000000000009, null, false)] // hit debris
     [InlineData("Collision", "TestPilot", 200000000001, null, false)] // crashed
     [InlineData("Collision", "none", 0, null, false)]
+    [InlineData("Combat", "", 200000000002, null, false)]
     [InlineData("SelfDestruct", "DRAK_Cutlass_Black_1000000000001", 1000000000001, null, false)]
     public void Death_in_a_ship_names_who_destroyed_it(string reason, string killer, long killerId, string? expected, bool byPlayer)
     {
@@ -159,10 +160,28 @@ public class GameLogParserTests
     public void Another_ships_destruction_does_not_name_the_killer()
         => Assert.Null(Die("Combat", "Some_Pilot", 200000000002, "MISC_Razor_EX_1000000000005", 1000000000005).Killer);
 
+    [Fact]
+    public void Many_other_destructions_do_not_lose_the_killer()
+    {
+        var p = new GameLogParser();
+        for (var i = 0; i < 63; i++) Destroy(p, "Combat", "Someone", 200000000003, "MISC_Razor_EX", 1000000001000 + i);
+        Destroy(p, "Combat", "Some_Pilot", 200000000002, "DRAK_Cutlass_Black_1000000000001", 1000000000001);
+        for (var i = 0; i < 10; i++) Destroy(p, "Combat", "Someone", 200000000003, "MISC_Razor_EX", 1000000002000 + i);
+        Assert.Equal("Some_Pilot", Death(p).Killer);
+    }
+
     private static PlayerDied Die(string reason, string killer, long killerId, string destroyed, long destroyedId)
     {
         var p = new GameLogParser();
-        Assert.Empty(p.Feed($"<2026-12-27T03:11:37.678Z> [Notice] <Vehicle Destroyed> Vehicle '{destroyed}' [{destroyedId}] class 'X' (owner player [200000000001], driver [0]) destroyed: reason [{reason}] level [0] -> [2] flags [4066] killer '{killer}' [{killerId}] authority [0] [Team_CGP4][Vehicle]"));
+        Destroy(p, reason, killer, killerId, destroyed, destroyedId);
+        return Death(p);
+    }
+
+    private static void Destroy(GameLogParser p, string reason, string killer, long killerId, string destroyed, long destroyedId)
+        => Assert.Empty(p.Feed($"<2026-12-27T03:11:37.678Z> [Notice] <Vehicle Destroyed> Vehicle '{destroyed}' [{destroyedId}] class 'X' (owner player [200000000001], driver [0]) destroyed: reason [{reason}] level [0] -> [2] flags [4066] killer '{killer}' [{killerId}] authority [0] [Team_CGP4][Vehicle]"));
+
+    private static PlayerDied Death(GameLogParser p)
+    {
         return Assert.IsType<PlayerDied>(Assert.Single(p.Feed("<2026-12-27T03:11:37.732Z> [Notice] <[ActorState] Dead> [ACTOR STATE][CSCActorControlStateDead::PrePhysicsUpdate] Actor 'TestPilot' [200000000001] ejected from zone 'DRAK_Cutlass_Black_1000000000001' [1000000000001] to zone 'pyro2' [830000000001] due to previous zone being in a destroyed vehicle with detached interior. [Team_ActorFeatures][Actor]")));
     }
 

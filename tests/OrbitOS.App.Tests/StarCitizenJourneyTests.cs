@@ -286,11 +286,31 @@ public sealed class StarCitizenJourneyTests
         h.Send(OnFoot()); // the first frame is the baseline
         h.Vm.ApplyLogEvent(new CrimeAgainstPlayer(T0, "Some_Player", "Grievous Bodily Harm"));
         h.Vm.ApplyLogEvent(new CrimeAgainstPlayer(T0.AddSeconds(2), "Some_Player", "Homicide"));
-        h.Send(OnFoot(), null, GameEvent.Types.GameEventType.ActorDead);
+        h.Send(OnFoot());
 
         Assert.Contains(h.Vm.EventLines, l => l.EndsWith("  Some_Player committed Grievous Bodily Harm against you", StringComparison.Ordinal));
         Assert.Contains(h.Vm.EventLines, l => l.EndsWith("  Killed by Some_Player", StringComparison.Ordinal));
-        Assert.Contains(h.Vm.EventLines, l => l.EndsWith("  Died", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Timeline_shows_a_death_with_a_known_killer_once(bool logFirst)
+    {
+        using var h = new Harness();
+        h.Send(OnFoot()); // the first frame is the baseline
+        var death = new PlayerDied(T0.AddSeconds(1), "Me", null) { Killer = "Some_Pilot", KilledByPlayer = true };
+        if (logFirst) h.Vm.ApplyLogEvent(death);
+        h.Send(OnFoot(), null, GameEvent.Types.GameEventType.ActorDead);
+        if (!logFirst) h.Vm.ApplyLogEvent(death);
+        h.Send(OnFoot());
+
+        Assert.Equal(1, Count(h.Vm.EventLines, "Killed by Some_Pilot"));
+        Assert.Equal(0, Count(h.Vm.EventLines, "Died"));
+
+        h.Now = T0.AddMinutes(5); // a later death is its own entry
+        h.Send(OnFoot(), null, GameEvent.Types.GameEventType.ActorDead);
+        Assert.Equal(1, Count(h.Vm.EventLines, "Died"));
     }
 
     [Theory]

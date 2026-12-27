@@ -636,6 +636,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         CrimeStatChanged cs => cs.Direction switch { > 0 => "CrimeStat increased", < 0 => "CrimeStat decreased", _ => "CrimeStat cleared" },
         InjuryDetected i => $"{i.Severity} injury: {i.BodyPart}",
         MedBedHealed => "Treated in a med bed",
+        PlayerDied { Killer: { } killer } d => "Killed by " + (d.KilledByPlayer ? killer : ScNames.Weapon(killer)),
         PlayerDied => "Died",
         PlayerSpawned => "Spawned",
         PartyMemberChanged p => $"{p.Member} {(p.Connected ? "joined" : "left")} the party",

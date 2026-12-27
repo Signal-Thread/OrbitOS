@@ -119,10 +119,11 @@ refused before it is sent. `GameActionsGuardTests` fails the build if any other 
 ```
 
 - The game **rewrites `Game.log` on every launch** (the old one goes to `logbackups`).
-- It is a debug log, not a contract: CIG adds and removes lines between patches. It has no kill lines
-  (`<Actor Death>` ended with 4.3) and no aUEC balance (telemetry has the balance). It names your killer only in the
-  HUD notice "X committed Homicide against you", which appears only where the law records the crime. HUD notifications
-  (`SHUDEvent_OnNotification`) are the richest source.
+- It is a debug log, not a contract: CIG adds and removes lines between patches. It has no aUEC balance (telemetry has
+  the balance). HUD notifications (`SHUDEvent_OnNotification`) are the richest source.
+- `<Actor Death>` kill lines ended with 4.3. Two others still name who killed you: `<Vehicle Destroyed>`, when you die in
+  the ship (matched to the death line by vehicle id; the killer is a player or an entity; objects hit in a collision are ignored), and
+  the HUD notice "X committed Homicide against you", where the law records the crime.
 - Reading the text file is what every community tool does (StarLogs, all-slain, sc-log-tracker, VerseWatcher).
 
 `src/SignalThread.Orbit/GameLog` has no app dependency. `GameLogTailer` follows the file by
@@ -136,7 +137,7 @@ polling and restarts when the game starts a new log; `GameLogParser` turns lines
 | Travel | quantum target selected, quantum arrival, ship controls taken/released (ship class) |
 | Contracts | offered/shared/accepted/completed/failed/abandoned, objectives new/complete, server `EndMission`, blueprints received |
 | Money | aUEC sent to you by players, shop kiosk purchases (request + result) |
-| Crime/health | crime committed, crime committed against you (names the attacker), CrimeStat up/down/cleared, injuries (part, severity, tier), med bed treatment, player death |
+| Crime/health | crime committed, crime committed against you (names the attacker), CrimeStat up/down/cleared, injuries (part, severity, tier), med bed treatment, player death (and who destroyed the ship) |
 | Social | party members connected/disconnected (with times) |
 | Other | every other HUD notification, verbatim |
 

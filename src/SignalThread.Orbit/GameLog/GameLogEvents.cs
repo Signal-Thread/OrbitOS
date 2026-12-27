@@ -115,8 +115,8 @@ public sealed record ShopResult(DateTimeOffset Timestamp, string Shop, bool Succ
 public sealed record CrimeCommitted(DateTimeOffset Timestamp, string Crime) : GameLogEvent(Timestamp);
 
 /// <summary>
-/// Another player committed a crime against the player, e.g. "Homicide". The game names the attacker only here, so a
-/// death the law does not see (no jurisdiction, an NPC, an accident) has no such event.
+/// Another player committed a crime against the player, e.g. "Homicide". Only where the law records it: a death
+/// it does not see (no jurisdiction, an NPC, an accident) has no such event. See also <see cref="PlayerDied.Killer"/>.
 /// </summary>
 public sealed record CrimeAgainstPlayer(DateTimeOffset Timestamp, string Attacker, string Crime) : GameLogEvent(Timestamp)
 {
@@ -135,7 +135,18 @@ public sealed record InjuryDetected(DateTimeOffset Timestamp, string Severity, s
 public sealed record MedBedHealed(DateTimeOffset Timestamp, string? Vehicle) : GameLogEvent(Timestamp);
 
 /// <summary>The player's character died. <paramref name="Zone"/> is where, when the line says.</summary>
-public sealed record PlayerDied(DateTimeOffset Timestamp, string Actor, string? Zone) : GameLogEvent(Timestamp);
+public sealed record PlayerDied(DateTimeOffset Timestamp, string Actor, string? Zone) : GameLogEvent(Timestamp)
+{
+    /// <summary>
+    /// Who or what destroyed the vehicle the player died in: a player's handle, or an entity such as
+    /// <c>AIModule_Unmanned_PU_SecurityNetwork_1000000000001</c>. Null on foot, when the log names nobody, for the
+    /// player's own doing, and after a collision with an object.
+    /// </summary>
+    public string? Killer { get; init; }
+
+    /// <summary><see cref="Killer"/> is a player's handle, not an entity name.</summary>
+    public bool KilledByPlayer { get; init; }
+}
 
 // ---------------------------------------------------------------- social
 

@@ -32,6 +32,8 @@ public sealed class GameLogParser
     private static readonly Regex ShopBuy = new(@"shopName\[(?<shop>[^\]]+)\].*?client_price\[(?<price>[\d.]+)\].*?itemName\[(?<item>[^\]]+)\] quantity\[(?<qty>\d+)\]", Opts);
     private static readonly Regex ShopResp = new(@"shopName\[(?<shop>[^\]]+)\].*?result\[(?<r>\w+)\] type\[(?<t>\w+)\]", Opts);
     private static readonly Regex Dead = new(@"Actor '(?<a>[^']+)'(?:.*?to zone '(?<z>[^']+)')?", Opts);
+    private static readonly Regex DeadVehicle = new(@"ejected from zone '[^']*' \[(?<id>\d+)\]", Opts);
+    private static readonly Regex Destroyed = new(@"^Vehicle '[^']*' \[(?<id>\d+)\].*? reason \[(?<r>\w+)\].*? killer '(?<k>[^']*)' \[(?<kid>\d+)\]", Opts);
     private static readonly Regex MedBedVehicle = new(@"vehicle name: (?<v>[^,]+)", Opts);
     private static readonly Regex Disconnect = new(@"cause=(?<c>\d+) reason=""(?<r>[^""]*)"".*?isRemote=(?<remote>\d)", Opts);
     private static readonly Regex Quit = new(@"CSystem::Quit invoked with - cause=\d+, reason=(?<r>[^,]+)", Opts);
@@ -51,6 +53,9 @@ public sealed class GameLogParser
     private static readonly Regex Party = new(@"^Party\s+(?<who>\S+) (?<s>connected|disconnected)\.$", Opts | RegexOptions.Singleline);
 
     private const int MaxContinuationLines = 8;
+    private const int MaxDestroyedVehicles = 64;
+    /// <summary>Who destroyed each recent vehicle, by vehicle id: the player's death line, which follows, does not say.</summary>
+    private readonly Dictionary<string, (string Name, string Id, string Reason)> _destroyedBy = new();
     private StringBuilder? _pending;
     private DateTimeOffset _pendingTs;
     private int _pendingLines;
@@ -87,7 +92,7 @@ public sealed class GameLogParser
     }
 
     /// <summary>Forgets any partial notification (the file was truncated or replaced).</summary>
-    public void Reset() { _pending = null; _lastTs = DateTimeOffset.MinValue; _lastEmitted = null; _lastHandle = null; _lastVersion = null; _lastDisconnect = null; }
+    public void Reset() { _pending = null; _lastTs = DateTimeOffset.MinValue; _lastEmitted = null; _lastHandle = null; _lastVersion = null; _lastDisconnect = null; _destroyedBy.Clear(); }
 
     /// <summary>
     /// The live log repeats some facts many times (the handle on every login/connection line, the
@@ -201,9 +206,16 @@ public sealed class GameLogParser
                     events.Add(new ShopResult(ts, r.Groups["shop"].Value,
                         string.Equals(r.Groups["r"].Value, "Success", StringComparison.OrdinalIgnoreCase), r.Groups["t"].Value));
                 return;
+            case "Vehicle Destroyed":
+                if (Destroyed.Match(body) is { Success: true } vd)
+                {
+                    if (_destroyedBy.Count >= MaxDestroyedVehicles) _destroyedBy.Clear();
+                    _destroyedBy[vd.Groups["id"].Value] = (vd.Groups["k"].Value, vd.Groups["kid"].Value, vd.Groups["r"].Value);
+                }
+                return;
             case "[ActorState] Dead":
                 if (Dead.Match(body) is { Success: true } d)
-                    events.Add(new PlayerDied(ts, d.Groups["a"].Value, d.Groups["z"].Success ? d.Groups["z"].Value : null));
+                    events.Add(WithKiller(new PlayerDied(ts, d.Groups["a"].Value, d.Groups["z"].Success ? d.Groups["z"].Value : null), body));
                 return;
             case "MED BED HEAL":
                 if (body.Contains("Success", StringComparison.Ordinal))
@@ -230,6 +242,22 @@ public sealed class GameLogParser
 
         if (tag.Length > 0 && body.Contains("nickname=\"", StringComparison.Ordinal) && Nickname.Match(body) is { Success: true } n)
             events.Add(new PlayerLoggedIn(ts, n.Groups["h"].Value));
+    }
+
+    /// <summary>Adds who destroyed the vehicle the player died in, unless it was nobody, the player or the vehicle itself.</summary>
+    private PlayerDied WithKiller(PlayerDied death, string body)
+    {
+        if (DeadVehicle.Match(body) is not { Success: true } m) return death;
+        var vehicleId = m.Groups["id"].Value;
+        if (!_destroyedBy.TryGetValue(vehicleId, out var killer)
+            || killer.Id == "0" || killer.Id == vehicleId
+            || string.Equals(killer.Name, death.Actor, StringComparison.OrdinalIgnoreCase))
+            return death;
+        // An entity's name ends in its own id; a player's handle does not.
+        var byPlayer = !killer.Name.EndsWith("_" + killer.Id, StringComparison.Ordinal);
+        // In a collision the "killer" can be whatever the ship hit, such as a gun off a wreck.
+        if (!byPlayer && killer.Reason == "Collision") return death;
+        return death with { Killer = killer.Name, KilledByPlayer = byPlayer };
     }
 
     private static void HandleUntagged(GameLogLine line, DateTimeOffset ts, List<GameLogEvent> events)

@@ -293,6 +293,18 @@ public sealed class StarCitizenJourneyTests
         Assert.Contains(h.Vm.EventLines, l => l.EndsWith("  Died", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("Some_Pilot", true, "Killed by Some_Pilot")]
+    [InlineData("AIModule_Unmanned_PU_SecurityNetwork_1000000000009", false, "Killed by AI Module Unmanned PU Security Network")]
+    [InlineData(null, false, "Died")]
+    public void Timeline_names_what_destroyed_the_ship_you_died_in(string? killer, bool byPlayer, string expected)
+    {
+        using var h = new Harness();
+        h.Vm.ApplyLogEvent(new PlayerDied(T0, "Me", null) { Killer = killer, KilledByPlayer = byPlayer });
+        h.Send(OnFoot());
+        Assert.Contains(h.Vm.EventLines, l => l.EndsWith("  " + expected, StringComparison.Ordinal));
+    }
+
     // --- #379 activities and tabs
 
     [Theory]

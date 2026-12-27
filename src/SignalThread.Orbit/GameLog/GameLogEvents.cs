@@ -112,7 +112,7 @@ public sealed record ShopResult(DateTimeOffset Timestamp, string Shop, bool Succ
 /// <summary>
 /// A commodity trade was requested at a commodity terminal. The log never says whether it went through; only the balance does.
 /// </summary>
-/// <param name="Timestamp">When the log line was written.</param>
+/// <param name="Timestamp">When the game logged it (UTC).</param>
 /// <param name="Shop">The terminal's internal shop name.</param>
 /// <param name="Selling">True for a sale, false for a purchase.</param>
 /// <param name="Total">The price of the whole trade in aUEC, always positive.</param>

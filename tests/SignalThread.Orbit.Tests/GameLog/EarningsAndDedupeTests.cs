@@ -267,3 +267,51 @@ public class SessionPartyTests
         Assert.Empty(s.PartyLeftAt);
     }
 }
+
+public class CommodityTradeLineTests
+{
+    private const string Head = "<2026-12-27T07:13:22.000Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommodity";
+    private static readonly Guid Rmc = new("a0e6c4cf-face-4f52-a020-dfa869607901");
+
+    private static CommodityTradeRequested Trade(string line) => Assert.Single(new GameLogParser().Feed(line).OfType<CommodityTradeRequested>());
+
+    [Theory]
+    [InlineData("SellRequest> Sending SShopCommoditySellRequest - playerId[1] shopId[2] shopName[SCShop_X] kioskId[3] amount[215908.000000] resourceGUID[a0e6c4cf-face-4f52-a020-dfa869607901] autoLoading[0] quantity[28] transactionMode[ResourceContainer] Cargo Box Data:  [boxSize[2] | unitAmount[14]] [Team_X]", true)]
+    [InlineData("BuyRequest> Sending SShopCommodityBuyRequest - playerId[1] shopId[2] shopName[SCShop_X] kioskId[3] price[215908.000000] shopPricePerCentiSCU[77.11] resourceGUID[a0e6c4cf-face-4f52-a020-dfa869607901] autoLoading[0] quantity[2800.000000 cSCU] Cargo Box Data: boxSize[2.000000] | unitAmount[14] [Team_X]", false)]
+    public void Both_directions_give_the_commodity_and_whole_scu(string line, bool selling)
+    {
+        var t = Trade(Head + line);
+        Assert.Equal((selling, 215908m, (Guid?)Rmc, (decimal?)28m, true), (t.Selling, t.Total, t.ResourceGuid, t.Scu, t.ScuMatchesBoxes));
+    }
+
+    [Theory]
+    [InlineData("quantity[28] Cargo Box Data:  [boxSize[2] | unitAmount[13]]")]
+    [InlineData("quantity[28] Cargo Box Data:  [boxSize[8] | unitAmount[3]] [boxSize[4] | unitAmount[1]]")]
+    [InlineData("quantity[28]")]
+    public void Boxes_that_do_not_plainly_add_up_are_flagged(string rest)
+    {
+        var t = Trade(Head + "SellRequest> shopName[S] amount[100.000000] resourceGUID[x] " + rest);
+        Assert.Equal((28m, false, null), (t.Scu, t.ScuMatchesBoxes, t.ResourceGuid));
+    }
+
+    [Fact]
+    public void A_trade_is_confirmed_once_and_only_by_its_own_amount()
+    {
+        var t0 = new DateTimeOffset(2026, 12, 27, 7, 0, 0, TimeSpan.Zero);
+        var e = new ScEarningsTracker();
+        var confirmed = new List<CommodityTradeRequested>();
+        e.CommodityTradeConfirmed += confirmed.Add;
+        var trade = new CommodityTradeRequested(t0, "S", true, 50_000);
+        e.ObserveBalance(100_000, t0);
+        e.Apply(trade);
+        e.ObserveBalance(120_000, t0.AddSeconds(2));
+        Assert.Empty(confirmed);
+        e.ObserveBalance(170_000, t0.AddSeconds(4));
+        Assert.Same(trade, Assert.Single(confirmed));
+
+        // The telemetry frame can arrive before the log line.
+        e.ObserveBalance(140_000, t0.AddMinutes(5));
+        e.Apply(new CommodityTradeRequested(t0.AddMinutes(5), "S", false, 30_000));
+        Assert.Equal(2, confirmed.Count);
+    }
+}

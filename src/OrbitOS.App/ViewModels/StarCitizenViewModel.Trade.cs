@@ -20,6 +20,7 @@ namespace OrbitOS.App.ViewModels;
 public sealed partial class StarCitizenViewModel
 {
     private IReadOnlyList<string> _tradeLocation = [];
+    private bool _tradeLocationIsLive;
     // What the card filled in itself. A field still holding its auto value follows the game; one the player typed is left alone.
     private string _autoTradeCargo = "", _autoTradeBudget = "";
     private int _tradeSearch;
@@ -68,6 +69,7 @@ public sealed partial class StarCitizenViewModel
         _tradeLocation = snap?.Actor?.Location is { Hierarchy.Count: > 0 } loc ? loc.Hierarchy.Select(h => h.Name).ToList()
             : _session.Location is { } code ? TradeLocation(code)
             : [];
+        _tradeLocationIsLive = snap is { IsStale: false, Actor.Location.Hierarchy.Count: > 0 };
 
         // Out of the ship (at a trade terminal, say) the last ship's hold still counts.
         if (_specsFor is not null || _runningDev)

@@ -36,7 +36,7 @@ public sealed partial class StarCitizenViewModel
         _allCards =
         [
             new ScPilotCard(this), new ScVitalsCard(this), new ScFlightCard(this), new ScShipStatusCard(this), new ScCombatCard(this),
-            new ScEarningsCard(this), new ScLocationCard(this), new ScContractsCard(this), new ScTradeCard(this),
+            new ScEarningsCard(this), new ScLocationCard(this), new ScContractsCard(this), new ScTradeCard(this), new ScTradeLogCard(this),
             new ScSpecsCard(this), new ScHealthCard(this), new ScPartyCard(this), new ScTimelineCard(this),
             new ScPerformanceCard(this),
             new ScMiningCard(this), new ScSalvageCard(this),
@@ -129,7 +129,7 @@ public sealed partial class StarCitizenViewModel
             [
                 Tab(OverviewTab, StarCitizenStrings.TabOverview,
                     "sc.pilot", "sc.vitals", "sc.flight", "sc.status", "sc.combat", "sc.earnings", "sc.location",
-                    "sc.contracts", "sc.trade", "sc.specs", "sc.health", "sc.party", "sc.timeline", "sc.performance",
+                    "sc.contracts", "sc.trade", "sc.tradelog", "sc.specs", "sc.health", "sc.party", "sc.timeline", "sc.performance",
                     "sc.mining", "sc.salvage", "sc.actions"),
                 Tab(FlightTab, StarCitizenStrings.TabFlight,
                     "sc.flight", "sc.combat", "sc.vitals", "sc.location", "sc.specs", "sc.contracts", "sc.timeline", "sc.actions"),
@@ -138,7 +138,7 @@ public sealed partial class StarCitizenViewModel
                 Tab(FootTab, StarCitizenStrings.TabFoot,
                     "sc.pilot", "sc.vitals", "sc.location", "sc.contracts", "sc.health", "sc.party", "sc.timeline"),
                 Tab(TradeTab, StarCitizenStrings.TabTrade,
-                    "sc.trade", "sc.specs", "sc.earnings", "sc.contracts", "sc.location"),
+                    "sc.trade", "sc.tradelog", "sc.specs", "sc.earnings", "sc.contracts", "sc.location"),
                 Tab(SessionTab, StarCitizenStrings.TabSession,
                     "sc.performance", "sc.earnings", "sc.contracts", "sc.health", "sc.party", "sc.timeline"),
                 Tab(MiningTab, StarCitizenStrings.TabMining,
@@ -184,7 +184,7 @@ public sealed partial class StarCitizenViewModel
 
     /// <summary>Cards added to a built-in tab after that tab first shipped.</summary>
     private static readonly (string TabId, string CardId)[] LaterDefaultCards =
-        [(MiningTab, "sc.mining"), (SalvageTab, "sc.salvage")];
+        [(MiningTab, "sc.mining"), (SalvageTab, "sc.salvage"), (TradeTab, "sc.tradelog")];
 
     /// <summary>
     /// Put each card in <see cref="LaterDefaultCards"/> at the top of its tab in a saved layout, once: a card already
@@ -204,7 +204,7 @@ public sealed partial class StarCitizenViewModel
 
     private void OnApplicabilityInputChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(HasCombat) or nameof(HasShip))
+        if (e.PropertyName is nameof(HasCombat) or nameof(HasShip) or nameof(HasTradeLog))
             foreach (var card in _allCards) card.RefreshApplicable();
     }
 

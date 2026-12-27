@@ -28,6 +28,8 @@ public static class StarCitizenStrings
     public static string CardSpecs => Get(nameof(CardSpecs));
     /// <summary>Card title: trade runs.</summary>
     public static string CardTrade => Get(nameof(CardTrade));
+    /// <summary>Card title: commodity trades sent to the player's UEX trade log.</summary>
+    public static string CardTradeLog => Get(nameof(CardTradeLog));
     /// <summary>Card title: rock signatures, ore prices and refineries.</summary>
     public static string CardMining => Get(nameof(CardMining));
     /// <summary>Card title: wreck signatures and salvage prices.</summary>

@@ -56,6 +56,11 @@ public partial class SettingsWindow : Window
         SentryStatus.IsVisible = SentryStatus.Text.Length > 0;
         boot.Usage.Count(UsageMetrics.SettingsOpened);
 
+        UexLogToggle.IsChecked = s.UexTradeLog.Enabled;
+        UexTestToggle.IsChecked = s.UexTradeLog.TestMode;
+        UexTokenBox.Text = s.UexTradeLog.AppToken;
+        UexKeyBox.Text = s.UexTradeLog.SecretKey;
+
         DiscordToggle.IsChecked = s.Discord.Enabled;
         DiscordLocationToggle.IsChecked = s.Discord.ShowLocation;
         DiscordHandleToggle.IsChecked = s.Discord.ShowHandle;
@@ -119,6 +124,7 @@ public partial class SettingsWindow : Window
             speakAlerts: SpeakAlertsToggle.IsChecked == true,
             tabFollowOff: FollowToggles().Where(t => t.Toggle.IsChecked != true).Select(t => t.Activity),
             tabFollowDelaySeconds: (int)(FollowDelayBox.Value ?? 0));
+        _boot.ApplyUexTradeLog(UexLogToggle.IsChecked == true, UexTestToggle.IsChecked == true, UexTokenBox.Text, UexKeyBox.Text);
         // An opt-in to send data is never kept alive behind a disabled checkbox: the privacy choices only
         // matter while Discord is on, and are saved as they are shown.
         _boot.ApplyDiscordChoice(DiscordToggle.IsChecked == true, DiscordLocationToggle.IsChecked == true,

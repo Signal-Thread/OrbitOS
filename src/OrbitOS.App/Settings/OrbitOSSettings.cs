@@ -39,7 +39,7 @@ public sealed class OrbitOSSettings : NexusSettings
 
     /// <summary>
     /// Look up ship specs on the Star Citizen Wiki API and commodity prices on UEX Corp (the only outbound
-    /// requests OrbitOS makes besides Discord, see <see cref="Discord"/>, and the update check). Specs load when
+    /// requests OrbitOS makes besides the trade log, see <see cref="UexTradeLog"/>, Discord, see <see cref="Discord"/>, and the update check). Specs load when
     /// you board a ship; prices only when asked. Only static identifiers leave the PC: the ship's class name
     /// for specs, nothing at all for prices (every price is fetched and filtered here). Never a position,
     /// balance or handle.
@@ -68,6 +68,10 @@ public sealed class OrbitOSSettings : NexusSettings
     /// Closing the prompt leaves it unanswered, so it is asked again on the next launch.
     /// </summary>
     public bool CommunityDataPrompted { get; set; }
+
+    /// <summary>Sending the player's commodity trades to their own UEX trade log: off by default.</summary>
+    public UexTradeLogSettings UexTradeLog { get => _uexTradeLog; set => _uexTradeLog = value ?? new(); }
+    private UexTradeLogSettings _uexTradeLog = new();
 
     /// <summary>Discord Rich Presence: off by default, with its own privacy choices.</summary>
     public OrbitOSDiscordSettings Discord { get => _discord; set => _discord = value ?? new(); }
@@ -159,4 +163,28 @@ public sealed class OrbitOSDiscordSettings
     /// testing. Null or blank: the built-in one.
     /// </summary>
     public string? ApplicationId { get; set; }
+}
+
+/// <summary>
+/// Sending each commodity trade (commodity, terminal, buy or sell, SCU and price) to the player's own trade log on UEX
+/// Corp. Off by default (Star Citizen Developer Terms: Game.log data stays on the player's device unless the player
+/// enables a transfer), and separate from the online lookups, which send nothing about the player.
+/// </summary>
+public sealed class UexTradeLogSettings
+{
+    /// <summary>Send trades to UEX. Off by default.</summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>Send them marked as tests (<c>is_production: 0</c>). On until the player turns it off.</summary>
+    public bool TestMode { get; set; } = true;
+
+    /// <summary>The bearer token of a UEX app the player created. Kept in this file and removed from crash reports. Null: none.</summary>
+    public string? AppToken { get; set; }
+
+    /// <summary>The secret key from the player's UEX profile. Kept in this file and removed from crash reports. Null: none.</summary>
+    public string? SecretKey { get; set; }
+
+    /// <summary>Both keys are filled in.</summary>
+    [JsonIgnore]
+    public bool HasKeys => !string.IsNullOrWhiteSpace(AppToken) && !string.IsNullOrWhiteSpace(SecretKey);
 }

@@ -32,6 +32,10 @@ public sealed class GameLogParser
     private static readonly Regex ShopBuy = new(@"shopName\[(?<shop>[^\]]+)\].*?client_price\[(?<price>[\d.]+)\].*?itemName\[(?<item>[^\]]+)\] quantity\[(?<qty>\d+)\]", Opts);
     private static readonly Regex ShopResp = new(@"shopName\[(?<shop>[^\]]+)\].*?result\[(?<r>\w+)\] type\[(?<t>\w+)\]", Opts);
     private static readonly Regex CommodityTrade = new(@"shopName\[(?<shop>[^\]]+)\].*? (?:price|amount)\[(?<total>[\d.]+)\]", Opts);
+    private static readonly Regex CommodityId = new(@"resourceGUID\[(?<id>[^\]]+)\]", Opts);
+    // A purchase counts in hundredths ("quantity[2800.000000 cSCU]"), a sale in whole SCU ("quantity[28]").
+    private static readonly Regex CommodityQuantity = new(@"quantity\[(?<n>[\d.]+)(?<centi> cSCU)?\]", Opts);
+    private static readonly Regex CommodityBox = new(@"boxSize\[(?<size>[\d.]+)\] \| unitAmount\[(?<n>\d+)\]", Opts);
     private static readonly Regex Dead = new(@"Actor '(?<a>[^']+)'(?:.*?to zone '(?<z>[^']+)')?", Opts);
     private static readonly Regex DeadVehicle = new(@"ejected from zone '[^']*' \[(?<id>\d+)\]", Opts);
     private static readonly Regex Destroyed = new(@"^Vehicle '[^']*' \[(?<id>\d+)\](?:.*?\(owner player \[(?<owner>\d+)\])?.*? reason \[(?<r>\w+)\].*? killer '(?<k>[^']*)' \[(?<kid>\d+)\]", Opts);
@@ -117,6 +121,24 @@ public sealed class GameLogParser
             if (e is LogStarted) { _lastHandle = null; _lastVersion = null; _lastDisconnect = null; }
             _lastEmitted = e;
         }
+    }
+
+    private static CommodityTradeRequested CommodityTradeOf(DateTimeOffset ts, string shop, bool selling, decimal total, string body)
+    {
+        decimal? scu = CommodityQuantity.Match(body) is { Success: true } q && Number(q.Groups["n"]) is { } n
+            ? q.Groups["centi"].Success ? n / 100 : n
+            : null;
+        var boxes = CommodityBox.Matches(body);
+        return new CommodityTradeRequested(ts, shop, selling, total)
+        {
+            ResourceGuid = CommodityId.Match(body) is { Success: true } r && Guid.TryParse(r.Groups["id"].Value, out var id) ? id : null,
+            Scu = scu,
+            ScuMatchesBoxes = scu is not null && boxes.Count == 1
+                && Number(boxes[0].Groups["size"]) * Number(boxes[0].Groups["n"]) == scu,
+        };
+
+        static decimal? Number(Group g)
+            => decimal.TryParse(g.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
     }
 
     private void FeedCore(GameLogLine line, List<GameLogEvent> events)
@@ -221,7 +243,7 @@ public sealed class GameLogParser
             case "CEntityComponentCommodityUIProvider::SendCommoditySellRequest":
                 if (CommodityTrade.Match(body) is { Success: true } ct
                     && decimal.TryParse(ct.Groups["total"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var total))
-                    events.Add(new CommodityTradeRequested(ts, ct.Groups["shop"].Value, tag.EndsWith("SellRequest", StringComparison.Ordinal), total));
+                    events.Add(CommodityTradeOf(ts, ct.Groups["shop"].Value, tag.EndsWith("SellRequest", StringComparison.Ordinal), total, body));
                 return;
             case "[ActorState] Dead":
                 if (Dead.Match(body) is { Success: true } d)

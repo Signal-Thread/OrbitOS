@@ -1,12 +1,13 @@
 # StarCitizen.Community (experimental)
 
-Read-only .NET clients for two fan-run Star Citizen data services, plus pure helpers over their data.
+.NET clients for two fan-run Star Citizen data services, plus pure helpers over their data. Read-only, except for
+`UexClient.AddUserTradeAsync`.
 No dependency on OrbitOS. Nothing here touches the game.
 
 | Type | Purpose |
 |---|---|
-| `Wiki.ScWikiClient` | `GetVehicleAsync(nameOrClass)` → `ScShipSpecs` (or null) from the Star Citizen Wiki API |
-| `Uex.UexClient` | Commodity prices (one terminal or one commodity, or everything), raw-ore prices, terminals, commodities from UEX Corp API 2.0 |
+| `Wiki.ScWikiClient` | `GetVehicleAsync(nameOrClass)` → `ScShipSpecs` (or null), `GetCommodityNameAsync(gameId)` → name (or null) from the Star Citizen Wiki API |
+| `Uex.UexClient` | Commodity prices (one terminal or one commodity, or everything), raw-ore prices, terminals, commodities from UEX Corp API 2.0; `AddUserTradeAsync` adds a trade to a player's own trade log |
 | `Uex.UexTradeAdvisor` | `BestRoutes(prices, cargoScu, budget, top)` ranks single-hop buy→sell runs; `BestOreSellTerminals(prices, ore, top, scu)` for mining |
 | `Uex.UexRoutePlanner` | `Plan(prices, terminals, request)` chains trades from a location until they loop |
 
@@ -64,6 +65,12 @@ as a UEX code when it is 1–5 upper-case letters or digits (`LARA`), and otherw
 **Token.** The read endpoints need none. UEX documents Bearer-token authentication with tokens created under
 "My Apps" on uexcorp.space, so the constructor takes an optional `apiToken` and sends it as
 `Authorization: Bearer <token>`. The CLI reads one from `UEX_API_TOKEN` if it is set. Never commit a token.
+
+**Trade log.** `POST user_trades_add` needs the app token and the player's `secret-key` header (from their UEX profile;
+their RSI account must be verified). `is_production: 0` marks a test; UEX doesn't document what it does with one. The
+request is never retried or redirected: when `UexTradeResult.Answered` is false, UEX may have saved the trade anyway.
+UEX's `uuid` is empty for most commodities, so the log's `resourceGUID` is matched by name through the wiki's
+`GET /api/commodities/{uuid}`.
 
 **Rate limits (documentation page):** 172,800 requests/day or 120 requests/minute. Server-side caching is
 30 min for prices (they update hourly), 1 h for commodities and 12 h for terminals. Our 10 min price cache means

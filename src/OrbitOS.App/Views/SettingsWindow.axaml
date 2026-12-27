@@ -67,6 +67,7 @@
                          Text="Adds an Action pad card with buttons you pick from the actions the game allows (lights, landing gear, doors...). An action is sent only when you click its button: never from telemetry, alerts or timers. The game must allow it too: turn on Game Telemetry Actions under Options > Comms, FOIP, VR &amp; Head Tracking (off by default). Anything that can reach the game with your passphrase can then press those actions, so keep Local Services Access on Local Only." />
               <CheckBox x:Name="ReplayToggle" Content="Save an instant replay when I'm downed or killed" />
               <TextBlock Classes="hint" Text="{x:Static res:StarCitizenStrings.ReplayHint}" />
+              <TextBlock x:Name="ReplayStatus" Classes="hint" Foreground="{StaticResource Ink}" />
               <Button x:Name="ReplaySettingsButton" Content="Windows capture settings ↗" Click="OnOpenCaptureSettings"
                       HorizontalAlignment="Left" Padding="8,2" FontSize="11" />
               <CheckBox x:Name="SpeakAlertsToggle" Content="Speak Star Citizen alerts" />

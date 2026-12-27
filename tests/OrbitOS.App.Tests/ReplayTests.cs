@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Nexus.Core.Telemetry;
+using OrbitOS.App.Resources;
 using OrbitOS.App.Services.Replay;
 using OrbitOS.App.Settings;
 using OrbitOS.App.Telemetry;
@@ -11,7 +12,7 @@ using EventType = Sc.Game.Telemetry.V1.GameEvent.Types.GameEventType;
 
 namespace OrbitOS.App.Tests;
 
-/// <summary>Saving the Windows instant replay when the player is downed or killed.</summary>
+/// <summary>Saving an instant replay when the player is downed or killed.</summary>
 public sealed class ReplayTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 27, 3, 11, 37, TimeSpan.Zero);
@@ -149,73 +150,224 @@ public sealed class ReplayTests
         }
     }
 
-    private sealed class FakeReplay(params ReplayRequest[] answers) : IInstantReplay
+    private const int Shift = 0x10, Alt = 0x12, F10 = 121, G = 0x47, Win = 0x5B;
+
+    /// <summary>A PC with the registry values read from a real one (NVIDIA App 11.0.9, Windows 11 26H2).</summary>
+    private sealed class FakePc : IReplayPc, IDisposable
     {
-        public bool WritesClip { get; init; } = true;
-        public int Requests { get; private set; }
-        public bool IsSupported => true;
-        public ReplayRequest Request() => answers[Math.Min(Requests++, answers.Length - 1)];
-        public bool HasClipSince(DateTimeOffset since) => WritesClip && since == T0 + ReplaySaver.Aftermath;
+        private readonly DirectoryInfo _videos = Directory.CreateTempSubdirectory("orbitos-replay-");
+        public Dictionary<string, int> Numbers { get; } = new()
+        {
+            ["GameDVR_Enabled"] = 1, ["AppCaptureEnabled"] = 1, ["HistoricalCaptureEnabled"] = 1,
+            ["IsShadowPlayEnabled"] = 1, [NvidiaRecorder.ReplayFlag] = 1,
+            ["DVRHKeyCount"] = 2, ["DVRHKey0"] = Alt, ["DVRHKey1"] = F10,
+            ["IRToggleHKeyCount"] = 3, ["IRToggleHKey0"] = Alt, ["IRToggleHKey1"] = Shift, ["IRToggleHKey2"] = F10,
+        };
+        public string? OverlayJson { get; set; }
+        public bool OverlayRunning { get; set; } = true;
+        public int? Game { get; set; } = 42;
+        public HashSet<int> Held { get; } = [];
+        public int KeyChecks { get; private set; }
+        public int LetGoAfterChecks { get; init; } = int.MaxValue;
+        public bool Works { get; set; } = true;
+        public List<int[]> Pressed { get; } = [];
+
+        public bool NvidiaOn { set => Numbers[NvidiaRecorder.ReplayFlag] = value ? 1 : 0; }
+        public bool XboxOn { get => Numbers["HistoricalCaptureEnabled"] == 1; set => Numbers["HistoricalCaptureEnabled"] = value ? 1 : 0; }
+
+        public int? ReadNumber(string key, string name) => Numbers.TryGetValue(name, out var n) ? n : null;
+        public string? ReadText(string key, string name) => name == "DefaultPathW" ? Path.Combine(_videos.FullName, "NVIDIA") : null;
+        public void WriteNumber(string key, string name, int value) => Numbers[name] = value;
+        public string? ReadLocalAppData(string relativePath) => OverlayJson;
+        public bool IsRunning(string processName) => OverlayRunning && processName == "NVIDIA Overlay";
+        public int? GameInFront() => Game;
+        public string CapturesFolder => Path.Combine(_videos.FullName, "Captures");
+
+        public bool IsDown(int key)
+        {
+            if (Held.Contains(key) && ++KeyChecks > LetGoAfterChecks) Held.Clear();
+            return Held.Contains(key);
+        }
+
+        public bool Press(IReadOnlyList<int> keys)
+        {
+            Pressed.Add([.. keys]);
+            if (!Works) return true; // as Windows does for a game run as administrator
+            if (keys.SequenceEqual([Alt, Shift, F10])) Numbers[NvidiaRecorder.ReplayFlag] ^= 1;
+            if (keys.SequenceEqual([Alt, F10])) WriteClip(Path.Combine("NVIDIA", "Star Citizen"));
+            if (keys.SequenceEqual([Win, Alt, G])) WriteClip("Captures");
+            return true;
+        }
+
+        public void WriteClip(string folder, DateTimeOffset? at = null)
+        {
+            var file = Path.Combine(_videos.CreateSubdirectory(folder).FullName, "clip.mp4");
+            File.WriteAllText(file, "");
+            File.SetLastWriteTimeUtc(file, (at ?? T0.AddMinutes(1)).UtcDateTime);
+        }
+
+        public ReplaySaver Saver() => new(new InstantReplay(this), new SkippingClock());
+        public void Dispose() => _videos.Delete(recursive: true);
     }
 
-    private static bool Prompting => UserPrompts.Current.Any(p => p.Key == ReplaySaver.Area);
+    private static string? Prompt => UserPrompts.Current.FirstOrDefault(p => p.Key == ReplaySaver.Area)?.Message;
+
+    [Theory]
+    [InlineData(true, true, "NVIDIA", new[] { Alt, F10 })]
+    [InlineData(true, false, "NVIDIA", new[] { Alt, F10 })]
+    [InlineData(false, true, "Xbox Game Bar", new[] { Win, Alt, G })]
+    public async Task Whichever_replay_is_on_is_used(bool nvidia, bool xbox, string name, int[] keys)
+    {
+        using var pc = new FakePc { NvidiaOn = nvidia, XboxOn = xbox };
+        var saver = pc.Saver();
+        Assert.Contains(name, saver.Status);
+        Assert.True(await saver.EnsureOnAsync());
+        Assert.Empty(pc.Pressed); // it was on already
+
+        Assert.True(await saver.SaveAsync());
+        Assert.Equal(keys, Assert.Single(pc.Pressed));
+    }
+
+    [Fact]
+    public async Task Nvidias_is_turned_on_once_per_game_run_when_none_is()
+    {
+        using var pc = new FakePc { NvidiaOn = false, XboxOn = false, Game = null };
+        var saver = pc.Saver();
+        Assert.False(await saver.EnsureOnAsync()); // the game is not in front yet
+        Assert.Empty(pc.Pressed);
+
+        pc.Game = 42;
+        Assert.True(await saver.EnsureOnAsync());
+        Assert.Equal([Alt, Shift, F10], Assert.Single(pc.Pressed));
+        Assert.False(pc.XboxOn);
+
+        pc.NvidiaOn = false; // the player turned it off: left alone until the game is run again
+        Assert.False(await saver.EnsureOnAsync());
+        Assert.Single(pc.Pressed);
+        pc.Game = 43;
+        Assert.True(await saver.EnsureOnAsync());
+    }
+
+    [Theory]
+    [InlineData(false, true)] // no NVIDIA overlay
+    [InlineData(true, false)] // it does not react
+    public async Task The_Game_Bars_is_turned_on_when_Nvidias_cannot_be(bool overlayRunning, bool works)
+    {
+        using var pc = new FakePc { NvidiaOn = false, XboxOn = false, OverlayRunning = overlayRunning, Works = works };
+        Assert.True(await pc.Saver().EnsureOnAsync());
+        Assert.True(pc.XboxOn);
+        Assert.Equal(overlayRunning ? 1 : 0, pc.Pressed.Count);
+    }
+
+    [Fact]
+    public async Task Without_Nvidia_the_Game_Bars_is_turned_on_before_the_game_starts()
+    {
+        using var pc = new FakePc { XboxOn = false, OverlayRunning = false, Game = null };
+        var saver = pc.Saver();
+        Assert.True(await saver.EnsureOnAsync());
+        Assert.True(pc.XboxOn);
+
+        pc.XboxOn = false; // the player turned it off again
+        Assert.False(await saver.EnsureOnAsync());
+    }
+
+    [Theory]
+    [InlineData(0, "{\"video\": {\"irEnabled\": true}}")]
+    [InlineData(7, null)]
+    public async Task The_toggle_is_never_pressed_when_the_state_is_uncertain(int flag, string? json)
+    {
+        using var pc = new FakePc { XboxOn = false, OverlayJson = json };
+        pc.Numbers[NvidiaRecorder.ReplayFlag] = flag;
+        await pc.Saver().EnsureOnAsync();
+        Assert.Empty(pc.Pressed);
+    }
 
     [Fact]
     public async Task The_player_is_told_when_no_clip_appears_until_one_does()
     {
-        Assert.False(await new ReplaySaver(new FakeReplay(ReplayRequest.Sent) { WritesClip = false }, new SkippingClock()).SaveAsync());
-        Assert.True(Prompting);
+        using var pc = new FakePc { Works = false };
+        pc.WriteClip("NVIDIA", T0); // from before
+        Assert.False(await pc.Saver().SaveAsync());
+        Assert.Equal(StarCitizenStrings.ReplayNotSavedNvidia, Prompt);
 
-        Assert.True(await new ReplaySaver(new FakeReplay(ReplayRequest.Sent), new SkippingClock()).SaveAsync());
-        Assert.False(Prompting);
+        pc.NvidiaOn = pc.XboxOn = false;
+        Assert.False(await pc.Saver().SaveAsync());
+        Assert.Equal(StarCitizenStrings.ReplayNoneOn, Prompt);
+
+        pc.NvidiaOn = pc.Works = true;
+        Assert.True(await pc.Saver().SaveAsync());
+        Assert.Null(Prompt);
     }
 
     [Fact]
-    public async Task Held_keys_are_waited_for_but_not_for_ever()
+    public async Task Other_held_keys_are_waited_for_but_not_for_ever()
     {
-        var letGo = new FakeReplay(ReplayRequest.KeysHeld, ReplayRequest.KeysHeld, ReplayRequest.Sent);
-        Assert.True(await new ReplaySaver(letGo, new SkippingClock()).SaveAsync());
-        Assert.Equal(3, letGo.Requests);
+        using var letGo = new FakePc { Held = { Shift }, LetGoAfterChecks = 3 };
+        Assert.True(await letGo.Saver().SaveAsync());
 
-        Assert.False(await new ReplaySaver(new FakeReplay(ReplayRequest.KeysHeld), new SkippingClock()).SaveAsync());
+        using var held = new FakePc { Held = { Shift } };
+        Assert.False(await held.Saver().SaveAsync());
+        Assert.Empty(held.Pressed);
     }
 
     [Fact]
-    public async Task Nothing_is_retried_while_another_window_is_in_front()
+    public async Task Keys_of_the_shortcut_the_player_already_holds_are_left_alone()
     {
-        var replay = new FakeReplay(ReplayRequest.GameNotInFront);
-        Assert.False(await new ReplaySaver(replay, new SkippingClock()).SaveAsync());
-        Assert.Equal(1, replay.Requests);
+        using var pc = new FakePc { Held = { Alt } };
+        await pc.Saver().SaveAsync();
+        Assert.Equal([F10], Assert.Single(pc.Pressed));
     }
 
     [Fact]
-    public void The_shortcut_leaves_keys_the_player_holds_alone()
+    public async Task Nothing_is_pressed_while_another_window_is_in_front()
     {
-        const ushort win = 0x5B, alt = 0x12, g = 0x47;
-        Assert.Equal([(win, false), (alt, false), (g, false), (g, true), (alt, true), (win, true)], GameBarReplay.Chord(false, false));
-        Assert.Equal([(win, false), (g, false), (g, true), (win, true)], GameBarReplay.Chord(altHeld: true, winHeld: false));
+        using var pc = new FakePc { Game = null };
+        Assert.False(await pc.Saver().SaveAsync());
+        Assert.Empty(pc.Pressed);
     }
 
     [Fact]
-    public void The_key_event_has_the_size_Windows_expects()
-        => Assert.Equal(IntPtr.Size == 8 ? 40 : 28, Marshal.SizeOf<GameBarReplay.Input>());
+    public async Task Without_Windows_there_is_nothing_to_do()
+    {
+        var saver = new ReplaySaver(new InstantReplay(null), new SkippingClock());
+        Assert.False(await saver.EnsureOnAsync());
+        Assert.False(await saver.SaveAsync());
+        Assert.Equal(StarCitizenStrings.ReplayStatusUnsupported, saver.Status);
+    }
 
     [Fact]
-    public void Only_a_new_clip_counts()
+    public void The_real_PC_answers()
     {
-        var dir = Directory.CreateTempSubdirectory("orbitos-captures-");
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows only.");
+            return;
+        }
+        Assert.Equal(IntPtr.Size == 8 ? 40 : 28, Marshal.SizeOf<WindowsReplayPc.Input>());
+        var pc = new WindowsReplayPc(["StarCitizen"]);
+        Assert.Null(pc.GameInFront());
+        Assert.False(pc.IsDown(F10));
+        Assert.NotEmpty(pc.CapturesFolder);
+        Assert.Null(pc.ReadLocalAppData(@"OrbitOS-no-such-folder\file.json"));
+        Assert.True(pc.IsRunning(System.Diagnostics.Process.GetCurrentProcess().ProcessName));
+
+        var key = @"Software\OrbitOS-Tests-" + Guid.NewGuid().ToString("N");
         try
         {
-            var clip = Path.Combine(dir.FullName, "Star Citizen.mp4");
-            File.WriteAllText(clip, "");
-            File.SetLastWriteTimeUtc(clip, T0.UtcDateTime);
-            Assert.True(GameBarReplay.HasClipSince(dir.FullName, T0));
-            Assert.False(GameBarReplay.HasClipSince(dir.FullName, T0.AddSeconds(1)));
-            Assert.False(GameBarReplay.HasClipSince(Path.Combine(dir.FullName, "missing"), T0));
+            pc.WriteNumber(key, "Number", 1);
+            using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(key))
+            {
+                k.SetValue("Bytes", BitConverter.GetBytes(121), Microsoft.Win32.RegistryValueKind.Binary);
+                k.SetValue("Text", System.Text.Encoding.Unicode.GetBytes("C:\\Clips\0\0"), Microsoft.Win32.RegistryValueKind.Binary);
+            }
+            Assert.Equal(1, pc.ReadNumber(key, "Number"));
+            Assert.Equal(121, pc.ReadNumber(key, "Bytes"));
+            Assert.Equal("C:\\Clips", pc.ReadText(key, "Text"));
+            Assert.Null(pc.ReadNumber(key, "Missing"));
         }
         finally
         {
-            dir.Delete(recursive: true);
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false);
         }
     }
 }

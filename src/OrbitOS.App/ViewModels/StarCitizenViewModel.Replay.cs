@@ -7,11 +7,11 @@ using SignalThread.Orbit.Telemetry;
 namespace OrbitOS.App.ViewModels;
 
 /// <summary>
-/// Saves the Windows instant replay when the player is downed or killed, while
+/// Saves the instant replay when the player is downed or killed, while
 /// <see cref="OrbitOSSettings.SaveReplayOnDeath"/> is on. Telemetry reports every death; Game.log only some, so it is
 /// the fallback for a game without telemetry.
 /// </summary>
-/// <remarks>This presses a Windows shortcut. It never sends a game action (Developer Terms §4).</remarks>
+/// <remarks>This presses the recorder's shortcut. It never sends a game action (Developer Terms §4).</remarks>
 public sealed partial class StarCitizenViewModel
 {
     /// <summary>Older events are the backlog read when OrbitOS starts, not something that just happened.</summary>

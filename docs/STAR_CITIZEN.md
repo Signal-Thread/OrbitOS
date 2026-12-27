@@ -111,12 +111,28 @@ Actions** option must be on too): one press per click on a button the player put
 telemetry, alerts or timers. Only actions the running game lists are sent, and the same action within 200 ms is
 refused before it is sent. `GameActionsGuardTests` fails the build if any other code path calls `TriggerAsync`.
 
-**Replay after a death** (Settings → Star Citizen, off by default, `Services/Replay`) is not a game action: it presses
-Win+Alt+G, the Xbox Game Bar's "Record last 30 seconds", with `SendInput`. Windows has no API that lets one app save
-another's replay. Telemetry's downed and dead events trigger it; in `Game.log` only `[ActorState] Dead` (written when a
-destroyed ship throws you out, not for a death on foot) and the "Incapacitated:" notice do. One clip per incident: the
-death after being downed saves nothing more. It is pressed 3 s later, only while `StarCitizen` is the foreground process
-and Shift and Ctrl are up. If no new `.mp4` reaches the Captures folder within a minute, OrbitOS shows what to turn on.
+**Replay after a death** (Settings → Star Citizen, off by default, `Services/Replay`) is not a game action: it presses a
+recorder's own shortcut with `SendInput`. Telemetry's downed and dead events trigger it; in `Game.log` only
+`[ActorState] Dead` (seen when a destroyed ship throws you out, not for a death on foot) and the "Incapacitated:" notice
+do. One clip per incident: the death after being downed saves nothing more. It is pressed 3 s later, only while
+`StarCitizen` is the foreground process and no other modifier is held. If no new `.mp4` reaches the recorder's folder
+within a minute, OrbitOS says what to check.
+
+Neither recorder has an API or documentation for this, so the names below can change with an update. All are under
+`HKCU`; NVIDIA stores numbers as 4 bytes.
+
+| | NVIDIA overlay (used first) | Xbox Game Bar |
+|---|---|---|
+| Key | `Software\NVIDIA Corporation\Global\ShadowPlay\NVSPCAPS` | `Software\Microsoft\Windows\CurrentVersion\GameDVR` |
+| On | `{1B1D3DAA-601D-49E5-8508-81736CA28C6D}` = 1, `IsShadowPlayEnabled` = 1 and the overlay running | `HistoricalCaptureEnabled`, `AppCaptureEnabled` and `System\GameConfigStore\GameDVR_Enabled` = 1 |
+| Turn on | Its toggle shortcut, `IRToggleHKey*` | Set those values |
+| Save | `DVRHKey*` (Alt+F10) | Win+Alt+G |
+| Clips | `DefaultPathW`, a folder per game | The Captures known folder |
+
+One is turned on at most once per run of the game, when it comes to the front; without NVIDIA, the Game Bar's also once
+when OrbitOS starts, ahead of the game. NVIDIA's shortcut is a toggle, so it is
+pressed only when replay is known to be off: if `irEnabled` in the overlay's `ShareSettings.json` disagrees with the
+registry, nothing is pressed.
 
 ### 2. Game.log (events)
 

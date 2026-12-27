@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -74,6 +75,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception ex) { Failures.Report("Dashboard: refresh", ex); }
         RefreshDiscord();
         UpdateOverlay();
+        KeepReplayOn();
+    }
+
+    private static readonly TimeSpan ReplayCheckInterval = TimeSpan.FromSeconds(5);
+    private readonly Stopwatch _sinceReplayCheck = Stopwatch.StartNew();
+
+    /// <summary>Turns an instant replay on once the game is in front, while the player wants deaths saved.</summary>
+    private void KeepReplayOn()
+    {
+        if (!_boot.Settings.SaveReplayOnDeath || _boot.SampleData || _sinceReplayCheck.Elapsed < ReplayCheckInterval) return;
+        _sinceReplayCheck.Restart();
+        Task.Run(_boot.Replay.EnsureOnAsync).Forget("Replay: turn on");
     }
 
     /// <summary>

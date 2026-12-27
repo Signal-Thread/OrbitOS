@@ -39,6 +39,7 @@ public partial class SettingsWindow : Window
         GameActionsToggle.IsChecked = s.GameActionsEnabled;
         ReplayToggle.IsChecked = s.SaveReplayOnDeath;
         ReplaySettingsButton.IsEnabled = boot.Replay.IsSupported;
+        ReplayStatus.Text = boot.Replay.Status;
         SpeakAlertsToggle.IsChecked = s.SpeakAlerts;
         foreach (var (activity, toggle) in FollowToggles())
             toggle.IsChecked = !s.TabFollowOff.Contains(activity, StringComparer.Ordinal);

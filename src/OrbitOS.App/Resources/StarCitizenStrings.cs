@@ -88,8 +88,18 @@ public static class StarCitizenStrings
     public static string Disclaimer => Get(nameof(Disclaimer));
     /// <summary>Settings: what saving a replay after a death does and needs.</summary>
     public static string ReplayHint => Get(nameof(ReplayHint));
-    /// <summary>Prompt: Windows wrote no clip after a death.</summary>
-    public static string ReplayNotSaved => Get(nameof(ReplayNotSaved));
+    /// <summary>Settings: the replay that is on ({0}).</summary>
+    public static string ReplayStatusOn => Get(nameof(ReplayStatusOn));
+    /// <summary>Settings: none is on; the one that will be turned on ({0}).</summary>
+    public static string ReplayStatusOff => Get(nameof(ReplayStatusOff));
+    /// <summary>Settings: not Windows.</summary>
+    public static string ReplayStatusUnsupported => Get(nameof(ReplayStatusUnsupported));
+    /// <summary>Prompt: no replay was on at a death.</summary>
+    public static string ReplayNoneOn => Get(nameof(ReplayNoneOn));
+    /// <summary>Prompt: the Xbox Game Bar wrote no clip after a death.</summary>
+    public static string ReplayNotSavedXbox => Get(nameof(ReplayNotSavedXbox));
+    /// <summary>Prompt: NVIDIA wrote no clip after a death.</summary>
+    public static string ReplayNotSavedNvidia => Get(nameof(ReplayNotSavedNvidia));
     /// <summary>
     /// What OrbitOS does with data, shown in the first-run prompt and Settings:
     /// local only, the two opt-ins, and the support/privacy contact.

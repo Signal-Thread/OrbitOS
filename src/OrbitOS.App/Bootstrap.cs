@@ -32,8 +32,8 @@ public sealed class Bootstrap
     /// <summary>Spoken callouts: Windows SAPI, or a no-op elsewhere.</summary>
     public IVoice Voice { get; } = Nexus.UI.Services.Voice.VoiceFactory.Create();
 
-    /// <summary>Saves the Windows instant replay after a death: the Xbox Game Bar on Windows, or a no-op elsewhere.</summary>
-    public ReplaySaver Replay { get; } = new(NullInstantReplay.CreateForPlatform(ScOverlayContent.GameProcessNames));
+    /// <summary>Saves the NVIDIA or Xbox Game Bar instant replay after a death; a no-op away from Windows.</summary>
+    public ReplaySaver Replay { get; } = new(InstantReplay.CreateForPlatform(ScOverlayContent.GameProcessNames));
 
     /// <summary>Backs Star Citizen's keybinds up to OneDrive (or the folder set in Settings) while that is on.</summary>
     public KeybindBackupMonitor KeybindBackup { get; }

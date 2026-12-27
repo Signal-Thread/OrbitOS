@@ -53,6 +53,19 @@ public sealed class ReplayTests
             Vm.ShowLiveSnapshot(_state.Apply(frame, Now));
         }
 
+        /// <summary>A frame with the CrimeStat, and the jurisdiction it holds in (null: the game does not say).</summary>
+        public void Rating(uint crimeStat, string? jurisdiction = "hurston")
+        {
+            var state = new ActorState { CrimeStat = crimeStat };
+            if (jurisdiction is not null)
+                state.Location = new ActorLocation { Jurisdiction = new LocationName { Id = jurisdiction, DisplayName = jurisdiction } };
+            Vm.ShowLiveSnapshot(_state.Apply(new TelemetryStreamResponse
+            {
+                Header = new FrameHeader { Sequence = ++_sequence, GameTimeUnixMs = Now.ToUnixTimeMilliseconds() },
+                Actor = new ActorFrame { State = state },
+            }, Now));
+        }
+
         public void Dispose() => Vm.Dispose();
     }
 
@@ -61,6 +74,10 @@ public sealed class ReplayTests
     {
         Assert.False(new OrbitOSSettings().SaveReplayOnDeath);
         Assert.True(FeatureStates.Capture(new OrbitOSSettings { SaveReplayOnDeath = true })["replay_on_death"]);
+        Assert.False(new OrbitOSSettings().SaveReplayOnCrimeStat);
+        Assert.True(FeatureStates.Capture(new OrbitOSSettings { SaveReplayOnCrimeStat = true })["replay_on_crimestat"]);
+        Assert.False(new OrbitOSSettings().SaveReplayOnShipKill);
+        Assert.True(FeatureStates.Capture(new OrbitOSSettings { SaveReplayOnShipKill = true })["replay_on_ship_kill"]);
 
         using var h = new Harness(enabled: false);
         h.Frame(0, EventType.ActorDead);
@@ -115,6 +132,143 @@ public sealed class ReplayTests
         Assert.Equal(1, h.Saved);
         h.After(120);
         h.Frame(0, EventType.ActorDead);
+        Assert.Equal(1, h.Saved);
+    }
+
+    private static VehicleDestroyed Destroyed(DateTimeOffset at, string ship = "11", string? owner = "200", string? killer = "Pilot", string? killerId = "100") =>
+        new(at, ship, owner, killer, killerId);
+
+    private static Harness ShipKills(bool deaths = false)
+    {
+        var h = new Harness(enabled: deaths);
+        h.Settings.SaveReplayOnShipKill = true;
+        h.Vm.ApplyLogEvent(new PlayerLoggedIn(h.Now, "Pilot"));
+        return h;
+    }
+
+    [Fact]
+    public void Destroying_another_players_ship_saves_a_replay()
+    {
+        using var h = ShipKills();
+        h.Vm.ApplyLogEvent(Destroyed(h.Now));
+        Assert.Equal(1, h.Saved);
+
+        h.After(1);
+        h.Vm.ApplyLogEvent(Destroyed(h.Now, ship: "12")); // in the clip about to be saved
+        Assert.Equal(1, h.Saved);
+
+        h.After(10);
+        h.Vm.ApplyLogEvent(Destroyed(h.Now, ship: "12")); // the same ship again
+        Assert.Equal(1, h.Saved);
+        h.Vm.ApplyLogEvent(Destroyed(h.Now, ship: "13"));
+        Assert.Equal(2, h.Saved);
+
+        h.After(10);
+        h.Frame(0, EventType.ActorDead); // deaths are the other option
+        Assert.Equal(2, h.Saved);
+    }
+
+    [Fact]
+    public void Only_your_kills_of_other_players_ships_count()
+    {
+        using var h = ShipKills();
+        h.Vm.ApplyLogEvent(Destroyed(h.Now, ship: "1", owner: null)); // an NPC's
+        h.Vm.ApplyLogEvent(Destroyed(h.Now, ship: "2", owner: "100")); // your own
+        h.Vm.ApplyLogEvent(Destroyed(h.Now, ship: "3", killer: "Someone_Else", killerId: "300"));
+        h.Vm.ApplyLogEvent(Destroyed(h.Now, ship: "4", killer: null, killerId: null));
+        h.Vm.ApplyLogEvent(Destroyed(h.Now.AddMinutes(-5), ship: "5"));
+        Assert.Equal(0, h.Saved);
+
+        h.Settings.SaveReplayOnShipKill = false;
+        h.Vm.ApplyLogEvent(Destroyed(h.Now, ship: "6"));
+        Assert.Equal(0, h.Saved);
+
+        using var unknown = new Harness();
+        unknown.Settings.SaveReplayOnShipKill = true;
+        unknown.Vm.ApplyLogEvent(Destroyed(unknown.Now)); // no login line: whose kill it is, is unknown
+        Assert.Equal(0, unknown.Saved);
+    }
+
+    [Fact]
+    public void Dying_in_the_same_blast_shares_the_clip_and_dying_later_does_not()
+    {
+        using var together = ShipKills(deaths: true);
+        together.Vm.ApplyLogEvent(Destroyed(together.Now));
+        together.After(1);
+        together.Frame(0, EventType.ActorDead);
+        Assert.Equal(1, together.Saved);
+
+        using var later = ShipKills(deaths: true);
+        later.Vm.ApplyLogEvent(Destroyed(later.Now));
+        later.After(10);
+        later.Frame(0, EventType.ActorDead);
+        Assert.Equal(2, later.Saved);
+    }
+
+    private static Harness CrimeStats()
+    {
+        var h = ShipKills();
+        h.Settings.SaveReplayOnCrimeStat = true;
+        return h;
+    }
+
+    [Fact]
+    public void A_rising_CrimeStat_saves_one_replay_from_either_source()
+    {
+        using var h = CrimeStats();
+        h.Rating(0);
+        h.After(1);
+        h.Rating(2);
+        Assert.Equal(1, h.Saved);
+        h.After(4);
+        h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, +1)); // the log's notice for the same crime
+        Assert.Equal(1, h.Saved);
+
+        h.After(60);
+        h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, +1));
+        Assert.Equal(2, h.Saved);
+
+        h.After(60);
+        h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, -1));
+        h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, 0));
+        Assert.Equal(2, h.Saved);
+
+        h.Settings.SaveReplayOnCrimeStat = false;
+        h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, +1));
+        Assert.Equal(2, h.Saved);
+    }
+
+    [Fact]
+    public void A_CrimeStat_you_already_had_saves_nothing()
+    {
+        using var h = CrimeStats();
+        h.Rating(2); // the first reading
+        h.After(1);
+        h.Rating(3, "crusader"); // another jurisdiction, with its own rating
+        h.After(1);
+        h.Rating(0, null); // loading
+        h.After(1);
+        h.Rating(3, "crusader");
+        h.After(1);
+        h.Rating(1, "crusader");
+        Assert.Equal(0, h.Saved);
+
+        // As in a real log: respawning in a jurisdiction announces the rating held there.
+        h.Vm.ApplyLogEvent(new JurisdictionEntered(h.Now, "Crusader Industries"));
+        h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, +1));
+        Assert.Equal(0, h.Saved);
+        h.After(30);
+        h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, +1));
+        Assert.Equal(1, h.Saved);
+    }
+
+    [Fact]
+    public void The_CrimeStat_for_a_kill_shares_its_clip()
+    {
+        using var h = CrimeStats();
+        h.Vm.ApplyLogEvent(Destroyed(h.Now));
+        h.After(5);
+        h.Vm.ApplyLogEvent(new CrimeStatChanged(h.Now, +1));
         Assert.Equal(1, h.Saved);
     }
 

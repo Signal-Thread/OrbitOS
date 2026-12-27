@@ -126,6 +126,17 @@ public sealed record MedBedHealed(DateTimeOffset Timestamp, string? Vehicle) : G
 /// <summary>The player's character died. <paramref name="Zone"/> is where, when the line says.</summary>
 public sealed record PlayerDied(DateTimeOffset Timestamp, string Actor, string? Zone) : GameLogEvent(Timestamp);
 
+/// <summary>
+/// A vehicle was destroyed, by anyone in the area. The log does not say whether someone was aboard.
+/// </summary>
+/// <param name="Timestamp">When it happened.</param>
+/// <param name="VehicleId">The vehicle's entity id.</param>
+/// <param name="OwnerId">The owning player's id, or null for a vehicle no player owns (NPCs).</param>
+/// <param name="Killer">Who or what did it: a player's handle or an entity name. Null when the log names nobody.</param>
+/// <param name="KillerId">The killer's id. The same as <paramref name="OwnerId"/> when players destroy their own.</param>
+public sealed record VehicleDestroyed(DateTimeOffset Timestamp, string VehicleId, string? OwnerId, string? Killer, string? KillerId)
+    : GameLogEvent(Timestamp);
+
 // ---------------------------------------------------------------- social
 
 /// <summary>A party member connected (true) or disconnected.</summary>

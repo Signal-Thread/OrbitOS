@@ -11,13 +11,16 @@ namespace OrbitOS.App.Services.Replay;
 public sealed class ReplaySaver(InstantReplay replay, TimeProvider? clock = null)
 {
     /// <summary>The prompt's key, and the area failures are logged under.</summary>
-    internal const string Area = "Replay: save after a death";
+    internal const string Area = "Replay: save";
 
     /// <summary>How long play goes on before the replay is saved, so it does not cut off at the killing shot.</summary>
     internal static readonly TimeSpan Aftermath = TimeSpan.FromSeconds(3);
 
-    /// <summary>How long to wait for other keys to be let go. Longer would push the start out of the replay.</summary>
-    internal static readonly TimeSpan KeysPatience = TimeSpan.FromSeconds(8);
+    /// <summary>
+    /// How long to wait for other keys to be let go: a pilot who just won a fight can still be holding boost (Shift).
+    /// Longer would push the start out of the Game Bar's usual 30-second replay.
+    /// </summary>
+    internal static readonly TimeSpan KeysPatience = TimeSpan.FromSeconds(15);
 
     /// <summary>How long the recorder gets to write the clip.</summary>
     internal static readonly TimeSpan WritePatience = TimeSpan.FromSeconds(60);

@@ -86,7 +86,11 @@ public static class StarCitizenStrings
     /// keep it in step with the README and docs/STAR_CITIZEN.md.
     /// </summary>
     public static string Disclaimer => Get(nameof(Disclaimer));
-    /// <summary>Settings: what saving a replay after a death does and needs.</summary>
+    /// <summary>Settings: which kills save a replay.</summary>
+    public static string ReplayShipKillHint => Get(nameof(ReplayShipKillHint));
+    /// <summary>Settings: which crimes save a replay.</summary>
+    public static string ReplayCrimeStatHint => Get(nameof(ReplayCrimeStatHint));
+    /// <summary>Settings: what saving a replay does and needs.</summary>
     public static string ReplayHint => Get(nameof(ReplayHint));
     /// <summary>Settings: the replay that is on ({0}).</summary>
     public static string ReplayStatusOn => Get(nameof(ReplayStatusOn));

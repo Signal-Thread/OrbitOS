@@ -48,7 +48,7 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   sent is defined in `src/OrbitOS.App/Telemetry/UsageMetrics.cs`:
   - `app.launch`: once per launch, with the on/off state of each feature in `FeatureStates` (online lookups, Discord
     presence and its privacy options, overlay options, voice callouts, spoken alerts, shield hint, Action pad, replay
-    after a death, keybind backup, automatic updates, crash reports)
+    after a death, a ship kill or a CrimeStat, keybind backup, automatic updates, crash reports)
   - `settings.feature_toggled`: when one of those is switched on or off (`feature`, `enabled`)
   - `settings.opened`
   - `trade.route`: Find trade routes was pressed; `market.prices`: Get prices was pressed (`card`: mining or salvage)
@@ -64,8 +64,9 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   there is nothing to retain or delete.
 - Game actions (the opt-in Action pad) are sent only when you press a button; telemetry, alerts and timers
   never trigger a game action.
-- **Replay after a death** (opt-in, default off, Windows only): when you are downed or killed, OrbitOS presses the save
-  shortcut of the instant replay that is on, NVIDIA's or the Xbox Game Bar's. It never turns one on by itself:
+- **Replay after a death, a ship kill or a CrimeStat** (three opt-ins, default off, Windows only): when you are downed
+  or killed, when you destroy another player's ship, or when your CrimeStat goes up, OrbitOS presses the
+  save shortcut of the instant replay that is on, NVIDIA's or the Xbox Game Bar's. It never turns one on by itself:
   Settings shows which is on, with a button to turn one on. No game action is sent.
   That program makes the clip and keeps it in its own folder; OrbitOS only checks that a new file appeared there, and
   never opens or sends it.

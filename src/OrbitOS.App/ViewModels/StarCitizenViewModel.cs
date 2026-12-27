@@ -453,6 +453,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         }
         _telemetryEventsSeen = snap.EventCount;
         ReplayOnHealth(snap);
+        ReplayOnRating(snap);
 
         if (live && snap.Frames > 0)
         {

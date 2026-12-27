@@ -118,6 +118,17 @@ do. One clip per incident: the death after being downed saves nothing more. It i
 `StarCitizen` is the foreground process and no other modifier is held. If no new `.mp4` reaches the recorder's folder
 within a minute, OrbitOS says what to check.
 
+**Replay after a ship kill** is a separate option with the same saving. Its only source is `Game.log`:
+`<Vehicle Destroyed> Vehicle '..' [id] .. (owner player [id], driver [0]) .. killer 'Handle' [id]`, written for every
+vehicle destroyed near you. It counts when the killer is your handle and the owner is another player (0 is an NPC's).
+`driver` has only been seen as 0, so an empty ship counts too. Not covered: kills on foot, and ships that are disabled
+but not reported as destroyed. An event within 3 s of the last one shares its clip.
+
+**Replay after a CrimeStat** is the third option. Telemetry's `crime_stat` counts when it rises between two readings in
+the same jurisdiction; in `Game.log` it is the "CrimeStat Rating Increased" notice (English only). The game repeats that
+notice when you enter or respawn in a jurisdiction where you already have a CrimeStat, so one within 10 s of "Entered ...
+Jurisdiction" is ignored. A CrimeStat within 10 s of a saved replay adds none: it belongs to the kill that caused it.
+
 Neither recorder has an API or documentation for this, so the names below can change with an update. All are under
 `HKCU`; NVIDIA stores numbers as 4 bytes.
 
@@ -171,8 +182,8 @@ Not available from either source: anything about the rock, laser, scraper or hop
 ## What the app shows
 
 - **First run**: a consent prompt over the dashboard asks about online lookups (closing it asks again next launch).
-- **Settings → Star Citizen**: telemetry port and passphrase, the shield hint, the Action pad, the replay after a death, "Speak Star Citizen
-  alerts" (on by default; needs voice callouts on), which activities switch tabs, and "Look up ship specs and trade
+- **Settings → Star Citizen**: telemetry port and passphrase, the shield hint, the Action pad, the replays after a
+  death, a ship kill and a CrimeStat, "Speak Star Citizen alerts" (on by default; needs voice callouts on), which activities switch tabs, and "Look up ship specs and trade
   prices online" (off by default). **Settings → Discord presence**: "Show Star Citizen activity on Discord" (off by
   default). Also overlay & voice, keybind backup (`actionmaps.xml`), updates and developer mode.
 - **Look**: the Blue palette from `Nexus.UI` (blues on near-black). The header shows the RSI handle and aUEC.

@@ -104,6 +104,12 @@ public sealed class OrbitOSSettings : NexusSettings
     /// </summary>
     public bool SaveReplayOnDeath { get; set; }
 
+    /// <summary>Save an instant replay when the player destroys a ship another player owns. Off by default.</summary>
+    public bool SaveReplayOnShipKill { get; set; }
+
+    /// <summary>Save an instant replay when the player's CrimeStat goes up. Off by default.</summary>
+    public bool SaveReplayOnCrimeStat { get; set; }
+
     /// <summary>
     /// The dashboard's workspaces and card arrangement. Empty until first changed (the default tabs are used).
     /// </summary>

@@ -25,6 +25,8 @@ public static class FeatureStates
         ["shield_advice"] = s.ShieldAdvice,
         ["action_pad"] = s.GameActionsEnabled,
         ["replay_on_death"] = s.SaveReplayOnDeath,
+        ["replay_on_ship_kill"] = s.SaveReplayOnShipKill,
+        ["replay_on_crimestat"] = s.SaveReplayOnCrimeStat,
         ["keybind_backup"] = s.KeybindBackup.Enabled,
         ["auto_download_updates"] = s.AutoDownloadUpdates,
         ["crash_reports"] = s.CrashReportingEnabled == true,

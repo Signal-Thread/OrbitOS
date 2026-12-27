@@ -32,6 +32,7 @@ public sealed class GameLogParser
     private static readonly Regex ShopBuy = new(@"shopName\[(?<shop>[^\]]+)\].*?client_price\[(?<price>[\d.]+)\].*?itemName\[(?<item>[^\]]+)\] quantity\[(?<qty>\d+)\]", Opts);
     private static readonly Regex ShopResp = new(@"shopName\[(?<shop>[^\]]+)\].*?result\[(?<r>\w+)\] type\[(?<t>\w+)\]", Opts);
     private static readonly Regex Dead = new(@"Actor '(?<a>[^']+)'(?:.*?to zone '(?<z>[^']+)')?", Opts);
+    private static readonly Regex VehicleGone = new(@"^Vehicle '[^']*' \[(?<id>\d+)\].*?\(owner player \[(?<owner>\d+)\].*? killer '(?<k>[^']*)' \[(?<kid>\d+)\]", Opts);
     private static readonly Regex MedBedVehicle = new(@"vehicle name: (?<v>[^,]+)", Opts);
     private static readonly Regex Disconnect = new(@"cause=(?<c>\d+) reason=""(?<r>[^""]*)"".*?isRemote=(?<remote>\d)", Opts);
     private static readonly Regex Quit = new(@"CSystem::Quit invoked with - cause=\d+, reason=(?<r>[^,]+)", Opts);
@@ -203,6 +204,14 @@ public sealed class GameLogParser
                 if (Dead.Match(body) is { Success: true } d)
                     events.Add(new PlayerDied(ts, d.Groups["a"].Value, d.Groups["z"].Success ? d.Groups["z"].Value : null));
                 return;
+            case "Vehicle Destroyed":
+                if (VehicleGone.Match(body) is { Success: true } vg)
+                {
+                    var killerId = IdOrNull(vg.Groups["kid"].Value);
+                    events.Add(new VehicleDestroyed(ts, vg.Groups["id"].Value, IdOrNull(vg.Groups["owner"].Value),
+                        killerId is null ? null : vg.Groups["k"].Value, killerId));
+                }
+                return;
             case "MED BED HEAL":
                 if (body.Contains("Success", StringComparison.Ordinal))
                     events.Add(new MedBedHealed(ts, MedBedVehicle.Match(body) is { Success: true } v ? v.Groups["v"].Value.Trim() : null));
@@ -229,6 +238,9 @@ public sealed class GameLogParser
         if (tag.Length > 0 && body.Contains("nickname=\"", StringComparison.Ordinal) && Nickname.Match(body) is { Success: true } n)
             events.Add(new PlayerLoggedIn(ts, n.Groups["h"].Value));
     }
+
+    /// <summary>The log writes 0 for "nobody".</summary>
+    private static string? IdOrNull(string id) => id == "0" ? null : id;
 
     private static void HandleUntagged(GameLogLine line, DateTimeOffset ts, List<GameLogEvent> events)
     {

@@ -38,6 +38,8 @@ public partial class SettingsWindow : Window
         ShieldAdviceToggle.IsChecked = s.ShieldAdvice;
         GameActionsToggle.IsChecked = s.GameActionsEnabled;
         ReplayToggle.IsChecked = s.SaveReplayOnDeath;
+        ReplayShipKillToggle.IsChecked = s.SaveReplayOnShipKill;
+        ReplayCrimeStatToggle.IsChecked = s.SaveReplayOnCrimeStat;
         ReplaySettingsButton.IsEnabled = boot.Replay.IsSupported;
         ShowReplayStatus();
         SpeakAlertsToggle.IsChecked = s.SpeakAlerts;
@@ -112,6 +114,8 @@ public partial class SettingsWindow : Window
             shieldAdvice: ShieldAdviceToggle.IsChecked == true,
             gameActions: GameActionsToggle.IsChecked == true,
             saveReplayOnDeath: ReplayToggle.IsChecked == true,
+            saveReplayOnShipKill: ReplayShipKillToggle.IsChecked == true,
+            saveReplayOnCrimeStat: ReplayCrimeStatToggle.IsChecked == true,
             speakAlerts: SpeakAlertsToggle.IsChecked == true,
             tabFollowOff: FollowToggles().Where(t => t.Toggle.IsChecked != true).Select(t => t.Activity),
             tabFollowDelaySeconds: (int)(FollowDelayBox.Value ?? 0));

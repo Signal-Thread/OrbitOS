@@ -7,9 +7,10 @@ using SignalThread.Orbit.Telemetry;
 namespace OrbitOS.App.ViewModels;
 
 /// <summary>
-/// Saves the instant replay when the player is downed or killed, while
-/// <see cref="OrbitOSSettings.SaveReplayOnDeath"/> is on. Telemetry reports every death; Game.log only some, so it is
-/// the fallback for a game without telemetry.
+/// Saves the instant replay when the player is downed or killed (<see cref="OrbitOSSettings.SaveReplayOnDeath"/>),
+/// destroys another player's ship (<see cref="OrbitOSSettings.SaveReplayOnShipKill"/>) or gets a higher CrimeStat
+/// (<see cref="OrbitOSSettings.SaveReplayOnCrimeStat"/>). Telemetry reports every death; Game.log only some, so it is
+/// the fallback for a game without telemetry. Only Game.log reports kills.
 /// </summary>
 /// <remarks>This presses the recorder's shortcut. It never sends a game action (Developer Terms §4).</remarks>
 public sealed partial class StarCitizenViewModel
@@ -24,6 +25,20 @@ public sealed partial class StarCitizenViewModel
     internal Func<Task>? SaveReplay { get; set; }
 
     private readonly DeathReplayTrigger _replayTrigger = new();
+    private readonly HashSet<string> _shipsKilled = new(StringComparer.Ordinal);
+    private DateTimeOffset? _lastReplayAt;
+
+    /// <summary>
+    /// A CrimeStat this soon after a saved replay is that event again: telemetry and Game.log both report it, and it
+    /// follows the kill that caused it.
+    /// </summary>
+    private static readonly TimeSpan CrimeStatFollows = TimeSpan.FromSeconds(10);
+
+    /// <summary>On entering a jurisdiction (also by respawning in it) the game announces the CrimeStat already held there.</summary>
+    private static readonly TimeSpan JurisdictionAnnounces = TimeSpan.FromSeconds(10);
+
+    private DateTimeOffset? _enteredJurisdictionAt;
+    private (string Jurisdiction, uint Rating, DateTimeOffset At)? _lastRating;
 
     private void ReplayOnTelemetry(ScTelemetryEvent e)
     {
@@ -45,8 +60,38 @@ public sealed partial class StarCitizenViewModel
             case HudNotification n when n.Text.StartsWith(IncapacitatedNotice, StringComparison.Ordinal):
                 ReplayIf(e.Timestamp, _replayTrigger.Downed);
                 break;
+            case JurisdictionEntered:
+                _enteredJurisdictionAt = e.Timestamp;
+                break;
+            case CrimeStatChanged { Direction: > 0 } when !(e.Timestamp - _enteredJurisdictionAt < JurisdictionAnnounces):
+                ReplayOnCrimeStat(e.Timestamp);
+                break;
+            case VehicleDestroyed v when IsShipKill(v):
+                ReplayIf(e.Timestamp, _settings().SaveReplayOnShipKill, _ => _shipsKilled.Add(v.VehicleId));
+                break;
         }
     }
+
+    /// <summary>
+    /// The rating is per jurisdiction, so only a rise between two readings in the same one is a new crime. Frames that
+    /// do not say where the player is (loading, respawning) are skipped.
+    /// </summary>
+    private void ReplayOnRating(ScTelemetrySnapshot snap)
+    {
+        if (snap.Actor is not { Location.Jurisdiction.Id: { Length: > 0 } jurisdiction } a) return;
+        var last = _lastRating;
+        _lastRating = (jurisdiction, a.CrimeStat, snap.ReceivedAt);
+        if (last is { } l && l.Jurisdiction == jurisdiction && a.CrimeStat > l.Rating && snap.ReceivedAt - l.At < JustNow)
+            ReplayOnCrimeStat(snap.ReceivedAt);
+    }
+
+    private void ReplayOnCrimeStat(DateTimeOffset at) =>
+        ReplayIf(at, _settings().SaveReplayOnCrimeStat, now => !(now - _lastReplayAt < CrimeStatFollows));
+
+    /// <summary>The player destroyed a vehicle another player owns. Whether anyone was aboard is not in the log.</summary>
+    private bool IsShipKill(VehicleDestroyed v) =>
+        v.OwnerId is not null && v.OwnerId != v.KillerId
+        && _session.Handle is { } me && string.Equals(v.Killer, me, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A downed player who has most of their health back was revived; the game sends no event for it.</summary>
     private void ReplayOnHealth(ScTelemetrySnapshot snap)
@@ -54,10 +99,17 @@ public sealed partial class StarCitizenViewModel
         if (snap.Actor?.Health?.Fraction is > 0.5) _replayTrigger.Healthy(Clock());
     }
 
-    private void ReplayIf(DateTimeOffset at, Func<DateTimeOffset, bool> trigger)
+    private void ReplayIf(DateTimeOffset at, Func<DateTimeOffset, bool> trigger) =>
+        ReplayIf(at, _settings().SaveReplayOnDeath, trigger);
+
+    private void ReplayIf(DateTimeOffset at, bool wanted, Func<DateTimeOffset, bool> trigger)
     {
         var now = Clock();
-        if (_runningDev || SaveReplay is not { } save || !_settings().SaveReplayOnDeath || (now - at).Duration() > JustNow) return;
-        if (trigger(now)) save().Forget(ReplaySaver.Area);
+        if (_runningDev || SaveReplay is not { } save || !wanted || (now - at).Duration() > JustNow) return;
+        if (!trigger(now)) return;
+        // The replay about to be saved for the last event will include this one.
+        if (_lastReplayAt is { } last && now - last < ReplaySaver.Aftermath) return;
+        _lastReplayAt = now;
+        save().Forget(ReplaySaver.Area);
     }
 }

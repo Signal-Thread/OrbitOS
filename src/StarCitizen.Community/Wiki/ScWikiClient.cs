@@ -54,6 +54,7 @@ public sealed class ScWikiClient : IDisposable
     private readonly bool _ownsHttp;
     private readonly ScWikiClientOptions _options;
     private readonly TtlCache<ScShipSpecs> _cache;
+    private readonly TtlCache<string> _commodities;
 
     /// <summary>Create a client. Pass an <paramref name="http"/> to share a connection pool (it is not disposed).</summary>
     public ScWikiClient(HttpClient? http = null, ScWikiClientOptions? options = null)
@@ -62,6 +63,24 @@ public sealed class ScWikiClient : IDisposable
         _ownsHttp = http is null;
         _http = http ?? new HttpClient();
         _cache = new TtlCache<ScShipSpecs>(_options.CacheDuration, _options.TimeProvider);
+        _commodities = new TtlCache<string>(_options.CacheDuration, _options.TimeProvider);
+    }
+
+    /// <summary>
+    /// The name of the commodity the game knows by <paramref name="gameId"/> (Game.log's <c>resourceGUID</c>), e.g.
+    /// "Iron" (<c>GET /api/commodities/{uuid}</c>). Null when the Wiki doesn't know it or could not be reached.
+    /// </summary>
+    /// <exception cref="OperationCanceledException">Only when <paramref name="ct"/> itself is cancelled.</exception>
+    public async Task<string?> GetCommodityNameAsync(Guid gameId, CancellationToken ct = default)
+    {
+        var id = gameId.ToString("D");
+        if (_commodities.TryGet(id, out var cached)) return cached;
+        var response = await GetAsync(new Uri(_options.BaseUrl, "api/commodities/" + id), ct).ConfigureAwait(false);
+        if (!response.Ok) return null;
+        using var doc = CommunityHttp.TryParse(response.Body);
+        if (doc?.RootElement is not { } root || (root.Prop("data") ?? root).Prop("name").Str() is not { } name) return null;
+        _commodities.Set(id, name);
+        return name;
     }
 
     /// <summary>
@@ -88,8 +107,12 @@ public sealed class ScWikiClient : IDisposable
         return specs;
     }
 
-    /// <summary>Forget every cached vehicle.</summary>
-    public void ClearCache() => _cache.Clear();
+    /// <summary>Forget every cached vehicle and commodity.</summary>
+    public void ClearCache()
+    {
+        _cache.Clear();
+        _commodities.Clear();
+    }
 
     /// <summary>The show route. <c>reachable</c> is false when no answer came back, or a 429/5xx did.</summary>
     private async Task<(ScShipSpecs? Specs, bool Reachable)> ShowAsync(string identifier, CancellationToken ct)

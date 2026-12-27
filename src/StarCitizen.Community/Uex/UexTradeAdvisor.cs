@@ -10,8 +10,8 @@ public static class UexTradeAdvisor
     /// Rank every buy→sell pair of the same commodity at two different terminals by the profit of one run.
     /// A run carries as many whole SCU as the hold (<paramref name="cargoScu"/>), the budget
     /// (<paramref name="budget"/>, aUEC), the buy terminal's reported stock and the sell terminal's reported
-    /// demand all allow (stock/demand limit only when UEX reported a positive figure). Pairs that lose money or
-    /// cannot carry a single SCU are dropped. Ties are broken by margin per SCU, then by lower investment.
+    /// demand all allow (stock/demand limit only when UEX reported a positive figure). Pairs that lose money,
+    /// cannot carry a single SCU, or were last reported sold out or without demand are dropped. Ties are broken by margin per SCU, then by lower investment.
     /// </summary>
     /// <param name="prices">Price rows, typically from <see cref="UexClient.GetAllCommodityPricesAsync"/>.</param>
     /// <param name="cargoScu">Usable hold in SCU.</param>
@@ -25,8 +25,8 @@ public static class UexTradeAdvisor
         var routes = new List<UexTradeRoute>();
         foreach (var group in prices.Where(p => p is not null).GroupBy(p => p.IdCommodity != 0 ? p.IdCommodity.ToString(System.Globalization.CultureInfo.InvariantCulture) : p.CommodityName, StringComparer.OrdinalIgnoreCase))
         {
-            var buys = group.Where(p => p.PriceBuy > 0).ToList();
-            var sells = group.Where(p => p.PriceSell > 0).ToList();
+            var buys = group.Where(p => p.PriceBuy > 0 && !p.IsSoldOut).ToList();
+            var sells = group.Where(p => p.PriceSell > 0 && !p.HasNoDemand).ToList();
             foreach (var buy in buys)
             {
                 foreach (var sell in sells)

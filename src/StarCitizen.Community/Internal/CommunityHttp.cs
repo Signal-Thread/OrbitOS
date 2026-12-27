@@ -7,7 +7,7 @@ using SignalThread.Internal;
 namespace StarCitizen.Community.Internal;
 
 /// <summary>
-/// The one GET both clients use: per-request timeout, a body-size cap, a fixed anonymous User-Agent and
+/// The one request both clients use: per-request timeout, a body-size cap, a fixed anonymous User-Agent and
 /// optional extra headers. Never throws for network/HTTP problems (they come back as a null body); only a
 /// cancellation of the caller's own token propagates.
 /// </summary>
@@ -19,15 +19,27 @@ internal static class CommunityHttp
         public bool Ok => Body is not null && Status is >= 200 and < 300;
     }
 
-    public static async Task<Response> GetAsync(
+    public static Task<Response> GetAsync(
         HttpClient http, Uri url, string userAgent, TimeSpan timeout, long maxBytes,
+        IReadOnlyDictionary<string, string>? headers, CancellationToken ct)
+        => SendAsync(http, HttpMethod.Get, url, null, userAgent, timeout, maxBytes, headers, ct);
+
+    /// <summary>POSTs JSON, once: never retried. Unlike a GET, the body of an error answer is kept, as it says what was wrong.</summary>
+    public static Task<Response> PostJsonAsync(
+        HttpClient http, Uri url, string json, string userAgent, TimeSpan timeout, long maxBytes,
+        IReadOnlyDictionary<string, string>? headers, CancellationToken ct)
+        => SendAsync(http, HttpMethod.Post, url, json, userAgent, timeout, maxBytes, headers, ct);
+
+    private static async Task<Response> SendAsync(
+        HttpClient http, HttpMethod method, Uri url, string? json, string userAgent, TimeSpan timeout, long maxBytes,
         IReadOnlyDictionary<string, string>? headers, CancellationToken ct)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(timeout);
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            using var request = new HttpRequestMessage(method, url);
+            if (json is not null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
             request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
             request.Headers.TryAddWithoutValidation("Accept", "application/json");
             if (headers is not null)
@@ -39,7 +51,7 @@ internal static class CommunityHttp
             {
                 // "Not found" is an ordinary answer: the ship or commodity is simply not in the database.
                 if (response.StatusCode != HttpStatusCode.NotFound) LibraryFaults.ReportStatus("Community data: request", response.StatusCode);
-                return new Response(status, null);
+                if (json is null) return new Response(status, null);
             }
             if (response.Content.Headers.ContentLength is { } declared && declared > maxBytes) return TooLarge(status);
 

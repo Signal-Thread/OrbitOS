@@ -2,10 +2,10 @@
 
 - Status: accepted, changed in part by [ADR 0002](0002-orbitos-in-its-own-repository.md) (repo layout, release cadence). Written in the EDNexus repository, whose issue numbers it uses.
 - Defaults chosen 2026-12-20; names are easy to change, see "Renaming"
-- Issue: #403, epic #402
+- Issue: Signal-Thread/EDNexus#403, epic Signal-Thread/EDNexus#402
 
 ## Context
-The Star Citizen Developer Terms (#371) limit SDK-derived code to Star Citizen-only tools and ask
+The Star Citizen Developer Terms (Signal-Thread/EDNexus#371) limit SDK-derived code to Star Citizen-only tools and ask
 for own branding. EDNexus ships Star Citizen as a mode inside an Elite Dangerous app. We split it
 into two apps that share game-agnostic code through libraries.
 
@@ -17,14 +17,14 @@ into two apps that share game-agnostic code through libraries.
 | Shared libraries | `src/Nexus.Core` (no UI, no game types) and `src/Nexus.UI` (Avalonia shell pieces, no game types). Namespaces match the project names. |
 | SC app projects | `src/OrbitOS.App` (desktop), `src/OrbitOS.Cli` (headless harness), tests in `tests/OrbitOS.*.Tests`. |
 | Elite app | Keeps `EDNexus.*` names, ids and settings unchanged. |
-| SC game libraries | `StarCitizen.Telemetry`, `StarCitizen.GameLog`, `StarCitizen.Community` stay as they are (NuGet work in #372). Only OrbitOS projects reference them. *Update 2026-12-22: the first two are now one library, `SignalThread.Orbit`; `EliteDangerous.*` and the journal reader are now `SignalThread.Elite`. The same reference rules apply.* |
+| SC game libraries | `StarCitizen.Telemetry`, `StarCitizen.GameLog`, `StarCitizen.Community` stay as they are (NuGet work in Signal-Thread/EDNexus#372). Only OrbitOS projects reference them. *Update 2026-12-22: the first two are now one library, `SignalThread.Orbit`; `EliteDangerous.*` and the journal reader are now `SignalThread.Elite`. The same reference rules apply.* |
 | Repo layout | One repo, one solution (`EDNexus.slnx`), confirmed by the user on 2026-12-20. Shared code is a project reference, no internal NuGet feed. |
 | Release cadence | One tag (`v0.0.N`) builds and releases both apps. Assets are prefixed `EDNexus-` / `OrbitOS-`; each app's updater only takes its own prefix. The SC independence disclaimer goes only on OrbitOS assets/notes. |
-| Settings / data folder | OrbitOS uses its own folder (`OrbitOS` next to `EDNexus` under the same base, via `AppDataPaths`). On first run it copies a pre-release's `VerseNexus` folder if OrbitOS has no settings yet, otherwise imports SC settings from EDNexus (#408). |
+| Settings / data folder | OrbitOS uses its own folder (`OrbitOS` next to `EDNexus` under the same base, via `AppDataPaths`). On first run it copies a pre-release's `VerseNexus` folder if OrbitOS has no settings yet, otherwise imports SC settings from EDNexus (Signal-Thread/EDNexus#408). |
 | Windows identity | New Inno Setup AppId `{F1DCA3C0-146F-4A91-8AC7-23D6BE1D2E6F}` (kept through the rename, so OrbitOS upgrades an installed pre-release in place), own AUMID / single-instance key `OrbitOS`. |
 | Flatpak / winget | `io.github.Signal_Thread.OrbitOS` / `SignalThread.OrbitOS`. |
 | Discord Rich Presence | OrbitOS has its own Discord application (id `1585894937080365220`). Art: `assets/discord/orbitos`. |
-| Plugins (#67) | Elite only for now. Plugin abstractions expose Elite state. |
+| Plugins (Signal-Thread/EDNexus#67) | Elite only for now. Plugin abstractions expose Elite state. |
 | Twitch | Elite only. |
 
 ## Dependency rule

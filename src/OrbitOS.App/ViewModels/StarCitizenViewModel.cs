@@ -25,6 +25,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     private const string None = "—";
     private const int TimelineLimit = 200;
     private const int TimelineShown = 30;
+    private const string DiedText = "Died"; // also ScTelemetryEvent.Description
+    private const string KilledByPrefix = "Killed by ";
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private readonly Func<OrbitOSSettings> _settings;
@@ -32,7 +34,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     private readonly Action<ScAlert>? _onAlert;
     private readonly UsageStats? _usage;
     private StarCitizenSession _session = new();
-    private ScEarningsTracker _earnings = new();
+    private ScEarningsTracker _earnings = null!;   // see NewEarnings
     private readonly ScAlertMonitor _alerts = new();
     private CancellationTokenSource? _cts;
     private ScTelemetryClient? _telemetry;
@@ -62,6 +64,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _devMode = devMode ?? (() => false);
         _onAlert = onAlert;
         _usage = usage;
+        TradeLog = new ScTradeLogViewModel(() => _settings().UexTradeLog, () => Uex.Value, () => Wiki.Value, () => Clock());
+        NewEarnings();
         InitMaterials();
         InitCards(saveSettings);
     }
@@ -158,6 +162,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             SalvageMarket.Clear();
         }
         _runningDev = dev;
+        _startedAt = Clock();
         IsSampleData = _runningDev;
         if (_runningDev)
         {
@@ -247,6 +252,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         ShowVitals(snap);
         ShowPerformance(snap);
         ShowActions(snap);
+        ShowTradeLog();
         foreach (var card in _allCards)
             if (card.IsCollapsed) card.RefreshCollapsedSummary();
     }
@@ -254,7 +260,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     private void ResetState()
     {
         _session = new StarCitizenSession();
-        _earnings = new ScEarningsTracker();
+        NewEarnings();
         _alerts.Reset();
         _lastFrameBeforeDrop = null;
         _feedProblems = [];
@@ -284,6 +290,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             if (item is GameLogEvent e) ApplyLog(e);
             else _earnings.ObserveBalance((long)item, at);
         }
+        TradeLog.ShowSample(ScSampleTradeMarket.Terminals, now);
         ShowTelemetry(sample.Snapshot, live: true);
         ShowSession();
     }
@@ -330,15 +337,21 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             _telemetryDeaths = _telemetryDowns = 0;
         }
         _session.Apply(e);
+        NoteTrade(e);   // before the earnings, which may confirm it at once
         _earnings.Apply(e);
         NoteRefinery(e);
+        ReplayOnLog(e);
         if (Describe(e) is { } text) AddTimelineOnce(TimelineKind(e), e.Timestamp, text, fromTelemetry: false);
     }
 
     private void AddTimeline(DateTimeOffset at, string text)
     {
         // Telemetry and the log can both report one moment (a death, a seat change): keep the first.
-        if (_timeline.Any(x => x.Text == text && (x.At - at).Duration() < TimeSpan.FromSeconds(15))) return;
+        bool SameMoment((DateTimeOffset At, string Text) x) => (x.At - at).Duration() < TimeSpan.FromSeconds(15);
+        if (_timeline.Any(x => x.Text == text && SameMoment(x))) return;
+        // A death with a known killer stands in for the plain one, whichever arrives first.
+        if (text == DiedText && _timeline.Any(x => x.Text.StartsWith(KilledByPrefix, StringComparison.Ordinal) && SameMoment(x))) return;
+        if (text.StartsWith(KilledByPrefix, StringComparison.Ordinal)) _timeline.RemoveAll(x => x.Text == DiedText && SameMoment(x));
         var i = _timeline.Count;
         while (i > 0 && _timeline[i - 1].At > at) i--;
         _timeline.Insert(i, (at, text));
@@ -447,9 +460,12 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
                 if (e.Kind == ScTelemetryEventKind.Died) _telemetryDeaths++;
                 if (e.Kind == ScTelemetryEventKind.Downed) _telemetryDowns++;
                 if (e.Kind != ScTelemetryEventKind.Other) AddTimeline(e.At, e.Description);
+                ReplayOnTelemetry(e);
             }
         }
         _telemetryEventsSeen = snap.EventCount;
+        ReplayOnHealth(snap);
+        ReplayOnRating(snap);
 
         if (live && snap.Frames > 0)
         {
@@ -464,7 +480,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
 
         if (snap.Actor is { } a)
         {
-            if (snap.Frames > 0 && !_runningDev) _earnings.ObserveBalance(a.Balance, snap.ReceivedAt);
+            // An unknown balance reads as 0; counting it would book the whole wallet as earned under Other.
+            if (snap.Frames > 0 && !_runningDev && a.KnownBalance is { } known) _earnings.ObserveBalance(known, snap.ReceivedAt);
             Balance = snap.Frames > 0 ? a.Balance.ToString("N0", Inv) + " aUEC" : None;
             Health = Pct(a.Health?.Fraction);
             Oxygen = Pct(a.Oxygen?.Fraction);
@@ -605,6 +622,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         ScEarningsSource.Sales => "Sales",
         ScEarningsSource.Purchases => "Purchases",
         ScEarningsSource.PlayerTransfers => "From players",
+        ScEarningsSource.Commodities => "Commodity trading",
         _ => "Other",
     };
 
@@ -631,10 +649,13 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         FundsReceived f => $"{f.From} sent {f.Amount.ToString("N0", Inv)} aUEC",
         ShopResult { Success: true } r => $"{r.Kind} at {r.Shop}",
         CrimeCommitted c => "Crime: " + c.Crime,
+        CrimeAgainstPlayer { IsKilling: true } c => KilledByPrefix + c.Attacker,
+        CrimeAgainstPlayer c => $"{c.Attacker} committed {c.Crime} against you",
         CrimeStatChanged cs => cs.Direction switch { > 0 => "CrimeStat increased", < 0 => "CrimeStat decreased", _ => "CrimeStat cleared" },
         InjuryDetected i => $"{i.Severity} injury: {i.BodyPart}",
         MedBedHealed => "Treated in a med bed",
-        PlayerDied => "Died",
+        PlayerDied { Killer: { } killer } d => KilledByPrefix + (d.KilledByPlayer ? killer : ScNames.Weapon(killer)),
+        PlayerDied => DiedText,
         PlayerSpawned => "Spawned",
         PartyMemberChanged p => $"{p.Member} {(p.Connected ? "joined" : "left")} the party",
         JoinedShard s => "Joined shard " + ScNames.ShardRegion(s.Shard),

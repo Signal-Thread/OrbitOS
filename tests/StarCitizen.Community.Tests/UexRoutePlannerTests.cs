@@ -88,6 +88,41 @@ public class UexRoutePlannerTests
     }
 
     [Fact]
+    public void Goods_reported_sold_out_and_full_terminals_are_skipped()
+    {
+        // UEX writes 0 SCU for "sold out" and for "not reported"; only the status tells them apart.
+        var buy = Buy(1, 1, 100, stock: 0);
+        var sell = Sell(1, 2, 150, demand: 0);
+        Assert.NotNull(Plan([buy, sell], Stops, From("Stanton", "Alpha")));
+        Assert.Null(Plan([buy with { StatusBuy = 1 }, sell], Stops, From("Stanton", "Alpha")));
+        Assert.Null(Plan([buy, sell with { StatusSell = 7 }], Stops, From("Stanton", "Alpha")));
+        Assert.NotNull(Plan([buy, sell with { StatusSell = 7, ScuSell = 50 }], Stops, From("Stanton", "Alpha")));
+        Assert.Empty(UexTradeAdvisor.BestRoutes([buy with { StatusBuy = 1 }, sell], 100, 100_000));
+    }
+
+    [Fact]
+    public void A_leg_says_what_was_in_stock_and_when()
+    {
+        var at = DateTimeOffset.UnixEpoch.AddDays(20_000);
+        var plan = Plan([Buy(1, 1, 100, stock: 30) with { DateModified = at }, Sell(1, 2, 150)], Stops, From("Stanton", "Alpha"))!;
+        Assert.Equal((30d, at), (plan.Loop[0].Stock, plan.Loop[0].ReportedAt));
+    }
+
+    [Fact]
+    public void Armistice_only_never_stops_outside_one()
+    {
+        // The rich loop is Beta <-> Gamma. Gamma has guns, so only Alpha -> Beta is left.
+        UexTerminal[] stops = [Stops[0] with { IsArmistice = true }, Stops[1] with { IsArmistice = true }, Stops[2] with { IsArmistice = false }];
+        var request = From("Stanton", "Gamma") with { ArmisticeOnly = true };
+        var plan = Plan(Prices, stops, request)!;
+        Assert.Equal(3, plan.Origin!.Id);        // the player is there, but does not trade there
+        Assert.Equal(1, plan.TravelTo!.Id);
+        Assert.Equal("1>2:C1 2>1:-", Shape(plan.Loop));
+        // A place UEX says nothing about is not taken for a safe one.
+        Assert.Null(Plan(Prices, [stops[0], stops[1] with { IsArmistice = null }, stops[2]], request));
+    }
+
+    [Fact]
     public void Excluded_goods_unavailable_terminals_and_other_systems_are_left_out()
     {
         Assert.Null(Plan([Buy(1, 1, 100), Sell(1, 2, 150)], Stops, From() with { ExcludedCommodities = new HashSet<int> { 1 } }));

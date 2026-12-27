@@ -29,7 +29,9 @@ specific transfer and the player turns it on. OrbitOS's defaults follow that:
 |---|---|---|---|---|
 | Telemetry stream and `Game.log` | The dashboard, overlay, alerts and voice callouts | Nobody: read and shown on this PC | Read while OrbitOS runs | In memory for the session; no telemetry history is written to disk (the app's own log records errors only) |
 | Ship class name (e.g. `DRAK_Cutlass_Black`) | Ship specs card | Star Citizen Wiki API (`api.star-citizen.wiki`) | **Off** (Settings → Star Citizen → online lookups) | Answers cached in memory for 24 h. The Wiki API's own terms: non-commercial use, credit the site |
-| Nothing (plain download of every price and terminal; the Trade routes card also downloads every commodity, the Mining and Salvage cards every raw ore price and refinery yield) | Trade routes, Mining and Salvage cards | UEX Corp (`api.uexcorp.uk`) | **Off** (same setting), and only when you press Find trade routes or Get prices | Prices cached in memory for 10 min, the other lists for 6 h; your location, cargo size, balance, chosen material and load are used on this PC only |
+| Nothing (plain download of every price and terminal; the Trade routes card also downloads every commodity and, with *Only trade in armistice zones*, every station, city and outpost, the Mining and Salvage cards every raw ore price and refinery yield) | Trade routes, Mining and Salvage cards | UEX Corp (`api.uexcorp.uk`) | **Off** (same setting), and only when you press Find trade routes or Get prices | Prices cached in memory for 10 min, the other lists for 6 h; your location, cargo size, balance, chosen material and load are used on this PC only |
+| Your commodity trades: the commodity, the terminal (so where you were), buy or sell, SCU, price per SCU and whether it is a test, with the UEX app token and secret key you entered; never your balance or handle | Trade log card: adds them to your own UEX trade log | UEX Corp (`api.uexcorp.uk`) | **Off** (Settings → UEX trade log), and marked as tests until you turn test mode off | UEX's, in your account there. The two keys are kept in the settings file on this PC; trades waiting for your answer are kept in memory only |
+| The traded commodity's game id | Finding its name for the trade log | Star Citizen Wiki API (`api.star-citizen.wiki`) | **Off** (same setting) | Answers cached in memory for 24 h |
 | Ship, activity, party size, session start; location/jurisdiction/quantum destination with *Include location, jurisdiction and quantum destination*; RSI handle (profile link) and vehicle name with *Include your RSI handle*; never the aUEC balance | Discord Rich Presence | Your Discord client on this PC (local IPC), which shows it to your Discord friends and servers | **Off** (Settings → Discord presence → *Show Star Citizen activity on Discord*) | Discord's; OrbitOS clears it when you turn it off or close the app |
 | App version, operating system, basic details of the PC (memory, language, time zone), type of error, stack trace, which part of OrbitOS failed, a random install id; never telemetry, `Game.log`, the passphrase or the text of the error message | Crash reports | Sentry | **Off** (asked on first run; Settings → Privacy & online lookups) | Sentry's; the full error stays in the log on this PC |
 | Which OrbitOS features are switched on, and counts of trade route searches, price downloads and opening Settings, with the app version and the same install id; never telemetry, `Game.log`, or what was typed or picked ([full list](ORBITOS.md#data-use)) | Usage statistics | Sentry | **Off** (its own question on first run; Settings → Privacy & online lookups) | Sentry's |
@@ -111,6 +113,39 @@ Actions** option must be on too): one press per click on a button the player put
 telemetry, alerts or timers. Only actions the running game lists are sent, and the same action within 200 ms is
 refused before it is sent. `GameActionsGuardTests` fails the build if any other code path calls `TriggerAsync`.
 
+**Replay after a death** (Settings → Star Citizen, off by default, `Services/Replay`) is not a game action: it presses a
+recorder's own shortcut with `SendInput`. Telemetry's downed and dead events trigger it; in `Game.log` only
+`[ActorState] Dead` (seen when a destroyed ship throws you out, not for a death on foot) and the "Incapacitated:" notice
+do. One clip per incident: the death after being downed saves nothing more. It is pressed 3 s later, only while
+`StarCitizen` is the foreground process and no other modifier is held. If no new `.mp4` reaches the recorder's folder
+within a minute, OrbitOS says what to check.
+
+**Replay after a ship kill** is a separate option with the same saving. Its only source is `Game.log`:
+`<Vehicle Destroyed> Vehicle '..' [id] .. (owner player [id], driver [0]) .. killer 'Handle' [id]`, written for every
+vehicle destroyed near you. It counts when the killer is your handle and the owner is another player (0 is an NPC's).
+`driver` has only been seen as 0, so an empty ship counts too. Not covered: kills on foot, and ships that are disabled
+but not reported as destroyed. An event within 3 s of the last one shares its clip.
+
+**Replay after a CrimeStat** is the third option. Telemetry's `crime_stat` counts when it rises between two readings in
+the same jurisdiction; in `Game.log` it is the "CrimeStat Rating Increased" notice (English only). The game repeats that
+notice when you enter or respawn in a jurisdiction where you already have a CrimeStat, so one within 10 s of "Entered ...
+Jurisdiction" is ignored. A CrimeStat within 10 s of a saved replay adds none: it belongs to the kill that caused it.
+
+Neither recorder has an API or documentation for this, so the names below can change with an update. All are under
+`HKCU`; NVIDIA stores numbers as 4 bytes.
+
+| | NVIDIA overlay (used first) | Xbox Game Bar |
+|---|---|---|
+| Key | `Software\NVIDIA Corporation\Global\ShadowPlay\NVSPCAPS` | `Software\Microsoft\Windows\CurrentVersion\GameDVR` |
+| On | `{1B1D3DAA-601D-49E5-8508-81736CA28C6D}` = 1, `IsShadowPlayEnabled` = 1 and the overlay running | `HistoricalCaptureEnabled`, `AppCaptureEnabled` and `System\GameConfigStore\GameDVR_Enabled` = 1 |
+| Turn on | Its toggle shortcut, `IRToggleHKey*` | Set those values |
+| Save | `DVRHKey*` (Alt+F10) | Win+Alt+G |
+| Clips | `DefaultPathW`, a folder per game | The Captures known folder |
+
+OrbitOS never turns one on by itself. Settings shows which is on and, while none is, a button for each. NVIDIA's
+shortcut is a toggle, so it is pressed only when replay is known to be off: if `irEnabled` in the overlay's
+`ShareSettings.json` disagrees with the registry, there is no button for it.
+
 ### 2. Game.log (events)
 
 ```
@@ -119,8 +154,11 @@ refused before it is sent. `GameActionsGuardTests` fails the build if any other 
 ```
 
 - The game **rewrites `Game.log` on every launch** (the old one goes to `logbackups`).
-- It is a debug log, not a contract: CIG adds and removes lines between patches. It has no kills and no aUEC
-  balance (telemetry has the balance). HUD notifications (`SHUDEvent_OnNotification`) are the richest source.
+- It is a debug log, not a contract: CIG adds and removes lines between patches. It has no aUEC balance (telemetry has
+  the balance). HUD notifications (`SHUDEvent_OnNotification`) are the richest source.
+- `<Actor Death>` kill lines ended with 4.3. Two others still name who killed you: `<Vehicle Destroyed>`, when you die in
+  the ship (matched to the death line by vehicle id; the killer is a player or an entity; objects hit in a collision are ignored), and
+  the HUD notice "X committed Homicide against you", where the law records the crime.
 - Reading the text file is what every community tool does (StarLogs, all-slain, sc-log-tracker, VerseWatcher).
 
 `src/SignalThread.Orbit/GameLog` has no app dependency. `GameLogTailer` follows the file by
@@ -133,8 +171,8 @@ polling and restarts when the game starts a new log; `GameLogParser` turns lines
 | Location | location with a local inventory (station/outpost/city), jurisdiction, armistice zone, monitored space, private property |
 | Travel | quantum target selected, quantum arrival, ship controls taken/released (ship class) |
 | Contracts | offered/shared/accepted/completed/failed/abandoned, objectives new/complete, server `EndMission`, blueprints received |
-| Money | aUEC sent to you by players, shop kiosk purchases (request + result) |
-| Crime/health | crime committed, CrimeStat up/down/cleared, injuries (part, severity, tier), med bed treatment, player death |
+| Money | aUEC sent to you by players, shop kiosk purchases (request + result), commodity terminal buys and sells (request with its total; the log has no result) |
+| Crime/health | crime committed, crime committed against you (names the attacker), CrimeStat up/down/cleared, injuries (part, severity, tier), med bed treatment, vehicles destroyed (owner, killer), player death (and who destroyed the ship) |
 | Social | party members connected/disconnected (with times) |
 | Other | every other HUD notification, verbatim |
 
@@ -149,8 +187,8 @@ Not available from either source: anything about the rock, laser, scraper or hop
 ## What the app shows
 
 - **First run**: a consent prompt over the dashboard asks about online lookups (closing it asks again next launch).
-- **Settings → Star Citizen**: telemetry port and passphrase, the shield hint, the Action pad, "Speak Star Citizen
-  alerts" (on by default; needs voice callouts on), which activities switch tabs, and "Look up ship specs and trade
+- **Settings → Star Citizen**: telemetry port and passphrase, the shield hint, the Action pad, the replays after a
+  death, a ship kill and a CrimeStat, "Speak Star Citizen alerts" (on by default; needs voice callouts on), which activities switch tabs, and "Look up ship specs and trade
   prices online" (off by default). **Settings → Discord presence**: "Show Star Citizen activity on Discord" (off by
   default). Also overlay & voice, keybind backup (`actionmaps.xml`), updates and developer mode.
 - **Look**: the Blue palette from `Nexus.UI` (blues on near-black). The header shows the RSI handle and aUEC.
@@ -178,6 +216,7 @@ Cards:
 | Combat: weapon group, ready/powered counts and each weapon, countermeasures (amber when low), turret | telemetry |
 | Session & performance: shard (telemetry, log fallback), ping, packet loss, server FPS and hitches with a "server struggling" hint, client FPS, frame time with a one-minute sparkline, GPU time, VRAM bar; a one-line hint when Game Telemetry Debug Info is off; a checkbox adds ping and server FPS to the overlay HUD | telemetry `GameFrame.debug` |
 | Earnings: net aUEC, aUEC/h, earned/spent, per source with its own rate; time and aUEC per activity (operator mode) | telemetry balance + log via `ScEarningsTracker`, `ScActivityLedger` |
+| Trade log, only while Settings → UEX trade log is on: each commodity trade made while OrbitOS runs, added to your own UEX trade log. It is sent by itself only when your balance changed by its total, live telemetry puts you at exactly one UEX terminal, the commodity is known, and the amount is whole SCU in one size of box. Otherwise the card says what is unsure and you check it, then press Send to UEX or Don't log. Nothing is ever resent by itself | log (`SendCommodityBuyRequest` / `SendCommoditySellRequest`) + telemetry balance and location, UEX's terminal and commodity lists, the wiki for the commodity's name |
 | Mining: time in mining mode; a signature box (type the scanner's RS number, get the ore and rock count); where the picked ore sells best raw and refined, and the refineries with the best yield, per star system; refinery orders the log says are complete | telemetry operator mode, a community signature table (`ScSignatures`), UEX when you press Get prices, log notifications |
 | Salvage: time in salvage mode; a signature box (salvageable panels, wreck debris); where RMC and construction materials sell best, per star system | same |
 | Location: breadcrumb (system › planet › place), jurisdiction, zones, quantum, shard | telemetry `ActorState.location` first; log fallback, and monitored space / private property only from the log |
@@ -203,7 +242,9 @@ by adding `Sc<Kind>` (e.g. `ScHungry`) to the voice `DisabledCallouts` in settin
 
 **Earnings** attribution is a heuristic: a balance change goes to the most recent unclaimed contract completion
 (3 min window), shop sale/purchase or player transfer (60 s) of the right sign; a log line read up to 15 s after the
-balance moved still claims it. Anything else is "Other" (fines, rentals, refuels, claims...). The rate appears
+balance moved still claims it. A commodity trade is logged only as a request, so the change must also be within 2% of
+the requested total. That match beats a contract or other cause known only by its sign, even when the line is read late. Buys and sells are netted under "Commodity trading" (selling mined ore or salvage at a commodity
+terminal lands there too). Anything else is "Other" (fines, rentals, refuels, claims...). The rate appears
 after 5 minutes. A new Game.log starts a new earnings session.
 
 **Feed status**: the bar at the bottom shows where the data comes from. A problem the player can fix (a refused or

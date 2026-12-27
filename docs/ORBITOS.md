@@ -21,7 +21,8 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
 - **`Game.log`**, the text log the game writes in its install folder, for events the telemetry does not carry
   (contracts, party, crime, shard and so on).
 - **Community data, optional and off by default**: ship specs from the Star Citizen Wiki API
-  (`api.star-citizen.wiki`) and commodity prices from UEX Corp (`api.uexcorp.uk`).
+  (`api.star-citizen.wiki`) and commodity prices from UEX Corp (`api.uexcorp.uk`). The UEX trade log, a separate
+  opt-in, reads UEX's terminal and commodity lists and commodity names from the wiki.
 
 ## Data use
 
@@ -30,9 +31,15 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   below.
 - **Online lookups** (opt-in, default off): the ship's class name (e.g. `DRAK_Cutlass_Black`) to the Star
   Citizen Wiki API for specs, cached in memory for 24 h; plain downloads of UEX Corp's full price, terminal and
-  commodity lists for the Trade routes card, and of its price, raw ore price, refinery yield and terminal lists for
+  commodity lists for the Trade routes card (with *Only trade in armistice zones*, its station, city and outpost
+  lists too), and of its price, raw ore price, refinery yield and terminal lists for
   the Mining and Salvage cards, only when you press the button, cached in memory for 10 min (prices) or 6 h (the
   other lists). Never your position, balance or handle.
+- **UEX trade log** (a separate opt-in, default off): each commodity trade you make goes to your own account on UEX
+  Corp: the commodity, the terminal (so where you were), buy or sell, the SCU, the price per SCU and whether it is a
+  test, with the app token and secret key you entered. The commodity's game id goes to the Star Citizen Wiki API to get
+  its name. Never your balance or handle. Trades are marked as tests until you turn test mode off. A trade OrbitOS is
+  not sure about is sent only when you press Send to UEX.
 - **Discord presence** (opt-in, default off): the ship, flying / landed / on foot / in quantum, party size and
   session start; the location, jurisdiction and quantum destination only with *Include location,
   jurisdiction and quantum destination*; your RSI handle (as a profile link) and vehicle name only with
@@ -46,9 +53,9 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
 - **Usage statistics** (a separate opt-in, default off, to Sentry), so effort goes into the features people use. Only
   what you do in OrbitOS itself is counted, never anything the game reports, and nothing in developer mode. Everything
   sent is defined in `src/OrbitOS.App/Telemetry/UsageMetrics.cs`:
-  - `app.launch`: once per launch, with the on/off state of each feature in `FeatureStates` (online lookups, Discord
-    presence and its privacy options, overlay options, voice callouts, spoken alerts, shield hint, Action pad, keybind
-    backup, automatic updates, crash reports)
+  - `app.launch`: once per launch, with the on/off state of each feature in `FeatureStates` (online lookups, UEX trade
+    log, Discord presence and its privacy options, overlay options, voice callouts, spoken alerts, shield hint, Action
+    pad, replay after a death, a ship kill or a CrimeStat, keybind backup, automatic updates, crash reports)
   - `settings.feature_toggled`: when one of those is switched on or off (`feature`, `enabled`)
   - `settings.opened`
   - `trade.route`: Find trade routes was pressed; `market.prices`: Get prices was pressed (`card`: mining or salvage)
@@ -59,11 +66,17 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
 - **Feedback** (only when you press Send in the feedback form, opened from Settings or About, to Sentry): what you wrote, your email
   address if you gave one, the app's name and version, and your operating system. No logs, no install id and nothing
   from the game are attached, so leave your passphrase out of the message.
-- Settings (including a pasted passphrase) stay in your settings file on this PC. OrbitOS keeps no
+- Settings (including a pasted passphrase and your UEX keys) stay in your settings file on this PC. OrbitOS keeps no
   telemetry history on disk (its own log records errors only) and runs no server that receives game data, so
   there is nothing to retain or delete.
 - Game actions (the opt-in Action pad) are sent only when you press a button; telemetry, alerts and timers
   never trigger a game action.
+- **Replay after a death, a ship kill or a CrimeStat** (three opt-ins, default off, Windows only): when you are downed
+  or killed, when you destroy another player's ship, or when your CrimeStat goes up, OrbitOS presses the
+  save shortcut of the instant replay that is on, NVIDIA's or the Xbox Game Bar's. It never turns one on by itself:
+  Settings shows which is on, with a button to turn one on. No game action is sent.
+  That program makes the clip and keeps it in its own folder; OrbitOS only checks that a new file appeared there, and
+  never opens or sends it.
 
 The full table (purpose, recipient, default, retention) is in [STAR_CITIZEN.md](STAR_CITIZEN.md#data-use).
 

@@ -31,7 +31,14 @@ public sealed class GameLogParser
     private static readonly Regex EndMissionType = new(@"CompletionType\[(?<t>[^\]]+)\]", Opts);
     private static readonly Regex ShopBuy = new(@"shopName\[(?<shop>[^\]]+)\].*?client_price\[(?<price>[\d.]+)\].*?itemName\[(?<item>[^\]]+)\] quantity\[(?<qty>\d+)\]", Opts);
     private static readonly Regex ShopResp = new(@"shopName\[(?<shop>[^\]]+)\].*?result\[(?<r>\w+)\] type\[(?<t>\w+)\]", Opts);
+    private static readonly Regex CommodityTrade = new(@"shopName\[(?<shop>[^\]]+)\].*? (?:price|amount)\[(?<total>[\d.]+)\]", Opts);
+    private static readonly Regex CommodityId = new(@"resourceGUID\[(?<id>[^\]]+)\]", Opts);
+    // A purchase counts in hundredths ("quantity[2800.000000 cSCU]"), a sale in whole SCU ("quantity[28]").
+    private static readonly Regex CommodityQuantity = new(@"quantity\[(?<n>[\d.]+)(?<centi> cSCU)?\]", Opts);
+    private static readonly Regex CommodityBox = new(@"boxSize\[(?<size>[\d.]+)\] \| unitAmount\[(?<n>\d+)\]", Opts);
     private static readonly Regex Dead = new(@"Actor '(?<a>[^']+)'(?:.*?to zone '(?<z>[^']+)')?", Opts);
+    private static readonly Regex DeadVehicle = new(@"ejected from zone '[^']*' \[(?<id>\d+)\]", Opts);
+    private static readonly Regex Destroyed = new(@"^Vehicle '[^']*' \[(?<id>\d+)\](?:.*?\(owner player \[(?<owner>\d+)\])?.*? reason \[(?<r>\w+)\].*? killer '(?<k>[^']*)' \[(?<kid>\d+)\]", Opts);
     private static readonly Regex MedBedVehicle = new(@"vehicle name: (?<v>[^,]+)", Opts);
     private static readonly Regex Disconnect = new(@"cause=(?<c>\d+) reason=""(?<r>[^""]*)"".*?isRemote=(?<remote>\d)", Opts);
     private static readonly Regex Quit = new(@"CSystem::Quit invoked with - cause=\d+, reason=(?<r>[^,]+)", Opts);
@@ -42,6 +49,8 @@ public sealed class GameLogParser
     private static readonly Regex Contract = new(@"^Contract (?<k>Offered|Shared|Accepted|Complete|Completed|Failed|Abandoned|Withdrawn): (?<t>.+)$", Opts);
     private static readonly Regex Objective = new(@"^(?<k>New Objective|Objective Complete): (?<t>.+)$", Opts);
     private static readonly Regex Crime = new(@"^Crime Committed: (?<c>.+)$", Opts);
+    // The next line ("Press 'Decline' to forgive...") is the HUD's prompt and is dropped.
+    private static readonly Regex CrimeAgainst = new(@"^(?<who>.+?) committed (?<c>.+?) against you\s*(?:\n|$)", Opts);
     private static readonly Regex CrimeStat = new(@"^CrimeStat Rating (?<d>Increased|Decreased|Cleared)", Opts);
     private static readonly Regex Injury = new(@"^(?<sev>Minor|Moderate|Severe|Major) Injury Detected - (?<part>[^-]+?)(?: - Tier (?<tier>\d) Treatment Required)?\s*$", Opts);
     private static readonly Regex Blueprint = new(@"^Received Blueprint: (?<b>.+)$", Opts);
@@ -49,6 +58,9 @@ public sealed class GameLogParser
     private static readonly Regex Party = new(@"^Party\s+(?<who>\S+) (?<s>connected|disconnected)\.$", Opts | RegexOptions.Singleline);
 
     private const int MaxContinuationLines = 8;
+    private const int MaxDestroyedVehicles = 64;
+    /// <summary>The last destroyed vehicles, oldest first, and who did it: the player's death line, which follows, does not say.</summary>
+    private readonly List<(string VehicleId, string Name, string Id, string Reason)> _destroyed = [];
     private StringBuilder? _pending;
     private DateTimeOffset _pendingTs;
     private int _pendingLines;
@@ -85,7 +97,7 @@ public sealed class GameLogParser
     }
 
     /// <summary>Forgets any partial notification (the file was truncated or replaced).</summary>
-    public void Reset() { _pending = null; _lastTs = DateTimeOffset.MinValue; _lastEmitted = null; _lastHandle = null; _lastVersion = null; _lastDisconnect = null; }
+    public void Reset() { _pending = null; _lastTs = DateTimeOffset.MinValue; _lastEmitted = null; _lastHandle = null; _lastVersion = null; _lastDisconnect = null; _destroyed.Clear(); }
 
     /// <summary>
     /// The live log repeats some facts many times (the handle on every login/connection line, the
@@ -109,6 +121,24 @@ public sealed class GameLogParser
             if (e is LogStarted) { _lastHandle = null; _lastVersion = null; _lastDisconnect = null; }
             _lastEmitted = e;
         }
+    }
+
+    private static CommodityTradeRequested CommodityTradeOf(DateTimeOffset ts, string shop, bool selling, decimal total, string body)
+    {
+        decimal? scu = CommodityQuantity.Match(body) is { Success: true } q && Number(q.Groups["n"]) is { } n
+            ? q.Groups["centi"].Success ? n / 100 : n
+            : null;
+        var boxes = CommodityBox.Matches(body);
+        return new CommodityTradeRequested(ts, shop, selling, total)
+        {
+            ResourceGuid = CommodityId.Match(body) is { Success: true } r && Guid.TryParse(r.Groups["id"].Value, out var id) ? id : null,
+            Scu = scu,
+            ScuMatchesBoxes = scu is not null && boxes.Count == 1
+                && Number(boxes[0].Groups["size"]) * Number(boxes[0].Groups["n"]) == scu,
+        };
+
+        static decimal? Number(Group g)
+            => decimal.TryParse(g.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
     }
 
     private void FeedCore(GameLogLine line, List<GameLogEvent> events)
@@ -199,9 +229,25 @@ public sealed class GameLogParser
                     events.Add(new ShopResult(ts, r.Groups["shop"].Value,
                         string.Equals(r.Groups["r"].Value, "Success", StringComparison.OrdinalIgnoreCase), r.Groups["t"].Value));
                 return;
+            case "Vehicle Destroyed":
+                if (Destroyed.Match(body) is { Success: true } vd)
+                {
+                    if (_destroyed.Count >= MaxDestroyedVehicles) _destroyed.RemoveAt(0);
+                    _destroyed.Add((vd.Groups["id"].Value, vd.Groups["k"].Value, vd.Groups["kid"].Value, vd.Groups["r"].Value));
+                    var killerId = IdOrNull(vd.Groups["kid"].Value);
+                    events.Add(new VehicleDestroyed(ts, vd.Groups["id"].Value, IdOrNull(vd.Groups["owner"].Value),
+                        killerId is null ? null : vd.Groups["k"].Value, killerId));
+                }
+                return;
+            case "CEntityComponentCommodityUIProvider::SendCommodityBuyRequest":
+            case "CEntityComponentCommodityUIProvider::SendCommoditySellRequest":
+                if (CommodityTrade.Match(body) is { Success: true } ct
+                    && decimal.TryParse(ct.Groups["total"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var total))
+                    events.Add(CommodityTradeOf(ts, ct.Groups["shop"].Value, tag.EndsWith("SellRequest", StringComparison.Ordinal), total, body));
+                return;
             case "[ActorState] Dead":
                 if (Dead.Match(body) is { Success: true } d)
-                    events.Add(new PlayerDied(ts, d.Groups["a"].Value, d.Groups["z"].Success ? d.Groups["z"].Value : null));
+                    events.Add(WithKiller(new PlayerDied(ts, d.Groups["a"].Value, d.Groups["z"].Success ? d.Groups["z"].Value : null), body));
                 return;
             case "MED BED HEAL":
                 if (body.Contains("Success", StringComparison.Ordinal))
@@ -228,6 +274,26 @@ public sealed class GameLogParser
 
         if (tag.Length > 0 && body.Contains("nickname=\"", StringComparison.Ordinal) && Nickname.Match(body) is { Success: true } n)
             events.Add(new PlayerLoggedIn(ts, n.Groups["h"].Value));
+    }
+
+    /// <summary>The log writes 0 for "nobody"; an id the line leaves out is empty.</summary>
+    private static string? IdOrNull(string id) => id is "0" or "" ? null : id;
+
+    /// <summary>Adds who destroyed the vehicle the player died in, unless it was nobody, the player or the vehicle itself.</summary>
+    private PlayerDied WithKiller(PlayerDied death, string body)
+    {
+        if (DeadVehicle.Match(body) is not { Success: true } m) return death;
+        var vehicleId = m.Groups["id"].Value;
+        var killer = _destroyed.FindLast(x => x.VehicleId == vehicleId);
+        if (string.IsNullOrWhiteSpace(killer.Name) // no such vehicle, or no name
+            || killer.Id == "0" || killer.Id == vehicleId
+            || string.Equals(killer.Name, death.Actor, StringComparison.OrdinalIgnoreCase))
+            return death;
+        // An entity's name ends in its own id; a player's handle does not.
+        var byPlayer = !killer.Name.EndsWith("_" + killer.Id, StringComparison.Ordinal);
+        // In a collision the "killer" can be whatever the ship hit, such as a gun off a wreck.
+        if (!byPlayer && killer.Reason == "Collision") return death;
+        return death with { Killer = killer.Name, KilledByPlayer = byPlayer };
     }
 
     private static void HandleUntagged(GameLogLine line, DateTimeOffset ts, List<GameLogEvent> events)
@@ -295,6 +361,7 @@ public sealed class GameLogParser
         }
         if (Objective.Match(text) is { Success: true } o) return new ObjectiveUpdated(ts, o.Groups["t"].Value.Trim(), o.Groups["k"].Value == "Objective Complete");
         if (Crime.Match(text) is { Success: true } cr) return new CrimeCommitted(ts, cr.Groups["c"].Value.Trim());
+        if (CrimeAgainst.Match(text) is { Success: true } ca) return new CrimeAgainstPlayer(ts, ca.Groups["who"].Value.Trim(), ca.Groups["c"].Value.Trim());
         if (CrimeStat.Match(text) is { Success: true } cs)
             return new CrimeStatChanged(ts, cs.Groups["d"].Value switch { "Increased" => 1, "Decreased" => -1, _ => 0 });
         if (Injury.Match(text) is { Success: true } inj)

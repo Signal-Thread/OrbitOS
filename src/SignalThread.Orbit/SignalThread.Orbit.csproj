@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    EXPERIMENTAL. Standalone Star Citizen library, published to NuGet as SignalThread.Orbit. No dependency on
+    EXPERIMENTAL. Standalone Star Citizen library, packed for NuGet as SignalThread.Orbit. No dependency on
     OrbitOS. Two namespaces: Telemetry and GameLog. See docs/libraries.md.
 
     Telemetry: client for the game's local telemetry service, plaintext gRPC

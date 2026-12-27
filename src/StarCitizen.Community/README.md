@@ -1,12 +1,13 @@
 # StarCitizen.Community (experimental)
 
-Read-only .NET clients for two fan-run Star Citizen data services, plus pure helpers over their data.
+.NET clients for two fan-run Star Citizen data services, plus pure helpers over their data. Read-only, except for
+`UexClient.AddUserTradeAsync`.
 No dependency on OrbitOS. Nothing here touches the game.
 
 | Type | Purpose |
 |---|---|
-| `Wiki.ScWikiClient` | `GetVehicleAsync(nameOrClass)` → `ScShipSpecs` (or null) from the Star Citizen Wiki API |
-| `Uex.UexClient` | Commodity prices (one terminal or one commodity, or everything), raw-ore prices, terminals, commodities from UEX Corp API 2.0 |
+| `Wiki.ScWikiClient` | `GetVehicleAsync(nameOrClass)` → `ScShipSpecs` (or null), `GetCommodityNameAsync(gameId)` → name (or null) from the Star Citizen Wiki API |
+| `Uex.UexClient` | Commodity prices (one terminal or one commodity, or everything), raw-ore prices, terminals, commodities from UEX Corp API 2.0; `AddUserTradeAsync` adds a trade to a player's own trade log |
 | `Uex.UexTradeAdvisor` | `BestRoutes(prices, cargoScu, budget, top)` ranks single-hop buy→sell runs; `BestOreSellTerminals(prices, ore, top, scu)` for mining |
 | `Uex.UexRoutePlanner` | `Plan(prices, terminals, request)` chains trades from a location until they loop |
 
@@ -53,6 +54,7 @@ Endpoints used. All are documented with no authorization requirement.
 | `GetAllRawCommodityPricesAsync()` | `commodities_raw_prices_all` | every raw price row in one call; no location names |
 | `GetRefineryYieldsAsync()` | `refineries_yields` | yield bonus in percent per raw commodity and refinery |
 | `GetTerminalsAsync(type = "commodity")` | `terminals?type=` | |
+| `GetPlacesAsync()` | `space_stations`, `cities`, `outposts` | for `is_armistice`, which `terminals` lacks; `UexPlace.MarkArmistice` joins them |
 | `GetCommoditiesAsync()` | `commodities` | raw/refined/mineral flags |
 
 Every response is the envelope `{"status": "ok", "http_code": 200, "data": [...]}`. Any other `status`
@@ -63,6 +65,12 @@ as a UEX code when it is 1–5 upper-case letters or digits (`LARA`), and otherw
 **Token.** The read endpoints need none. UEX documents Bearer-token authentication with tokens created under
 "My Apps" on uexcorp.space, so the constructor takes an optional `apiToken` and sends it as
 `Authorization: Bearer <token>`. The CLI reads one from `UEX_API_TOKEN` if it is set. Never commit a token.
+
+**Trade log.** `POST user_trades_add` needs the app token and the player's `secret-key` header (from their UEX profile;
+their RSI account must be verified). `is_production: 0` marks a test; UEX doesn't document what it does with one. The
+request is never retried or redirected: when `UexTradeResult.Answered` is false, UEX may have saved the trade anyway.
+UEX's `uuid` is empty for most commodities, so the log's `resourceGUID` is matched by name through the wiki's
+`GET /api/commodities/{uuid}`.
 
 **Rate limits (documentation page):** 172,800 requests/day or 120 requests/minute. Server-side caching is
 30 min for prices (they update hourly), 1 h for commodities and 12 h for terminals. Our 10 min price cache means
@@ -78,12 +86,13 @@ affiliated with Cloud Imperium Games.
 
 - `BestRoutes` pairs each commodity's buy rows with sell rows at a *different* terminal. The SCU carried is
   `min(hold, floor(budget / buy price), reported buy stock, reported sell demand)`. Stock and demand only limit it
-  when UEX reported a positive figure. Results are ranked by run profit, then margin per SCU, then lower outlay.
+  when UEX reported a positive figure: a 0 can mean "not reported". Sold out is `status_buy` 1 and no demand is
+  `status_sell` 7 (`commodities_status`); both are skipped here and in `UexRoutePlanner`. Results are ranked by run profit, then margin per SCU, then lower outlay.
   Single hop only: no distances, travel time, pad sizes or risk.
 - `UexRoutePlanner.Plan` starts at the player's market (or with an empty trip to the best first pick-up when they are
   in space or have nothing worth carrying there), chains one-commodity trades, and closes them into a loop. Money
   earned pays for later legs. Routes are compared by profit over 12 trips: the lead-in once, then laps. The trip that
-  closes a loop may be empty. It is a bounded search, and like `BestRoutes` it ignores distance and travel time.
+  closes a loop may be empty. `ArmisticeOnly` keeps every stop in an armistice zone. It is a bounded search, and like `BestRoutes` it ignores distance and travel time.
 - `BestOreSellTerminals` ranks rows that buy the named ore (by name or code) by sell price. A trailing
   `(Ore)` / `(Raw)` is ignored, so `"Quantanium"` matches raw-price rows named `"Quantanium (Raw)"`. Pass
   `commodities_prices` rows for refined ore and `commodities_raw_prices` rows for raw ore.
@@ -92,5 +101,5 @@ affiliated with Cloud Imperium Games.
 
 ```sh
 dotnet run --project src/OrbitOS.Cli -- --sc-ship "Cutlass Black"   # or DRAK_Cutlass_Black
-dotnet run --project src/OrbitOS.Cli -- --sc-trade 96 100000 --from "Area18"   # hold SCU, budget aUEC, start
+dotnet run --project src/OrbitOS.Cli -- --sc-trade 96 100000 --from "Area18" --armistice   # hold SCU, budget aUEC, start, armistice zones only
 ```

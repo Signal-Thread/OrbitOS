@@ -255,6 +255,42 @@ public sealed class StarCitizenJourneyTests
         Assert.Contains(h.Vm.EarningsLines, l => l.StartsWith("Contracts  +25,000", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void A_late_commodity_sale_corrects_the_last_payout()
+    {
+        using var h = new Harness();
+        h.Send(OnFoot(balance: 10_000, contract: Contract(1, done: 2)));
+        h.Now = T0.AddSeconds(10);
+        h.Send(OnFoot(balance: 10_000, contract: Contract(2, done: 3)));
+        h.Now = T0.AddSeconds(20);
+        h.Send(OnFoot(balance: 60_000));
+        h.Send(OnFoot(balance: 60_000));
+        Assert.StartsWith("Last payout: +50,000", h.Vm.LastPayout);
+
+        h.Vm.ApplyLogEvent(new CommodityTradeRequested(T0.AddSeconds(19), "SCShop_Trdpst", true, 50_000));
+        h.Send(OnFoot(balance: 60_000));
+        Assert.Equal("", h.Vm.LastPayout);
+
+        h.Now = T0.AddSeconds(22);
+        h.Send(OnFoot(balance: 85_000));
+        h.Send(OnFoot(balance: 85_000));
+        Assert.Equal("Last payout: +25,000 aUEC for Covalex Local Delivery", h.Vm.LastPayout);
+    }
+
+    [Fact]
+    public void Commodity_trades_have_their_own_earnings_line_and_an_unknown_balance_is_not_earned()
+    {
+        using var h = new Harness();
+        h.Send(OnFoot(balance: 0));                               // not sent yet
+        h.Send(OnFoot(balance: 500_000));
+        h.Vm.ApplyLogEvent(new CommodityTradeRequested(h.Now.AddSeconds(1), "SCShop_Trdpst", true, 325_315));
+        h.Now = T0.AddSeconds(3);
+        h.Send(OnFoot(balance: 825_315));
+        h.Send(OnFoot(balance: 825_315));
+
+        Assert.Equal("Commodity trading  +325,315", Assert.Single(h.Vm.EarningsLines));
+    }
+
     // --- #378 pilot and law
 
     [Fact]
@@ -277,6 +313,52 @@ public sealed class StarCitizenJourneyTests
         Assert.Equal("Clean", h.Vm.CrimeStatPips);
         Assert.Equal(2, h.Vm.CrimeHistoryLines.Count);
         Assert.Equal("1 deaths · 1 respawns", h.Vm.Deaths);
+    }
+
+    [Fact]
+    public void Timeline_names_the_player_who_killed_you()
+    {
+        using var h = new Harness();
+        h.Send(OnFoot()); // the first frame is the baseline
+        h.Vm.ApplyLogEvent(new CrimeAgainstPlayer(T0, "Some_Player", "Grievous Bodily Harm"));
+        h.Vm.ApplyLogEvent(new CrimeAgainstPlayer(T0.AddSeconds(2), "Some_Player", "Homicide"));
+        h.Send(OnFoot());
+
+        Assert.Contains(h.Vm.EventLines, l => l.EndsWith("  Some_Player committed Grievous Bodily Harm against you", StringComparison.Ordinal));
+        Assert.Contains(h.Vm.EventLines, l => l.EndsWith("  Killed by Some_Player", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Timeline_shows_a_death_with_a_known_killer_once(bool logFirst)
+    {
+        using var h = new Harness();
+        h.Send(OnFoot()); // the first frame is the baseline
+        var death = new PlayerDied(T0.AddSeconds(1), "Me", null) { Killer = "Some_Pilot", KilledByPlayer = true };
+        if (logFirst) h.Vm.ApplyLogEvent(death);
+        h.Send(OnFoot(), null, GameEvent.Types.GameEventType.ActorDead);
+        if (!logFirst) h.Vm.ApplyLogEvent(death);
+        h.Send(OnFoot());
+
+        Assert.Equal(1, Count(h.Vm.EventLines, "Killed by Some_Pilot"));
+        Assert.Equal(0, Count(h.Vm.EventLines, "Died"));
+
+        h.Now = T0.AddMinutes(5); // a later death is its own entry
+        h.Send(OnFoot(), null, GameEvent.Types.GameEventType.ActorDead);
+        Assert.Equal(1, Count(h.Vm.EventLines, "Died"));
+    }
+
+    [Theory]
+    [InlineData("Some_Pilot", true, "Killed by Some_Pilot")]
+    [InlineData("AIModule_Unmanned_PU_SecurityNetwork_1000000000009", false, "Killed by AI Module Unmanned PU Security Network")]
+    [InlineData(null, false, "Died")]
+    public void Timeline_names_what_destroyed_the_ship_you_died_in(string? killer, bool byPlayer, string expected)
+    {
+        using var h = new Harness();
+        h.Vm.ApplyLogEvent(new PlayerDied(T0, "Me", null) { Killer = killer, KilledByPlayer = byPlayer });
+        h.Send(OnFoot());
+        Assert.Contains(h.Vm.EventLines, l => l.EndsWith("  " + expected, StringComparison.Ordinal));
     }
 
     // --- #379 activities and tabs

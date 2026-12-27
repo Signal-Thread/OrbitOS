@@ -13,6 +13,7 @@ public static class FeatureStates
     public static IReadOnlyDictionary<string, bool> Capture(OrbitOSSettings s) => new SortedDictionary<string, bool>(StringComparer.Ordinal)
     {
         ["online_lookups"] = s.UseCommunityData,
+        ["uex_trade_log"] = s.UexTradeLog.Enabled,
         ["discord_presence"] = s.Discord.Enabled,
         ["discord_show_location"] = s.Discord.ShowLocation,
         ["discord_show_handle"] = s.Discord.ShowHandle,
@@ -24,6 +25,9 @@ public static class FeatureStates
         ["speak_alerts"] = s.SpeakAlerts,
         ["shield_advice"] = s.ShieldAdvice,
         ["action_pad"] = s.GameActionsEnabled,
+        ["replay_on_death"] = s.SaveReplayOnDeath,
+        ["replay_on_ship_kill"] = s.SaveReplayOnShipKill,
+        ["replay_on_crimestat"] = s.SaveReplayOnCrimeStat,
         ["keybind_backup"] = s.KeybindBackup.Enabled,
         ["auto_download_updates"] = s.AutoDownloadUpdates,
         ["crash_reports"] = s.CrashReportingEnabled == true,

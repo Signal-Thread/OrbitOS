@@ -33,8 +33,8 @@ public sealed record UexClientOptions
 }
 
 /// <summary>
-/// Read-only client for the UEX Corp API 2.0 (<c>api.uexcorp.uk/2.0</c>): commodity prices, raw (ore) prices,
-/// terminals and commodities. Never throws for network, HTTP or JSON problems: failures come back as empty
+/// Client for the UEX Corp API 2.0 (<c>api.uexcorp.uk/2.0</c>): commodity prices, raw (ore) prices, terminals and
+/// commodities, all read-only, plus <see cref="AddUserTradeAsync"/>, which writes to a player's own trade log. Never throws for network, HTTP or JSON problems: failures come back as empty
 /// lists. Successful responses are cached in memory per URL. One instance is safe to share.
 /// </summary>
 /// <remarks>
@@ -46,11 +46,13 @@ public sealed record UexClientOptions
 public sealed class UexClient : IDisposable
 {
     private readonly HttpClient _http;
+    private readonly HttpClient _postHttp;
     private readonly bool _ownsHttp;
     private readonly UexClientOptions _options;
     private readonly Dictionary<string, string>? _headers;
     private readonly TtlCache<IReadOnlyList<UexCommodityPrice>> _priceCache;
     private readonly TtlCache<IReadOnlyList<UexTerminal>> _terminalCache;
+    private readonly TtlCache<IReadOnlyList<UexPlace>> _placeCache;
     private readonly TtlCache<IReadOnlyList<UexCommodity>> _commodityCache;
     private readonly TtlCache<IReadOnlyList<UexRefineryYield>> _yieldCache;
 
@@ -63,10 +65,13 @@ public sealed class UexClient : IDisposable
         _options = options ?? new UexClientOptions();
         _ownsHttp = http is null;
         _http = http ?? new HttpClient();
+        // A followed redirect would hand the player's secret key to wherever it points.
+        _postHttp = http ?? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false });
         if (!string.IsNullOrWhiteSpace(apiToken))
             _headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + apiToken.Trim() };
         _priceCache = new(_options.PriceCacheDuration, _options.TimeProvider);
         _terminalCache = new(_options.ReferenceCacheDuration, _options.TimeProvider);
+        _placeCache = new(_options.ReferenceCacheDuration, _options.TimeProvider);
         _commodityCache = new(_options.ReferenceCacheDuration, _options.TimeProvider);
         _yieldCache = new(_options.ReferenceCacheDuration, _options.TimeProvider);
     }
@@ -121,6 +126,20 @@ public sealed class UexClient : IDisposable
         return await CachedAsync(_terminalCache, url, ParseTerminals, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Every space station, city and outpost (three requests), for <see cref="UexPlace.MarkArmistice"/>. Empty when any
+    /// of the three lists could not be fetched, so a partial answer is never mistaken for the whole.
+    /// </summary>
+    public async Task<IReadOnlyList<UexPlace>> GetPlacesAsync(CancellationToken ct = default)
+    {
+        var lists = await Task.WhenAll(
+            List("space_stations", UexPlaceKind.SpaceStation), List("cities", UexPlaceKind.City), List("outposts", UexPlaceKind.Outpost)).ConfigureAwait(false);
+        return lists.Any(l => l.Count == 0) ? [] : [.. lists.SelectMany(l => l)];
+
+        Task<IReadOnlyList<UexPlace>> List(string resource, UexPlaceKind kind)
+            => CachedAsync(_placeCache, new Uri(_options.BaseUrl, resource), json => ParsePlaces(json, kind), ct);
+    }
+
     /// <summary>Every commodity UEX knows, with its raw/refined/mineral flags.</summary>
     public async Task<IReadOnlyList<UexCommodity>> GetCommoditiesAsync(CancellationToken ct = default)
     {
@@ -128,11 +147,42 @@ public sealed class UexClient : IDisposable
         return await CachedAsync(_commodityCache, url, ParseCommodities, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Add one trade to a player's own UEX trade log (<c>user_trades_add</c>). Sent once and never retried: when no
+    /// answer arrives (<see cref="UexTradeResult.Answered"/> is false) UEX may still have saved it.
+    /// </summary>
+    /// <param name="trade">The trade.</param>
+    /// <param name="appToken">A UEX app's bearer token (My Apps on uexcorp.space).</param>
+    /// <param name="secretKey">The player's secret key, from their UEX profile.</param>
+    /// <param name="production">False sends it as a test (<c>is_production: 0</c>).</param>
+    /// <param name="ct">Cancels the request.</param>
+    /// <exception cref="OperationCanceledException">Only when <paramref name="ct"/> itself is cancelled.</exception>
+    public async Task<UexTradeResult> AddUserTradeAsync(UexUserTrade trade, string appToken, string secretKey, bool production, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(trade);
+        var headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + appToken.Trim(), ["secret-key"] = secretKey.Trim() };
+        var json = JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["is_production"] = production ? 1 : 0,
+            ["id_terminal"] = trade.IdTerminal,
+            ["id_commodity"] = trade.IdCommodity,
+            ["operation"] = trade.Selling ? "sell" : "buy",
+            ["scu"] = trade.Scu,
+            ["price"] = trade.PricePerScu,
+        });
+        var response = await CommunityHttp.PostJsonAsync(_postHttp, new Uri(_options.BaseUrl, "user_trades_add"), json, _options.UserAgent,
+            _options.Timeout, _options.MaxResponseBytes, headers, ct).ConfigureAwait(false);
+        using var doc = response.Body is { Length: > 0 } body ? CommunityHttp.TryParse(body) : null;
+        var status = doc?.RootElement.Prop("status").Str();
+        return new UexTradeResult(response.Ok && string.Equals(status, "ok", StringComparison.OrdinalIgnoreCase), response.Status, status);
+    }
+
     /// <summary>Forget every cached response.</summary>
     public void ClearCache()
     {
         _priceCache.Clear();
         _terminalCache.Clear();
+        _placeCache.Clear();
         _commodityCache.Clear();
         _yieldCache.Clear();
     }
@@ -209,7 +259,11 @@ public sealed class UexClient : IDisposable
                 ScuBuy: r.Prop("scu_buy").Num(),
                 ScuSellStock: r.Prop("scu_sell_stock").Num(),
                 ScuSell: r.Prop("scu_sell").Num(),
-                DateModified: Timestamp(r.Prop("date_modified"))));
+                DateModified: Timestamp(r.Prop("date_modified")))
+            {
+                StatusBuy = Id(r.Prop("status_buy")),
+                StatusSell = Id(r.Prop("status_sell")),
+            });
         }
         return list;
     }
@@ -256,7 +310,24 @@ public sealed class UexClient : IDisposable
                 MaxContainerSize: r.Prop("max_container_size").Int())
             {
                 IsAvailable = r.Prop("is_available_live").Int() != 0,
+                IdSpaceStation = Id(r.Prop("id_space_station")),
+                IdCity = Id(r.Prop("id_city")),
+                IdOutpost = Id(r.Prop("id_outpost")),
             });
+        }
+        return list;
+    }
+
+    /// <summary>Parse a <c>space_stations</c>, <c>cities</c> or <c>outposts</c> response.</summary>
+    public static IReadOnlyList<UexPlace>? ParsePlaces(string json, UexPlaceKind kind)
+    {
+        using var doc = CommunityHttp.TryParse(json);
+        if (doc is null || Rows(doc) is not { } rows) return null;
+        var list = new List<UexPlace>(rows.Count);
+        foreach (var r in rows)
+        {
+            if (r.Prop("name").Str() is not { } name || r.Prop("id").Int() is not { } id) continue;
+            list.Add(new UexPlace(kind, id, name, r.Prop("is_armistice").Int() is { } armistice ? armistice != 0 : null));
         }
         return list;
     }
@@ -272,10 +343,16 @@ public sealed class UexClient : IDisposable
             if (r.Prop("name").Str() is not { } name || r.Prop("id").Int() is not { } id) continue;
             list.Add(new UexCommodity(id, name, r.Prop("code").Str(), r.Prop("kind").Str(),
                 r.Prop("is_raw").Flag(), r.Prop("is_refined").Flag(), r.Prop("is_mineral").Flag(),
-                r.Prop("is_illegal").Flag(), r.Prop("is_buyable").Flag(), r.Prop("is_sellable").Flag()));
+                r.Prop("is_illegal").Flag(), r.Prop("is_buyable").Flag(), r.Prop("is_sellable").Flag())
+            {
+                GameId = Guid.TryParse(r.Prop("uuid").Str(), out var guid) ? guid : null,
+            });
         }
         return list;
     }
+
+    /// <summary>An id or status code; UEX writes 0 for "none".</summary>
+    private static int? Id(JsonElement? e) => e.Int() is > 0 and var id ? id : null;
 
     private static string? Location(JsonElement r)
         => r.Prop("space_station_name").Str() ?? r.Prop("city_name").Str() ?? r.Prop("outpost_name").Str()
@@ -287,6 +364,8 @@ public sealed class UexClient : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_ownsHttp) _http.Dispose();
+        if (!_ownsHttp) return;
+        _http.Dispose();
+        _postHttp.Dispose();
     }
 }

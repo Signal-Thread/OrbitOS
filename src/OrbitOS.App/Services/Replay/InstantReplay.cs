@@ -14,7 +14,7 @@ public enum ReplayRequest
 }
 
 /// <summary>
-/// The instant replay on this PC: NVIDIA's when it is on, else the Xbox Game Bar's. When neither is, it can turn one on.
+/// The instant replay on this PC: NVIDIA's when it is on, else the Xbox Game Bar's. It never turns one on by itself.
 /// </summary>
 public sealed class InstantReplay(IReplayPc? pc)
 {
@@ -39,17 +39,16 @@ public sealed class InstantReplay(IReplayPc? pc)
     /// <summary>The Xbox Game Bar's.</summary>
     public GameBarRecorder? GameBar => _gameBar;
 
-    /// <summary>The game's process id while it is in front, else null.</summary>
-    public int? GameInFront() => pc?.GameInFront();
-
     /// <summary>
-    /// Presses a recorder's shortcut while the game is in front. Keys of it that the player already holds are left
+    /// Presses a recorder's shortcut. Keys of it that the player already holds are left
     /// alone: letting go of them would change what the player is doing.
     /// </summary>
-    public ReplayRequest Press(IReadOnlyList<int> shortcut)
+    /// <param name="shortcut">The keys, the one that fires it last.</param>
+    /// <param name="onlyInGame">Refuse unless the game is in front.</param>
+    public ReplayRequest Press(IReadOnlyList<int> shortcut, bool onlyInGame = true)
     {
         if (pc is null || shortcut.Count == 0) return ReplayRequest.Blocked;
-        if (pc.GameInFront() is null) return ReplayRequest.GameNotInFront;
+        if (onlyInGame && !pc.IsGameInFront()) return ReplayRequest.GameNotInFront;
         if (Modifiers.Except(shortcut).Any(pc.IsDown)) return ReplayRequest.KeysHeld;
         // The last key is what fires the shortcut, so it always has to be pressed anew.
         if (pc.IsDown(shortcut[^1])) return ReplayRequest.KeysHeld;

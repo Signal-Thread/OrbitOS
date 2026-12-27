@@ -146,19 +146,28 @@
     <value>This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.</value>
   </data>
   <data name="ReplayHint" xml:space="preserve">
-    <value>Off by default, Windows only. Uses the instant replay that is on, NVIDIA's first and then the Xbox Game Bar's. If neither is on, OrbitOS turns one on and leaves it on. Three seconds after you go down it presses that program's save shortcut. The clip lands in that program's usual folder, and its settings decide how far back it goes. Nothing is saved while another window is in front.</value>
+    <value>Off by default, Windows only. Uses the instant replay that is on, NVIDIA's first and then the Xbox Game Bar's. OrbitOS never turns one on by itself. Three seconds after you go down it presses that program's save shortcut. The clip lands in that program's usual folder, and its settings decide how far back it goes. Nothing is saved while another window is in front.</value>
   </data>
   <data name="ReplayStatusOn" xml:space="preserve">
     <value>Instant replay on now: {0}.</value>
   </data>
   <data name="ReplayStatusOff" xml:space="preserve">
-    <value>No instant replay is on now. With this option on, OrbitOS turns on: {0}.</value>
+    <value>No instant replay is on now, so there is nothing to save. Turn one on:</value>
+  </data>
+  <data name="ReplayNvidiaNotTurnedOn" xml:space="preserve">
+    <value>NVIDIA's did not come on. Open its overlay (Alt+Z) and turn on Instant Replay there.</value>
+  </data>
+  <data name="ReplayGameBarTurnedOn" xml:space="preserve">
+    <value>The Xbox Game Bar's is turned on. If Star Citizen is running, restart it.</value>
+  </data>
+  <data name="ReplayGameBarNotTurnedOn" xml:space="preserve">
+    <value>Windows did not accept the change. Turn on "Record what happened" in its capture settings.</value>
   </data>
   <data name="ReplayStatusUnsupported" xml:space="preserve">
     <value>Not available on this operating system.</value>
   </data>
   <data name="ReplayNoneOn" xml:space="preserve">
-    <value>Your last death was not saved: no instant replay was on. Turn on Instant Replay in the NVIDIA overlay (Alt+Z), or "Record what happened" in Windows Settings, Gaming, Captures.</value>
+    <value>Your last death was not saved: no instant replay was on. Turn one on in Settings, Star Citizen. You can also use the NVIDIA overlay (Alt+Z) or "Record what happened" in Windows Settings, Gaming, Captures.</value>
   </data>
   <data name="ReplayNotSavedXbox" xml:space="preserve">
     <value>The Xbox Game Bar did not save a replay of your last death. Check that Win+Alt+G saves a clip while Star Citizen is in front. If "Record what happened" was only just turned on, restart the game. If you run the game as administrator, run OrbitOS as administrator too.</value>

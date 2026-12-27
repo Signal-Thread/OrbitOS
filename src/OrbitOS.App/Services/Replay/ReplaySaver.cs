@@ -5,7 +5,7 @@ using OrbitOS.App.Resources;
 namespace OrbitOS.App.Services.Replay;
 
 /// <summary>
-/// Keeps an instant replay on while the player wants one, and saves it: waits a moment so the clip includes the end,
+/// Saves the instant replay that is on: waits a moment so the clip includes the end,
 /// presses the recorder's shortcut, then checks that a clip was written and tells the player what to do when none was.
 /// </summary>
 public sealed class ReplaySaver(InstantReplay replay, TimeProvider? clock = null)
@@ -30,13 +30,6 @@ public sealed class ReplaySaver(InstantReplay replay, TimeProvider? clock = null
     private static readonly TimeSpan WritePoll = TimeSpan.FromSeconds(2);
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
-    private readonly SemaphoreSlim _oneAtATime = new(1, 1);
-
-    /// <summary>The game run it was last looked after for, so a player who then turns it off is left alone.</summary>
-    private int? _handledGame;
-
-    /// <summary>The Game Bar's was looked after once, before any game was in front.</summary>
-    private bool _readied;
 
     /// <summary>Whether this PC has an instant replay to save.</summary>
     public bool IsSupported => replay.IsSupported;
@@ -44,45 +37,33 @@ public sealed class ReplaySaver(InstantReplay replay, TimeProvider? clock = null
     /// <summary>One line on which replay is on, for Settings.</summary>
     public string Status => !replay.IsSupported ? StarCitizenStrings.ReplayStatusUnsupported
         : replay.Active is { } on ? string.Format(StarCitizenStrings.ReplayStatusOn, on.Name)
-        : string.Format(StarCitizenStrings.ReplayStatusOff, replay.NvidiaToTurnOn is { } nvidia ? nvidia.Name : replay.GameBar!.Name);
+        : StarCitizenStrings.ReplayStatusOff;
+
+    /// <summary>None is on, and NVIDIA's can be turned on.</summary>
+    public bool CanTurnOnNvidia => replay.Active is null && replay.NvidiaToTurnOn is not null;
+
+    /// <summary>None is on, and the Xbox Game Bar's can be turned on.</summary>
+    public bool CanTurnOnGameBar => replay.IsSupported && replay.Active is null;
 
     /// <summary>
-    /// Turns an instant replay on when none is: once each time the game is run. NVIDIA's takes a key press, so only while
-    /// the game is in front; without it, the Game Bar's is turned on ahead of the game too. True when one is on afterwards.
+    /// Turns NVIDIA's on with its shortcut. Only for a button the player clicks. True when it says it is on.
     /// </summary>
-    public async Task<bool> EnsureOnAsync()
+    public async Task<bool> TurnOnNvidiaAsync()
     {
-        if (!replay.IsSupported || !await _oneAtATime.WaitAsync(0).ConfigureAwait(false)) return false;
-        try
-        {
-            if (replay.GameInFront() is not { } game)
-            {
-                // The Game Bar's is a setting, best changed before the game starts.
-                if (!_readied && replay.Active is null && replay.NvidiaToTurnOn is null) replay.GameBar!.TurnOn();
-                _readied = true;
-                return replay.Active is not null;
-            }
-            if (game == _handledGame) return replay.Active is not null;
-            if (replay.Active is null && replay.NvidiaToTurnOn is { } nvidia)
-            {
-                var request = replay.Press(nvidia.ToggleKeys);
-                if (request is ReplayRequest.KeysHeld or ReplayRequest.GameNotInFront) return false; // next time
-                _handledGame = game; // pressed: a second press could turn it off again
-                var pressedAt = _clock.GetUtcNow();
-                while (request == ReplayRequest.Sent && !nvidia.IsOn && _clock.GetUtcNow() - pressedAt < TurnOnPatience)
-                    await Task.Delay(TurnOnPoll, _clock).ConfigureAwait(false);
-                Trace.TraceInformation($"Replay: NVIDIA's turned on: {nvidia.IsOn}.");
-            }
-            _handledGame = game;
-            if (replay.Active is not null) return true;
-            replay.GameBar!.TurnOn();
-            Trace.TraceInformation($"Replay: the Xbox Game Bar's turned on: {replay.GameBar.IsOn}.");
-            return replay.GameBar.IsOn;
-        }
-        finally
-        {
-            _oneAtATime.Release();
-        }
+        // Read again: the shortcut is a toggle, and it may have been turned on since the button was shown.
+        if (replay.NvidiaToTurnOn is not { } nvidia) return replay.Active is not null;
+        var request = replay.Press(nvidia.ToggleKeys, onlyInGame: false);
+        var pressedAt = _clock.GetUtcNow();
+        while (request == ReplayRequest.Sent && !nvidia.IsOn && _clock.GetUtcNow() - pressedAt < TurnOnPatience)
+            await Task.Delay(TurnOnPoll, _clock).ConfigureAwait(false);
+        return nvidia.IsOn;
+    }
+
+    /// <summary>Turns the Xbox Game Bar's on in the Windows settings. Only for a button the player clicks.</summary>
+    public bool TurnOnGameBar()
+    {
+        replay.GameBar?.TurnOn();
+        return replay.GameBar is { IsOn: true };
     }
 
     /// <summary>Saves the replay. True when a clip was written.</summary>

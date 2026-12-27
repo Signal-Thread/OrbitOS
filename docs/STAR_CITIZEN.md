@@ -129,10 +129,9 @@ Neither recorder has an API or documentation for this, so the names below can ch
 | Save | `DVRHKey*` (Alt+F10) | Win+Alt+G |
 | Clips | `DefaultPathW`, a folder per game | The Captures known folder |
 
-One is turned on at most once per run of the game, when it comes to the front; without NVIDIA, the Game Bar's also once
-when OrbitOS starts, ahead of the game. NVIDIA's shortcut is a toggle, so it is
-pressed only when replay is known to be off: if `irEnabled` in the overlay's `ShareSettings.json` disagrees with the
-registry, nothing is pressed.
+OrbitOS never turns one on by itself. Settings shows which is on and, while none is, a button for each. NVIDIA's
+shortcut is a toggle, so it is pressed only when replay is known to be off: if `irEnabled` in the overlay's
+`ShareSettings.json` disagrees with the registry, there is no button for it.
 
 ### 2. Game.log (events)
 

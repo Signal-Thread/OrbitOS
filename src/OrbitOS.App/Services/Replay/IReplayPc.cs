@@ -18,8 +18,8 @@ public interface IReplayPc
     /// <summary>Whether a process with this name (no <c>.exe</c>) is running.</summary>
     bool IsRunning(string processName);
 
-    /// <summary>The game's process id while its window is in front, else null.</summary>
-    int? GameInFront();
+    /// <summary>Whether the game's window is in front.</summary>
+    bool IsGameInFront();
 
     /// <summary>Whether a key is held right now, by virtual-key code.</summary>
     bool IsDown(int key);

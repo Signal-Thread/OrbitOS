@@ -65,8 +65,8 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
 - Game actions (the opt-in Action pad) are sent only when you press a button; telemetry, alerts and timers
   never trigger a game action.
 - **Replay after a death** (opt-in, default off, Windows only): when you are downed or killed, OrbitOS presses the save
-  shortcut of the instant replay that is on, NVIDIA's or the Xbox Game Bar's. If neither is on while you play, it turns
-  one on (NVIDIA's with its shortcut, the Game Bar's in your Windows settings) and leaves it on. No game action is sent.
+  shortcut of the instant replay that is on, NVIDIA's or the Xbox Game Bar's. It never turns one on by itself:
+  Settings shows which is on, with a button to turn one on. No game action is sent.
   That program makes the clip and keeps it in its own folder; OrbitOS only checks that a new file appeared there, and
   never opens or sends it.
 

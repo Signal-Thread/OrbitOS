@@ -71,18 +71,18 @@ public sealed class WindowsReplayPc(IReadOnlyList<string> gameProcessNames) : IR
     }
 
     /// <inheritdoc />
-    public int? GameInFront()
+    public bool IsGameInFront()
     {
         var window = GetForegroundWindow();
-        if (window == IntPtr.Zero || GetWindowThreadProcessId(window, out var pid) == 0) return null;
+        if (window == IntPtr.Zero || GetWindowThreadProcessId(window, out var pid) == 0) return false;
         try
         {
             using var process = Process.GetProcessById((int)pid);
-            return gameProcessNames.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase) ? (int)pid : null;
+            return gameProcessNames.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            return null; // it closed in between, so it is not in front
+            return false; // it closed in between, so it is not in front
         }
     }
 

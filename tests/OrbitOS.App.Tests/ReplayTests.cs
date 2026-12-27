@@ -165,7 +165,7 @@ public sealed class ReplayTests
         };
         public string? OverlayJson { get; set; }
         public bool OverlayRunning { get; set; } = true;
-        public int? Game { get; set; } = 42;
+        public bool InGame { get; init; } = true;
         public HashSet<int> Held { get; } = [];
         public int KeyChecks { get; private set; }
         public int LetGoAfterChecks { get; init; } = int.MaxValue;
@@ -180,7 +180,7 @@ public sealed class ReplayTests
         public void WriteNumber(string key, string name, int value) => Numbers[name] = value;
         public string? ReadLocalAppData(string relativePath) => OverlayJson;
         public bool IsRunning(string processName) => OverlayRunning && processName == "NVIDIA Overlay";
-        public int? GameInFront() => Game;
+        public bool IsGameInFront() => InGame;
         public string CapturesFolder => Path.Combine(_videos.FullName, "Captures");
 
         public bool IsDown(int key)
@@ -221,54 +221,49 @@ public sealed class ReplayTests
         using var pc = new FakePc { NvidiaOn = nvidia, XboxOn = xbox };
         var saver = pc.Saver();
         Assert.Contains(name, saver.Status);
-        Assert.True(await saver.EnsureOnAsync());
-        Assert.Empty(pc.Pressed); // it was on already
-
         Assert.True(await saver.SaveAsync());
         Assert.Equal(keys, Assert.Single(pc.Pressed));
     }
 
     [Fact]
-    public async Task Nvidias_is_turned_on_once_per_game_run_when_none_is()
+    public async Task Neither_is_turned_on_without_a_click()
     {
-        using var pc = new FakePc { NvidiaOn = false, XboxOn = false, Game = null };
+        using var pc = new FakePc { NvidiaOn = false, XboxOn = false };
         var saver = pc.Saver();
-        Assert.False(await saver.EnsureOnAsync()); // the game is not in front yet
+        Assert.Equal(StarCitizenStrings.ReplayStatusOff, saver.Status);
+        Assert.True(saver.CanTurnOnNvidia && saver.CanTurnOnGameBar);
+        Assert.False(await saver.SaveAsync());
         Assert.Empty(pc.Pressed);
-
-        pc.Game = 42;
-        Assert.True(await saver.EnsureOnAsync());
-        Assert.Equal([Alt, Shift, F10], Assert.Single(pc.Pressed));
         Assert.False(pc.XboxOn);
-
-        pc.NvidiaOn = false; // the player turned it off: left alone until the game is run again
-        Assert.False(await saver.EnsureOnAsync());
-        Assert.Single(pc.Pressed);
-        pc.Game = 43;
-        Assert.True(await saver.EnsureOnAsync());
-    }
-
-    [Theory]
-    [InlineData(false, true)] // no NVIDIA overlay
-    [InlineData(true, false)] // it does not react
-    public async Task The_Game_Bars_is_turned_on_when_Nvidias_cannot_be(bool overlayRunning, bool works)
-    {
-        using var pc = new FakePc { NvidiaOn = false, XboxOn = false, OverlayRunning = overlayRunning, Works = works };
-        Assert.True(await pc.Saver().EnsureOnAsync());
-        Assert.True(pc.XboxOn);
-        Assert.Equal(overlayRunning ? 1 : 0, pc.Pressed.Count);
+        UserPrompts.Clear(ReplaySaver.Area);
     }
 
     [Fact]
-    public async Task Without_Nvidia_the_Game_Bars_is_turned_on_before_the_game_starts()
+    public async Task The_Nvidia_button_presses_its_toggle_once_from_Settings()
     {
-        using var pc = new FakePc { XboxOn = false, OverlayRunning = false, Game = null };
+        using var pc = new FakePc { NvidiaOn = false, XboxOn = false, InGame = false };
         var saver = pc.Saver();
-        Assert.True(await saver.EnsureOnAsync());
-        Assert.True(pc.XboxOn);
+        Assert.True(await saver.TurnOnNvidiaAsync());
+        Assert.True(await saver.TurnOnNvidiaAsync()); // on already: a second press would turn it off
+        Assert.Equal([Alt, Shift, F10], Assert.Single(pc.Pressed));
+        Assert.False(saver.CanTurnOnNvidia || saver.CanTurnOnGameBar);
+        Assert.False(pc.XboxOn);
 
-        pc.XboxOn = false; // the player turned it off again
-        Assert.False(await saver.EnsureOnAsync());
+        using var deaf = new FakePc { NvidiaOn = false, XboxOn = false, Works = false };
+        Assert.False(await deaf.Saver().TurnOnNvidiaAsync());
+        Assert.False(deaf.XboxOn);
+    }
+
+    [Fact]
+    public void The_Game_Bar_button_changes_the_Windows_settings()
+    {
+        using var pc = new FakePc { XboxOn = false, OverlayRunning = false };
+        pc.Numbers.Remove("AppCaptureEnabled");
+        var saver = pc.Saver();
+        Assert.False(saver.CanTurnOnNvidia);
+        Assert.True(saver.TurnOnGameBar());
+        Assert.Contains("Xbox Game Bar", saver.Status);
+        Assert.Empty(pc.Pressed);
     }
 
     [Theory]
@@ -278,7 +273,9 @@ public sealed class ReplayTests
     {
         using var pc = new FakePc { XboxOn = false, OverlayJson = json };
         pc.Numbers[NvidiaRecorder.ReplayFlag] = flag;
-        await pc.Saver().EnsureOnAsync();
+        var saver = pc.Saver();
+        Assert.False(saver.CanTurnOnNvidia);
+        Assert.False(await saver.TurnOnNvidiaAsync());
         Assert.Empty(pc.Pressed);
     }
 
@@ -321,7 +318,7 @@ public sealed class ReplayTests
     [Fact]
     public async Task Nothing_is_pressed_while_another_window_is_in_front()
     {
-        using var pc = new FakePc { Game = null };
+        using var pc = new FakePc { InGame = false };
         Assert.False(await pc.Saver().SaveAsync());
         Assert.Empty(pc.Pressed);
     }
@@ -330,7 +327,7 @@ public sealed class ReplayTests
     public async Task Without_Windows_there_is_nothing_to_do()
     {
         var saver = new ReplaySaver(new InstantReplay(null), new SkippingClock());
-        Assert.False(await saver.EnsureOnAsync());
+        Assert.False(saver.CanTurnOnNvidia || saver.CanTurnOnGameBar);
         Assert.False(await saver.SaveAsync());
         Assert.Equal(StarCitizenStrings.ReplayStatusUnsupported, saver.Status);
     }
@@ -345,7 +342,7 @@ public sealed class ReplayTests
         }
         Assert.Equal(IntPtr.Size == 8 ? 40 : 28, Marshal.SizeOf<WindowsReplayPc.Input>());
         var pc = new WindowsReplayPc(["StarCitizen"]);
-        Assert.Null(pc.GameInFront());
+        Assert.False(pc.IsGameInFront());
         Assert.False(pc.IsDown(F10));
         Assert.NotEmpty(pc.CapturesFolder);
         Assert.Null(pc.ReadLocalAppData(@"OrbitOS-no-such-folder\file.json"));

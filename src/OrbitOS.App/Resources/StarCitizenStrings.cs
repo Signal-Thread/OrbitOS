@@ -90,8 +90,14 @@ public static class StarCitizenStrings
     public static string ReplayHint => Get(nameof(ReplayHint));
     /// <summary>Settings: the replay that is on ({0}).</summary>
     public static string ReplayStatusOn => Get(nameof(ReplayStatusOn));
-    /// <summary>Settings: none is on; the one that will be turned on ({0}).</summary>
+    /// <summary>Settings: none is on.</summary>
     public static string ReplayStatusOff => Get(nameof(ReplayStatusOff));
+    /// <summary>Settings: NVIDIA's did not come on after its button.</summary>
+    public static string ReplayNvidiaNotTurnedOn => Get(nameof(ReplayNvidiaNotTurnedOn));
+    /// <summary>Settings: the Game Bar's setting was changed.</summary>
+    public static string ReplayGameBarTurnedOn => Get(nameof(ReplayGameBarTurnedOn));
+    /// <summary>Settings: the Game Bar's setting could not be changed.</summary>
+    public static string ReplayGameBarNotTurnedOn => Get(nameof(ReplayGameBarNotTurnedOn));
     /// <summary>Settings: not Windows.</summary>
     public static string ReplayStatusUnsupported => Get(nameof(ReplayStatusUnsupported));
     /// <summary>Prompt: no replay was on at a death.</summary>

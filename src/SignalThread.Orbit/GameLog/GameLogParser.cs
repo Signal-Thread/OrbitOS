@@ -42,6 +42,8 @@ public sealed class GameLogParser
     private static readonly Regex Contract = new(@"^Contract (?<k>Offered|Shared|Accepted|Complete|Completed|Failed|Abandoned|Withdrawn): (?<t>.+)$", Opts);
     private static readonly Regex Objective = new(@"^(?<k>New Objective|Objective Complete): (?<t>.+)$", Opts);
     private static readonly Regex Crime = new(@"^Crime Committed: (?<c>.+)$", Opts);
+    // The next line ("Press 'Decline' to forgive...") is the HUD's prompt and is dropped.
+    private static readonly Regex CrimeAgainst = new(@"^(?<who>.+?) committed (?<c>.+?) against you\s*(?:\n|$)", Opts);
     private static readonly Regex CrimeStat = new(@"^CrimeStat Rating (?<d>Increased|Decreased|Cleared)", Opts);
     private static readonly Regex Injury = new(@"^(?<sev>Minor|Moderate|Severe|Major) Injury Detected - (?<part>[^-]+?)(?: - Tier (?<tier>\d) Treatment Required)?\s*$", Opts);
     private static readonly Regex Blueprint = new(@"^Received Blueprint: (?<b>.+)$", Opts);
@@ -295,6 +297,7 @@ public sealed class GameLogParser
         }
         if (Objective.Match(text) is { Success: true } o) return new ObjectiveUpdated(ts, o.Groups["t"].Value.Trim(), o.Groups["k"].Value == "Objective Complete");
         if (Crime.Match(text) is { Success: true } cr) return new CrimeCommitted(ts, cr.Groups["c"].Value.Trim());
+        if (CrimeAgainst.Match(text) is { Success: true } ca) return new CrimeAgainstPlayer(ts, ca.Groups["who"].Value.Trim(), ca.Groups["c"].Value.Trim());
         if (CrimeStat.Match(text) is { Success: true } cs)
             return new CrimeStatChanged(ts, cs.Groups["d"].Value switch { "Increased" => 1, "Decreased" => -1, _ => 0 });
         if (Injury.Match(text) is { Success: true } inj)

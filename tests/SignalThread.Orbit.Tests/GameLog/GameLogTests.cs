@@ -122,6 +122,23 @@ public class GameLogParserTests
         Assert.Equal("127.0.0.1:2942", Assert.IsType<TelemetryServiceListening>(Assert.Single(ev)).Address);
     }
 
+    // Line format as Star Citizen 5.0 writes it; "Accept"/"Decline" depends on the player's report setting.
+    [Theory]
+    [InlineData("Homicide", "Decline' to forgive or the crime will be reported", true)]
+    [InlineData("Negligent Homicide", "Accept' to report or the crime will be forgiven", true)]
+    [InlineData("Grievous Bodily Harm", "Decline' to forgive or the crime will be reported", false)]
+    [InlineData("Destruction of Vehicle", "Accept' to report or the crime will be forgiven", false)]
+    public void Names_who_committed_a_crime_against_the_player(string crime, string prompt, bool killed)
+    {
+        var p = new GameLogParser();
+        Assert.Empty(p.Feed($"<2026-12-18T22:30:05.874Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Some_Player committed {crime} against you"));
+        var ev = p.Feed($"<2026-12-18T22:30:05.874Z> Press '{prompt}: \" [31] to queue. New queue size: 2, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]");
+        var c = Assert.IsType<CrimeAgainstPlayer>(Assert.Single(ev));
+        Assert.Equal("Some_Player", c.Attacker);
+        Assert.Equal(crime, c.Crime);
+        Assert.Equal(killed, c.IsKilling);
+    }
+
     [Theory]
     [InlineData("Entered Monitored Space", typeof(MonitoredSpaceChanged))]
     [InlineData("Contract Failed: Delivery Run", typeof(ContractUpdated))]

@@ -279,6 +279,20 @@ public sealed class StarCitizenJourneyTests
         Assert.Equal("1 deaths · 1 respawns", h.Vm.Deaths);
     }
 
+    [Fact]
+    public void Timeline_names_the_player_who_killed_you()
+    {
+        using var h = new Harness();
+        h.Send(OnFoot()); // the first frame is the baseline
+        h.Vm.ApplyLogEvent(new CrimeAgainstPlayer(T0, "Some_Player", "Grievous Bodily Harm"));
+        h.Vm.ApplyLogEvent(new CrimeAgainstPlayer(T0.AddSeconds(2), "Some_Player", "Homicide"));
+        h.Send(OnFoot(), null, GameEvent.Types.GameEventType.ActorDead);
+
+        Assert.Contains(h.Vm.EventLines, l => l.EndsWith("  Some_Player committed Grievous Bodily Harm against you", StringComparison.Ordinal));
+        Assert.Contains(h.Vm.EventLines, l => l.EndsWith("  Killed by Some_Player", StringComparison.Ordinal));
+        Assert.Contains(h.Vm.EventLines, l => l.EndsWith("  Died", StringComparison.Ordinal));
+    }
+
     // --- #379 activities and tabs
 
     [Theory]

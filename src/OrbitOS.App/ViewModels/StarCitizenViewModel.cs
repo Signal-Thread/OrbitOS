@@ -631,6 +631,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         FundsReceived f => $"{f.From} sent {f.Amount.ToString("N0", Inv)} aUEC",
         ShopResult { Success: true } r => $"{r.Kind} at {r.Shop}",
         CrimeCommitted c => "Crime: " + c.Crime,
+        CrimeAgainstPlayer { IsKilling: true } c => "Killed by " + c.Attacker,
+        CrimeAgainstPlayer c => $"{c.Attacker} committed {c.Crime} against you",
         CrimeStatChanged cs => cs.Direction switch { > 0 => "CrimeStat increased", < 0 => "CrimeStat decreased", _ => "CrimeStat cleared" },
         InjuryDetected i => $"{i.Severity} injury: {i.BodyPart}",
         MedBedHealed => "Treated in a med bed",

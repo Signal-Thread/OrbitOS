@@ -114,6 +114,17 @@ public sealed record ShopResult(DateTimeOffset Timestamp, string Shop, bool Succ
 /// <summary>A crime was committed (e.g. "Trespassing").</summary>
 public sealed record CrimeCommitted(DateTimeOffset Timestamp, string Crime) : GameLogEvent(Timestamp);
 
+/// <summary>
+/// Another player committed a crime against the player, e.g. "Homicide". The game names the attacker only here, so a
+/// death the law does not see (no jurisdiction, an NPC, an accident) has no such event.
+/// </summary>
+public sealed record CrimeAgainstPlayer(DateTimeOffset Timestamp, string Attacker, string Crime) : GameLogEvent(Timestamp)
+{
+    /// <summary>The crime was killing the player (Homicide, Negligent Homicide, Murder).</summary>
+    public bool IsKilling => Crime.Contains("Homicide", StringComparison.OrdinalIgnoreCase)
+        || Crime.Contains("Murder", StringComparison.OrdinalIgnoreCase);
+}
+
 /// <summary>The CrimeStat rating changed (+1 increased, -1 decreased, 0 cleared).</summary>
 public sealed record CrimeStatChanged(DateTimeOffset Timestamp, int Direction) : GameLogEvent(Timestamp);
 

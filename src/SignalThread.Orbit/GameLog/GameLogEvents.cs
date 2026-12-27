@@ -118,6 +118,9 @@ public sealed record CrimeCommitted(DateTimeOffset Timestamp, string Crime) : Ga
 /// Another player committed a crime against the player, e.g. "Homicide". Only where the law records it: a death
 /// it does not see (no jurisdiction, an NPC, an accident) has no such event. See also <see cref="PlayerDied.Killer"/>.
 /// </summary>
+/// <param name="Timestamp">When the game logged it (UTC).</param>
+/// <param name="Attacker">The handle of the player who did it.</param>
+/// <param name="Crime">The crime as the game names it, e.g. "Homicide".</param>
 public sealed record CrimeAgainstPlayer(DateTimeOffset Timestamp, string Attacker, string Crime) : GameLogEvent(Timestamp)
 {
     /// <summary>The crime was killing the player (Homicide, Negligent Homicide, Murder).</summary>
@@ -135,6 +138,9 @@ public sealed record InjuryDetected(DateTimeOffset Timestamp, string Severity, s
 public sealed record MedBedHealed(DateTimeOffset Timestamp, string? Vehicle) : GameLogEvent(Timestamp);
 
 /// <summary>The player's character died. <paramref name="Zone"/> is where, when the line says.</summary>
+/// <param name="Timestamp">When the game logged it (UTC).</param>
+/// <param name="Actor">The character's name.</param>
+/// <param name="Zone">The zone it happened in, when the line names one.</param>
 public sealed record PlayerDied(DateTimeOffset Timestamp, string Actor, string? Zone) : GameLogEvent(Timestamp)
 {
     /// <summary>
@@ -147,6 +153,17 @@ public sealed record PlayerDied(DateTimeOffset Timestamp, string Actor, string? 
     /// <summary><see cref="Killer"/> is a player's handle, not an entity name.</summary>
     public bool KilledByPlayer { get; init; }
 }
+
+/// <summary>
+/// A vehicle was destroyed, by anyone in the area. The log does not say whether someone was aboard.
+/// </summary>
+/// <param name="Timestamp">When the game logged it (UTC).</param>
+/// <param name="VehicleId">The vehicle's entity id.</param>
+/// <param name="OwnerId">The owning player's id, or null for a vehicle no player owns (NPCs).</param>
+/// <param name="Killer">Who or what did it: a player's handle or an entity name. Null when the log names nobody.</param>
+/// <param name="KillerId">The killer's id. The same as <paramref name="OwnerId"/> when players destroy their own.</param>
+public sealed record VehicleDestroyed(DateTimeOffset Timestamp, string VehicleId, string? OwnerId, string? Killer, string? KillerId)
+    : GameLogEvent(Timestamp);
 
 // ---------------------------------------------------------------- social
 

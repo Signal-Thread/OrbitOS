@@ -33,7 +33,7 @@ public sealed class GameLogParser
     private static readonly Regex ShopResp = new(@"shopName\[(?<shop>[^\]]+)\].*?result\[(?<r>\w+)\] type\[(?<t>\w+)\]", Opts);
     private static readonly Regex Dead = new(@"Actor '(?<a>[^']+)'(?:.*?to zone '(?<z>[^']+)')?", Opts);
     private static readonly Regex DeadVehicle = new(@"ejected from zone '[^']*' \[(?<id>\d+)\]", Opts);
-    private static readonly Regex Destroyed = new(@"^Vehicle '[^']*' \[(?<id>\d+)\].*? reason \[(?<r>\w+)\].*? killer '(?<k>[^']*)' \[(?<kid>\d+)\]", Opts);
+    private static readonly Regex Destroyed = new(@"^Vehicle '[^']*' \[(?<id>\d+)\](?:.*?\(owner player \[(?<owner>\d+)\])?.*? reason \[(?<r>\w+)\].*? killer '(?<k>[^']*)' \[(?<kid>\d+)\]", Opts);
     private static readonly Regex MedBedVehicle = new(@"vehicle name: (?<v>[^,]+)", Opts);
     private static readonly Regex Disconnect = new(@"cause=(?<c>\d+) reason=""(?<r>[^""]*)"".*?isRemote=(?<remote>\d)", Opts);
     private static readonly Regex Quit = new(@"CSystem::Quit invoked with - cause=\d+, reason=(?<r>[^,]+)", Opts);
@@ -211,6 +211,9 @@ public sealed class GameLogParser
                 {
                     if (_destroyed.Count >= MaxDestroyedVehicles) _destroyed.RemoveAt(0);
                     _destroyed.Add((vd.Groups["id"].Value, vd.Groups["k"].Value, vd.Groups["kid"].Value, vd.Groups["r"].Value));
+                    var killerId = IdOrNull(vd.Groups["kid"].Value);
+                    events.Add(new VehicleDestroyed(ts, vd.Groups["id"].Value, IdOrNull(vd.Groups["owner"].Value),
+                        killerId is null ? null : vd.Groups["k"].Value, killerId));
                 }
                 return;
             case "[ActorState] Dead":
@@ -243,6 +246,9 @@ public sealed class GameLogParser
         if (tag.Length > 0 && body.Contains("nickname=\"", StringComparison.Ordinal) && Nickname.Match(body) is { Success: true } n)
             events.Add(new PlayerLoggedIn(ts, n.Groups["h"].Value));
     }
+
+    /// <summary>The log writes 0 for "nobody"; an id the line leaves out is empty.</summary>
+    private static string? IdOrNull(string id) => id is "0" or "" ? null : id;
 
     /// <summary>Adds who destroyed the vehicle the player died in, unless it was nobody, the player or the vehicle itself.</summary>
     private PlayerDied WithKiller(PlayerDied death, string body)

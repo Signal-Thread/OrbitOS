@@ -148,6 +148,7 @@ public class GameLogParserTests
     [InlineData("Collision", "TestPilot", 200000000001, null, false)] // crashed
     [InlineData("Collision", "none", 0, null, false)]
     [InlineData("Combat", "", 200000000002, null, false)]
+    [InlineData("Combat", "Some_Pilot_200000000002", 200000000002, "Some_Pilot_200000000002", false)] // a handle that looks like an entity: still named
     [InlineData("SelfDestruct", "DRAK_Cutlass_Black_1000000000001", 1000000000001, null, false)]
     public void Death_in_a_ship_names_who_destroyed_it(string reason, string killer, long killerId, string? expected, bool byPlayer)
     {
@@ -159,6 +160,35 @@ public class GameLogParserTests
     [Fact]
     public void Another_ships_destruction_does_not_name_the_killer()
         => Assert.Null(Die("Combat", "Some_Pilot", 200000000002, "MISC_Razor_EX_1000000000005", 1000000000005).Killer);
+
+    [Fact]
+    public void One_destruction_line_gives_an_event_and_the_killer_of_the_death_after_it()
+    {
+        var p = new GameLogParser();
+        var e = Destroy(p, "Combat", "Some_Pilot", 200000000002, "DRAK_Cutlass_Black_1000000000001", 1000000000001);
+        Assert.Equal(new VehicleDestroyed(e.Timestamp, "1000000000001", "200000000001", "Some_Pilot", "200000000002"), e);
+        Assert.Equal("Some_Pilot", Death(p).Killer);
+    }
+
+    [Theory]
+    [InlineData("(owner player [200000000001], driver [0]) ", "200000000001")]
+    [InlineData("(owner player [0], driver [0]) ", null)]
+    [InlineData("", null)]
+    public void A_destruction_without_an_owner_still_names_the_killer(string owner, string? expectedOwner)
+    {
+        var p = new GameLogParser();
+        var e = Assert.IsType<VehicleDestroyed>(Assert.Single(p.Feed($"<2026-12-27T03:11:37.678Z> [Notice] <Vehicle Destroyed> Vehicle 'DRAK_Cutlass_Black_1000000000001' [1000000000001] class 'X' {owner}destroyed: reason [Combat] level [0] -> [2] flags [4066] killer 'Some_Pilot' [200000000002] authority [0] [Team_CGP4][Vehicle]")));
+        Assert.Equal(expectedOwner, e.OwnerId);
+        Assert.Equal("Some_Pilot", Death(p).Killer);
+    }
+
+    [Fact]
+    public void A_destruction_by_nobody_has_no_killer()
+    {
+        var e = Destroy(new GameLogParser(), "Collision", "none", 0, "DRAK_Cutlass_Black_1000000000001", 1000000000001);
+        Assert.Null(e.Killer);
+        Assert.Null(e.KillerId);
+    }
 
     [Fact]
     public void Many_other_destructions_do_not_lose_the_killer()
@@ -177,8 +207,8 @@ public class GameLogParserTests
         return Death(p);
     }
 
-    private static void Destroy(GameLogParser p, string reason, string killer, long killerId, string destroyed, long destroyedId)
-        => Assert.Empty(p.Feed($"<2026-12-27T03:11:37.678Z> [Notice] <Vehicle Destroyed> Vehicle '{destroyed}' [{destroyedId}] class 'X' (owner player [200000000001], driver [0]) destroyed: reason [{reason}] level [0] -> [2] flags [4066] killer '{killer}' [{killerId}] authority [0] [Team_CGP4][Vehicle]"));
+    private static VehicleDestroyed Destroy(GameLogParser p, string reason, string killer, long killerId, string destroyed, long destroyedId)
+        => Assert.IsType<VehicleDestroyed>(Assert.Single(p.Feed($"<2026-12-27T03:11:37.678Z> [Notice] <Vehicle Destroyed> Vehicle '{destroyed}' [{destroyedId}] class 'X' (owner player [200000000001], driver [0]) destroyed: reason [{reason}] level [0] -> [2] flags [4066] killer '{killer}' [{killerId}] authority [0] [Team_CGP4][Vehicle]")));
 
     private static PlayerDied Death(GameLogParser p)
     {

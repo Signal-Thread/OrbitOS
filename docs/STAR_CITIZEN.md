@@ -137,7 +137,7 @@ polling and restarts when the game starts a new log; `GameLogParser` turns lines
 | Travel | quantum target selected, quantum arrival, ship controls taken/released (ship class) |
 | Contracts | offered/shared/accepted/completed/failed/abandoned, objectives new/complete, server `EndMission`, blueprints received |
 | Money | aUEC sent to you by players, shop kiosk purchases (request + result) |
-| Crime/health | crime committed, crime committed against you (names the attacker), CrimeStat up/down/cleared, injuries (part, severity, tier), med bed treatment, player death (and who destroyed the ship) |
+| Crime/health | crime committed, crime committed against you (names the attacker), CrimeStat up/down/cleared, injuries (part, severity, tier), med bed treatment, vehicles destroyed (owner, killer), player death (and who destroyed the ship) |
 | Social | party members connected/disconnected (with times) |
 | Other | every other HUD notification, verbatim |
 

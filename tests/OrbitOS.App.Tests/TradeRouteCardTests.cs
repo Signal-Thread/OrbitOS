@@ -109,6 +109,40 @@ public class TradeRouteCardTests
         Assert.Equal("Checkmate isn't listed as an armistice zone, so start with a jump.", vm.TradeStatus);
     }
 
+    [Fact]
+    public async Task Changing_the_armistice_choice_drops_a_route_planned_without_it()
+    {
+        using var vm = Sample();
+        await vm.FindTradeRoutesCommand.ExecuteAsync(null);
+        vm.TradeCargo = "32";
+        vm.TradeArmisticeOnly = true;
+        AssertDropped();
+
+        // The same while a search for unrestricted routes is still running: its answer must not appear.
+        vm.TradeArmisticeOnly = false;
+        var switched = false;
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (switched || e.PropertyName != nameof(vm.TradeStatus) || vm.TradeStatus != "Planning…") return;
+            switched = true;
+            vm.TradeArmisticeOnly = true;
+        };
+        await vm.FindTradeRoutesCommand.ExecuteAsync(null);
+        Assert.True(switched);
+        AssertDropped();
+
+        void AssertDropped()
+        {
+            Assert.Empty(vm.TradeLeadIn);
+            Assert.Empty(vm.TradeLoop);
+            Assert.Equal("", vm.TradeTravel + vm.TradeLoopTitle);
+            Assert.False(vm.TradeBusy);
+            Assert.Contains("Find trade routes again", vm.TradeStatus);
+            Assert.Equal("32", vm.TradeCargo);
+            Assert.NotEqual("", vm.TradeBudget);
+        }
+    }
+
     [Theory]
     [InlineData(400d, 0.5, "400 SCU in stock, reported within the hour")]
     [InlineData(1_200d, 5d, "1,200 SCU in stock, reported 5 h ago")]

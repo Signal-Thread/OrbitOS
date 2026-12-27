@@ -44,6 +44,12 @@ public sealed partial class StarCitizenViewModel
             _settings().TradeArmisticeOnly = value;
             OnPropertyChanged();
             _saveSettings?.Invoke();
+            // A route planned under the old choice must not stay, or still arrive, under the new one.
+            if (_tradeSearch == 0) return;
+            _tradeSearch++;
+            TradeBusy = false;
+            ClearTradeRoute();
+            TradeStatus = "The armistice choice changed: press Find trade routes again.";
         }
     }
     /// <summary>The empty trip to the first pick-up; blank when trading starts where the player is.</summary>
@@ -148,7 +154,7 @@ public sealed partial class StarCitizenViewModel
                 ArmisticeOnly = armistice,
             };
             var plan = await Task.Run(() => UexRoutePlanner.Plan(prices, terminals, request)).ConfigureAwait(true);
-            if (search != _tradeSearch) return;   // developer mode was switched meanwhile
+            if (search != _tradeSearch) return;   // developer mode or the armistice choice was switched meanwhile
             if (plan is null)
             {
                 TradeStatus = !armistice ? "No profitable route fits this cargo and budget."

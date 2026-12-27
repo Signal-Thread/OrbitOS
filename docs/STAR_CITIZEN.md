@@ -204,7 +204,7 @@ by adding `Sc<Kind>` (e.g. `ScHungry`) to the voice `DisabledCallouts` in settin
 **Earnings** attribution is a heuristic: a balance change goes to the most recent unclaimed contract completion
 (3 min window), shop sale/purchase or player transfer (60 s) of the right sign; a log line read up to 15 s after the
 balance moved still claims it. A commodity trade is logged only as a request, so the change must also be within 2% of
-the requested total; buys and sells are netted under "Commodity trading" (selling mined ore or salvage at a commodity
+the requested total. That match beats a contract or other cause known only by its sign, even when the line is read late. Buys and sells are netted under "Commodity trading" (selling mined ore or salvage at a commodity
 terminal lands there too). Anything else is "Other" (fines, rentals, refuels, claims...). The rate appears
 after 5 minutes. A new Game.log starts a new earnings session.
 

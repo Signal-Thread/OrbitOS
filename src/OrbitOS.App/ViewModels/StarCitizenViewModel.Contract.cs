@@ -17,6 +17,7 @@ public sealed partial class StarCitizenViewModel
     private string? _payoutTitle;
     private DateTimeOffset _payoutNotedAt;
     private long _contractEarningsSeen;
+    private (string Title, long Before)? _shownPayout;
 
     /// <summary>True while the player tracks a contract.</summary>
     [ObservableProperty] private bool _hasTrackedContract;
@@ -99,9 +100,18 @@ public sealed partial class StarCitizenViewModel
     private void AttributePayout(DateTimeOffset now)
     {
         var total = _earnings.BySource.TryGetValue(ScEarningsSource.Contracts, out var v) ? v : 0;
+        if (total < _contractEarningsSeen && _shownPayout is { } shown)
+        {
+            // A late log line showed that money was a trade: take the payout back, and wait for the real one unless it is already in.
+            LastPayout = "";
+            _shownPayout = null;
+            _contractEarningsSeen = shown.Before;
+            _payoutTitle ??= shown.Title;
+        }
         if (total > _contractEarningsSeen && _payoutTitle is { } title && now - _payoutNotedAt <= ScEarningsTracker.ContractWindow)
         {
             LastPayout = $"Last payout: +{(total - _contractEarningsSeen).ToString("N0", Inv)} aUEC for {title}";
+            _shownPayout = (title, _contractEarningsSeen);
             _payoutTitle = null;
         }
         _contractEarningsSeen = total;
@@ -113,6 +123,7 @@ public sealed partial class StarCitizenViewModel
         _trackedDetails = null;
         _trackedCompletionNoted = false;
         _payoutTitle = null;
+        _shownPayout = null;
         _contractEarningsSeen = 0;
         LastPayout = "";
         HasTrackedContract = false;

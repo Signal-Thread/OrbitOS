@@ -170,6 +170,39 @@ public class EarningsTests
         Assert.Equal(10_000, e.BySource[ScEarningsSource.Contracts]);
     }
 
+    [Theory]
+    [InlineData(0)] // the sale is read before either change
+    [InlineData(1)] // after its own change, which the contract took meanwhile
+    [InlineData(2)] // after the contract's change too, which was left under Other meanwhile
+    public void A_sale_and_a_contract_total_the_same_whenever_the_sale_is_read(int changesBeforeTheSale)
+    {
+        var e = new ScEarningsTracker();
+        e.ObserveBalance(100_000, T0);
+        e.Apply(new ContractUpdated(T0.AddSeconds(40), ContractChange.Completed, "A", null));
+        var sale = new CommodityTradeRequested(T0.AddSeconds(60), "Shop", true, 50_000);
+        if (changesBeforeTheSale == 0) e.Apply(sale);
+        e.ObserveBalance(150_000, T0.AddSeconds(61));
+        if (changesBeforeTheSale == 1) e.Apply(sale);
+        e.ObserveBalance(160_000, T0.AddSeconds(63));
+        if (changesBeforeTheSale == 2) e.Apply(sale);
+        Assert.Equal(50_000, e.BySource[ScEarningsSource.Commodities]);
+        Assert.Equal(10_000, e.BySource[ScEarningsSource.Contracts]);
+        Assert.Equal(2, e.BySource.Count);
+    }
+
+    [Fact]
+    public void A_late_sale_does_not_take_a_payout_of_another_amount()
+    {
+        var e = new ScEarningsTracker();
+        e.ObserveBalance(0, T0);
+        e.Apply(new ContractUpdated(T0.AddSeconds(10), ContractChange.Completed, "A", null));
+        e.ObserveBalance(25_000, T0.AddSeconds(12));
+        e.Apply(new CommodityTradeRequested(T0.AddSeconds(11), "Shop", true, 50_000));
+        e.ObserveBalance(75_000, T0.AddSeconds(14));
+        Assert.Equal(25_000, e.BySource[ScEarningsSource.Contracts]);
+        Assert.Equal(50_000, e.BySource[ScEarningsSource.Commodities]);
+    }
+
     [Fact]
     public void A_log_line_read_after_the_balance_moved_still_explains_it()
     {

@@ -34,13 +34,13 @@ public sealed class ScEarningsTracker
     /// <summary>Below this much elapsed time <see cref="PerHour"/> is null: a rate over a minute or two means little.</summary>
     public static readonly TimeSpan MinimumRateSpan = TimeSpan.FromMinutes(5);
 
-    // Expected is the amount the log gave, when a change must match it to be put down to this cause.
-    private readonly List<(DateTimeOffset At, ScEarningsSource Source, int Sign, decimal? Expected)> _causes = new();
+    private readonly List<Cause> _causes = new();
     private readonly Dictionary<ScEarningsSource, long> _bySource = new();
-    // Changes put down to Other that a log line read a moment later may still explain.
-    private readonly List<(DateTimeOffset At, long Delta)> _unexplained = new();
+    // Recent changes that a log line read a moment later may still explain better: those with no cause (Other), and
+    // those claimed by a cause that named no amount.
+    private readonly List<(DateTimeOffset At, long Delta, Cause? Cause)> _provisional = new();
 
-    /// <summary>How long a change with no cause yet waits for a late log line before it stays <see cref="ScEarningsSource.Other"/>.</summary>
+    /// <summary>How long a change that no cause explains by amount waits for a late log line before its source is final.</summary>
     public static readonly TimeSpan LateCauseWindow = TimeSpan.FromSeconds(15);
 
     /// <summary>How far, as a share of the requested total, a commodity trade's balance change may be from it.</summary>
@@ -83,7 +83,7 @@ public sealed class ScEarningsTracker
         Earned = 0; Spent = 0;
         _bySource.Clear();
         _causes.Clear();
-        _unexplained.Clear();
+        _provisional.Clear();
     }
 
     /// <summary>Takes a balance reading. The first one sets the start; later ones are attributed and added up.</summary>
@@ -100,13 +100,10 @@ public sealed class ScEarningsTracker
         if (delta == 0) return;
         Balance = balance;
         if (delta > 0) Earned += delta; else Spent -= delta;
-        var source = Claim(at, delta);
-        Add(source, delta);
-        if (source == ScEarningsSource.Other)
-        {
-            _unexplained.Add((at, delta));
-            _unexplained.RemoveAll(u => at - u.At > LateCauseWindow);
-        }
+        var cause = Claim(at, delta);
+        Add(cause?.Source ?? ScEarningsSource.Other, delta);
+        _provisional.RemoveAll(p => at - p.At > LateCauseWindow);
+        if (cause?.Expected is null) _provisional.Add((at, delta, cause));
     }
 
     private void Add(ScEarningsSource source, long delta)
@@ -140,43 +137,55 @@ public sealed class ScEarningsTracker
         }
     }
 
-    private static bool Matches(long delta, int sign, decimal? expected)
-        => Math.Sign(delta) == sign && (expected is not { } x || Math.Abs(Math.Abs(delta) - x) <= Math.Max(1, x * AmountTolerance));
-
     private void Note(DateTimeOffset at, ScEarningsSource source, int sign, decimal? expected = null)
     {
         // The HUD and the server both report one completed contract; keep a single cause for the pair.
         if (source == ScEarningsSource.Contracts && _causes.Any(c => c.Source == source && (at - c.At).Duration() < TimeSpan.FromSeconds(5)))
             return;
-        // The balance may already have moved: the telemetry frame often arrives before the log line is read.
-        for (var i = _unexplained.Count - 1; i >= 0; i--)
-        {
-            var (when, delta) = _unexplained[i];
-            if (!Matches(delta, sign, expected) || (at - when).Duration() > LateCauseWindow) continue;
-            _unexplained.RemoveAt(i);
-            Add(ScEarningsSource.Other, -delta);
-            Add(source, delta);
-            return;
-        }
-        _causes.Add((at, source, sign, expected));
-        if (_causes.Count > 64) _causes.RemoveAt(0);
+        Place(new Cause(at, source, sign, expected));
     }
 
-    // A cause that names the amount is the better explanation, so those are tried first.
-    private ScEarningsSource Claim(DateTimeOffset at, long delta)
-        => Claim(at, delta, withAmount: true) ?? Claim(at, delta, withAmount: false) ?? ScEarningsSource.Other;
-
-    private ScEarningsSource? Claim(DateTimeOffset at, long delta, bool withAmount)
+    /// <summary>Puts a cause to a change that already happened (the telemetry frame often beats the log line), or keeps it for one to come.</summary>
+    private void Place(Cause cause)
     {
-        for (var i = _causes.Count - 1; i >= 0; i--)
+        var i = _provisional.FindLastIndex(p => p.Cause is null && cause.Explains(p.At, p.Delta));
+        // A matching amount is better evidence than the sign alone, so it may take over a change claimed that way.
+        if (i < 0 && cause.Expected is not null)
+            i = _provisional.FindLastIndex(p => p.Cause is not null && cause.Explains(p.At, p.Delta));
+        if (i < 0)
         {
-            var (when, source, sign, expected) = _causes[i];
-            if (expected is not null != withAmount) continue;
-            var window = source == ScEarningsSource.Contracts ? ContractWindow : TradeWindow;
-            if (!Matches(delta, sign, expected) || at - when > window || when - at > LateCauseWindow) continue;
-            _causes.RemoveAt(i);
-            return source;
+            _causes.Add(cause);
+            if (_causes.Count > 64) _causes.RemoveAt(0);
+            return;
         }
-        return null;
+        var (at, delta, displaced) = _provisional[i];
+        if (cause.Expected is not null) _provisional.RemoveAt(i);
+        else _provisional[i] = (at, delta, cause);
+        Add(displaced?.Source ?? ScEarningsSource.Other, -delta);
+        Add(cause.Source, delta);
+        // The displaced cause has no amount, so it can't displace another: this ends here.
+        if (displaced is { } d) Place(d);
+    }
+
+    /// <summary>Takes the latest cause that explains the change; one that names the amount is the better explanation.</summary>
+    private Cause? Claim(DateTimeOffset at, long delta)
+    {
+        var i = _causes.FindLastIndex(c => c.Expected is not null && c.Explains(at, delta));
+        if (i < 0) i = _causes.FindLastIndex(c => c.Expected is null && c.Explains(at, delta));
+        if (i < 0) return null;
+        var cause = _causes[i];
+        _causes.RemoveAt(i);
+        return cause;
+    }
+
+    /// <summary>Something the log said that may move the balance. <paramref name="Expected"/> is the amount, when the log gave one.</summary>
+    private readonly record struct Cause(DateTimeOffset At, ScEarningsSource Source, int Sign, decimal? Expected)
+    {
+        /// <summary>Whether a balance change has the right sign, time and (when known) amount for this cause.</summary>
+        public bool Explains(DateTimeOffset changedAt, long delta)
+            => Math.Sign(delta) == Sign
+               && changedAt - At <= (Source == ScEarningsSource.Contracts ? ContractWindow : TradeWindow)
+               && At - changedAt <= LateCauseWindow
+               && (Expected is not { } x || Math.Abs(Math.Abs(delta) - x) <= Math.Max(1, x * AmountTolerance));
     }
 }

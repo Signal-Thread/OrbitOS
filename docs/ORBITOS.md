@@ -40,6 +40,8 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   test, with the app token and secret key you entered. The commodity's game id goes to the Star Citizen Wiki API to get
   its name. Never your balance or handle. Trades are marked as tests until you turn test mode off. A trade OrbitOS is
   not sure about is sent only when you press Send to UEX.
+- **Phonon voices**: downloaded once from GitHub and Hugging Face when you ask, then they run on your PC and send
+  nothing.
 - **Discord presence** (opt-in, default off): the ship, flying / landed / on foot / in quantum, party size and
   session start; the location, jurisdiction and quantum destination only with *Include location,
   jurisdiction and quantum destination*; your RSI handle (as a profile link) and vehicle name only with
@@ -84,7 +86,7 @@ The full table (purpose, recipient, default, retention) is in [STAR_CITIZEN.md](
 
 On its first run OrbitOS copies the setup you had in EDNexus's Star Citizen mode: the telemetry port and
 passphrase choice, the Game.log path, online lookups, tab follow, shield advice, the Action pad, the dashboard's
-tabs and card layout, the overlay and voice choices, keybind backup (on/off, a folder you chose, snapshots kept)
+tabs and card layout, the overlay and voice choices (but not the voice engine), keybind backup (on/off, a folder you chose, snapshots kept)
 and Discord (on only if you had both Discord and its Star Citizen option on). It only reads EDNexus's
 `settings.json` and never changes it. Crash-report and usage-statistics consent are not copied: OrbitOS asks
 its own. The import runs once.
@@ -99,7 +101,7 @@ the pre-release in place.
 - Experimental. It only shows what the game's telemetry service and `Game.log` report, and the log format
   changes between patches.
 - Needs Star Citizen 5.0 or later with Game Telemetry turned on.
-- The overlay and voice callouts are Windows-only.
+- The overlay is Windows-only. On Linux, voice callouts need the Phonon voices (Settings → Overlay & voice).
 - Not available from either source: cargo, coordinates, reputation, and the star system for every location.
 
 ## Support and privacy contact

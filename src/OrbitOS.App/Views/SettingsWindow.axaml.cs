@@ -74,9 +74,7 @@ public partial class SettingsWindow : Window
         MoveOverlayButton.IsEnabled = ResetOverlayPositionButton.IsEnabled = boot.Overlay.IsSupported;
         OverlayNetworkToggle.IsChecked = s.OverlayShowsNetwork;
         VoiceToggle.IsChecked = s.Voice.Enabled;
-        VoiceNameCombo.ItemsSource = boot.Voice.AvailableVoices;
-        VoiceNameCombo.SelectedItem = s.Voice.VoiceName;
-        VoiceVolumeSlider.Value = s.Voice.Volume;
+        VoiceChoice.Load(boot.Voice, s.Voice, "OrbitOS voice callouts are working.");
 
         KeybindBackupToggle.IsChecked = s.KeybindBackup.Enabled;
         KeybindBackupFolderBox.Text = s.KeybindBackup.Folder;
@@ -132,7 +130,7 @@ public partial class SettingsWindow : Window
         _boot.ApplyOverlayChoice(OverlayToggle.IsChecked == true, OverlayGameOnlyToggle.IsChecked == true,
             OverlayAlwaysToggle.IsChecked == true, (int)Math.Round(OverlaySecondsSlider.Value),
             OverlayOpacitySlider.Value / 100, OverlayNetworkToggle.IsChecked == true);
-        _boot.ApplyVoiceChoice(VoiceToggle.IsChecked == true, VoiceNameCombo.SelectedItem as string, (int)VoiceVolumeSlider.Value);
+        _boot.ApplyVoiceChoice(VoiceToggle.IsChecked == true, VoiceChoice.Choice);
         _boot.ApplyKeybindBackup(KeybindBackupToggle.IsChecked == true, KeybindBackupFolderBox.Text);
         _boot.ApplyAutoDownloadChoice(AutoDownloadToggle.IsChecked == true);
         _boot.Usage.ReportChanges(featuresBefore, FeatureStates.Capture(_boot.Settings));
@@ -182,17 +180,6 @@ public partial class SettingsWindow : Window
         // While it can be dragged the overlay is not click-through; never leave it so over the game.
         if (MoveOverlayButton.IsChecked == true) _boot?.Overlay.SetArrangeMode(false);
         base.OnClosed(e);
-    }
-
-    private void OnTestVoice(object? sender, RoutedEventArgs e)
-    {
-        if (_boot is null) return;
-        _boot.Voice.SetVoice(VoiceNameCombo.SelectedItem as string);
-        _boot.Voice.SetVolume((int)VoiceVolumeSlider.Value);
-        _boot.Voice.Speak("OrbitOS voice callouts are working.");
-        // Put the saved choice back: Close must not keep what was only tried.
-        _boot.Voice.SetVoice(_boot.Settings.Voice.VoiceName);
-        _boot.Voice.SetVolume(_boot.Settings.Voice.Volume);
     }
 
     private void ShowKeybindBackupStatus()

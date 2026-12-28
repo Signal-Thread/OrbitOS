@@ -30,7 +30,7 @@ public sealed class Bootstrap
     public IPanelOverlay Overlay { get; } = WindowsPanelOverlay.Create(ScOverlayContent.GameProcessNames);
 
     /// <summary>Spoken callouts: Windows SAPI, or a no-op elsewhere.</summary>
-    public IVoice Voice { get; } = Nexus.UI.Services.Voice.VoiceFactory.Create();
+    public VoiceService Voice { get; } = Nexus.UI.Services.Voice.VoiceFactory.Create(OrbitOSApp.Identity);
 
     /// <summary>Saves the NVIDIA or Xbox Game Bar instant replay after a death; a no-op away from Windows.</summary>
     public ReplaySaver Replay { get; } = new(InstantReplay.CreateForPlatform(ScOverlayContent.GameProcessNames));
@@ -72,8 +72,7 @@ public sealed class Bootstrap
         Overlay.Configure(Settings.Overlay);
 
         // Apply the saved voice choice up front so the very first callout already uses it.
-        Voice.SetVoice(Settings.Voice.VoiceName);
-        Voice.SetVolume(Settings.Voice.Volume);
+        Voice.Configure(Settings.Voice);
 
         Usage.ReportLaunch(FeatureStates.Capture(Settings));
     }
@@ -184,14 +183,12 @@ public sealed class Bootstrap
     }
 
     /// <summary>Persist the voice choices and apply them to the live voice.</summary>
-    public void ApplyVoiceChoice(bool enabled, string? voiceName, int volume)
+    public void ApplyVoiceChoice(bool enabled, Nexus.Core.Settings.VoiceSettings choice)
     {
         Settings.Voice.Enabled = enabled;
-        Settings.Voice.VoiceName = string.IsNullOrWhiteSpace(voiceName) ? null : voiceName;
-        Settings.Voice.Volume = Math.Clamp(volume, 0, 100);
+        Settings.Voice.CopyVoiceFrom(choice);
         Save();
-        Voice.SetVoice(Settings.Voice.VoiceName);
-        Voice.SetVolume(Settings.Voice.Volume);
+        Voice.Configure(Settings.Voice);
     }
 
     /// <summary>Persist the update preference.</summary>

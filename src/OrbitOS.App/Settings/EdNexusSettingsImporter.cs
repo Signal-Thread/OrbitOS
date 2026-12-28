@@ -178,6 +178,7 @@ public sealed class EdNexusSettingsImporter : ISettingsImporter
         target.Overlay.BackgroundOpacity = overlay.BackgroundOpacity;
     }
 
+    // The engine stays OrbitOS's own: each app downloads the Phonon voices for itself.
     private static void ApplyVoice(VoiceSettings voice, OrbitOSSettings target)
     {
         target.Voice.Enabled = voice.Enabled;

@@ -21,7 +21,7 @@ nothing else to install.
 | Platform | How |
 |---|---|
 | Windows 10 (1607) or later, 64-bit | Run `OrbitOS-<version>-setup.exe` |
-| Linux, Steam Deck | `flatpak install --user ./OrbitOS-<version>.flatpak` (the overlay and voice callouts are Windows-only) |
+| Linux, Steam Deck | `flatpak install --user ./OrbitOS-<version>.flatpak` (the overlay is Windows-only; voice callouts need the Phonon voices) |
 
 Then turn on the telemetry in the game: Options > Comms, FOIP, VR & Head Tracking > **Game Telemetry: Yes**. It needs
 Star Citizen 5.0 or later.

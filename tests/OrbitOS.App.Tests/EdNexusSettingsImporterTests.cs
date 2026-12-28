@@ -73,6 +73,7 @@ public sealed class EdNexusSettingsImporterTests : IDisposable
         Assert.True(s.Voice.Enabled);
         Assert.Equal("Microsoft Zira Desktop", s.Voice.VoiceName);
         Assert.Equal(70, s.Voice.Volume);
+        Assert.Equal(Nexus.Core.Voice.VoiceEngine.System, s.Voice.Engine); // the Phonon files are per app
         Assert.Contains("SC.OXYGEN", s.Voice.DisabledCallouts); // case-insensitive set
 
         Assert.True(s.KeybindBackup.Enabled);

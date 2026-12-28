@@ -28,14 +28,14 @@ specific transfer and the player turns it on. OrbitOS's defaults follow that:
 | Data | Purpose | Recipient | Default | Retention |
 |---|---|---|---|---|
 | Telemetry stream and `Game.log` | The dashboard, overlay, alerts and voice callouts | Nobody: read and shown on this PC | Read while OrbitOS runs | In memory for the session; no telemetry history is written to disk (the app's own log records errors only) |
-| Ship class name (e.g. `DRAK_Cutlass_Black`) | Ship specs card | Star Citizen Wiki API (`api.star-citizen.wiki`) | **Off** (Settings → Star Citizen → online lookups) | Answers cached in memory for 24 h. The Wiki API's own terms: non-commercial use, credit the site |
+| Ship class name (e.g. `DRAK_Cutlass_Black`) | Ship specs card | Star Citizen Wiki API (`api.star-citizen.wiki`) | **Off** (Settings → Online & privacy) | Answers cached in memory for 24 h. The Wiki API's own terms: non-commercial use, credit the site |
 | Nothing (plain download of every price and terminal; the Trade routes card also downloads every commodity and, with *Only trade in armistice zones*, every station, city and outpost, the Mining and Salvage cards every raw ore price and refinery yield) | Trade routes, Mining and Salvage cards | UEX Corp (`api.uexcorp.uk`) | **Off** (same setting), and only when you press Find trade routes or Get prices | Prices cached in memory for 10 min, the other lists for 6 h; your location, cargo size, balance, chosen material and load are used on this PC only |
-| Your commodity trades: the commodity, the terminal (so where you were), buy or sell, SCU, price per SCU and whether it is a test, with the UEX app token and secret key you entered; never your balance or handle | Trade log card: adds them to your own UEX trade log | UEX Corp (`api.uexcorp.uk`) | **Off** (Settings → UEX trade log), and marked as tests until you turn test mode off | UEX's, in your account there. The two keys are kept in the settings file on this PC; trades waiting for your answer are kept in memory only |
+| Your commodity trades: the commodity, the terminal (so where you were), buy or sell, SCU, price per SCU and whether it is a test, with the UEX app token and secret key you entered; never your balance or handle | Trade log card: adds them to your own UEX trade log | UEX Corp (`api.uexcorp.uk`) | **Off** (Settings → Online & privacy → UEX trade log), and marked as tests until you turn test mode off | UEX's, in your account there. The two keys are kept in the settings file on this PC; trades waiting for your answer are kept in memory only |
 | The traded commodity's game id | Finding its name for the trade log | Star Citizen Wiki API (`api.star-citizen.wiki`) | **Off** (same setting) | Answers cached in memory for 24 h |
 | Nothing (plain download of the `ptts` program, the speech model and its voices) | The Phonon voices, which then run on this PC | GitHub and Hugging Face | Only when you press Download the voices | In OrbitOS's own folder on this PC until you delete them in Settings |
-| Ship, activity, party size, session start; location/jurisdiction/quantum destination with *Include location, jurisdiction and quantum destination*; RSI handle (profile link) and vehicle name with *Include your RSI handle*; never the aUEC balance | Discord Rich Presence | Your Discord client on this PC (local IPC), which shows it to your Discord friends and servers | **Off** (Settings → Discord presence → *Show Star Citizen activity on Discord*) | Discord's; OrbitOS clears it when you turn it off or close the app |
-| App version, operating system, basic details of the PC (memory, language, time zone), type of error, stack trace, which part of OrbitOS failed, a random install id; never telemetry, `Game.log`, the passphrase or the text of the error message | Crash reports | Sentry | **Off** (asked on first run; Settings → Privacy & online lookups) | Sentry's; the full error stays in the log on this PC |
-| Which OrbitOS features are switched on, and counts of trade route searches, price downloads and opening Settings, with the app version and the same install id; never telemetry, `Game.log`, or what was typed or picked ([full list](ORBITOS.md#data-use)) | Usage statistics | Sentry | **Off** (its own question on first run; Settings → Privacy & online lookups) | Sentry's |
+| Ship, activity, party size, session start; location/jurisdiction/quantum destination with *Include location, jurisdiction and quantum destination*; RSI handle (profile link) and vehicle name with *Include your RSI handle*; never the aUEC balance | Discord Rich Presence | Your Discord client on this PC (local IPC), which shows it to your Discord friends and servers | **Off** (Settings → Online & privacy → Discord presence → *Show Star Citizen activity on Discord*) | Discord's; OrbitOS clears it when you turn it off or close the app |
+| App version, operating system, basic details of the PC (memory, language, time zone), type of error, stack trace, which part of OrbitOS failed, a random install id; never telemetry, `Game.log`, the passphrase or the text of the error message | Crash reports | Sentry | **Off** (asked on first run; Settings → Online & privacy) | Sentry's; the full error stays in the log on this PC |
+| Which OrbitOS features are switched on, and counts of trade route searches, price downloads and opening Settings, with the app version and the same install id; never telemetry, `Game.log`, or what was typed or picked ([full list](ORBITOS.md#data-use)) | Usage statistics | Sentry | **Off** (its own question on first run; Settings → Online & privacy) | Sentry's |
 | What the player writes in the feedback form, their email address if they give one, app version, operating system; no logs, install id, telemetry or `Game.log` are attached | Feedback | Sentry | Only when the player presses Send (Settings or About → Send feedback) | Sentry's |
 | Telemetry passphrase | Authenticating to the local telemetry service | Nobody: sent only to the game on `127.0.0.1` | Read from the game's profile, or pasted in Settings | In the settings file on this PC |
 
@@ -188,10 +188,12 @@ Not available from either source: anything about the rock, laser, scraper or hop
 ## What the app shows
 
 - **First run**: a consent prompt over the dashboard asks about online lookups (closing it asks again next launch).
-- **Settings → Star Citizen**: telemetry port and passphrase, the shield hint, the Action pad, the replays after a
-  death, a ship kill and a CrimeStat, "Speak Star Citizen alerts" (on by default; needs voice callouts on), which activities switch tabs, and "Look up ship specs and trade
-  prices online" (off by default). **Settings → Discord presence**: "Show Star Citizen activity on Discord" (off by
-  default). Also overlay & voice, keybind backup (`actionmaps.xml`), updates and developer mode.
+- **Settings** has a tab per topic. **Star Citizen**: telemetry passphrase, the shield hint, the Action pad, and the
+  replays after a death, a ship kill and a CrimeStat. **Dashboard**: which activities switch tabs, and resetting the tabs.
+  **Overlay & voice**: also "Speak Star Citizen alerts" (on by default; needs voice callouts on). **Online & privacy**:
+  "Look up ship specs and trade prices online" (off by default), the UEX trade log, and Discord presence with "Show Star
+  Citizen activity on Discord" (off by default). **General**: keybind backup (`actionmaps.xml`) and updates.
+  **Developer**: developer mode.
 - **Look**: the Blue palette from `Nexus.UI` (blues on near-black). The header shows the RSI handle and aUEC.
 - **Layout**: the shared card system from `Nexus.UI` (the same one EDNexus uses). Cards collapse (▾) and switch between one and two columns
   (▬), are packed into as many masonry columns as the window fits (each only as tall as its content), and are dragged
@@ -202,7 +204,7 @@ Not available from either source: anything about the rock, laser, scraper or hop
   an activity tab is shown (Flight, Combat, On foot, Mining, Salvage, or a tab you name Combat or Scanning), the dashboard follows what you do, from the telemetry's operator mode, crew
   role and locomotion: pilot → Flight, gunnery/turret/missiles or a gunner seat → Combat, mining → Mining, salvage →
   Salvage, scanning → Scanning, on foot / EVA → On foot (seated activities without their own tab go to Flight). A tab
-  picked by hand stays until the activity changes. Settings → Star Citizen picks which activities switch tabs
+  picked by hand stays until the activity changes. Settings → Dashboard picks which activities switch tabs
   (`TabFollowOff`) and how long an activity must last first (`TabFollowDelaySeconds`). The arrangement is saved in `Dashboard` in OrbitOS's `settings.json`. Combat only shows while the telemetry reports combat data.
 
 Cards:
@@ -217,7 +219,7 @@ Cards:
 | Combat: weapon group, ready/powered counts and each weapon, countermeasures (amber when low), turret | telemetry |
 | Session & performance: shard (telemetry, log fallback), ping, packet loss, server FPS and hitches with a "server struggling" hint, client FPS, frame time with a one-minute sparkline, GPU time, VRAM bar; a one-line hint when Game Telemetry Debug Info is off; a checkbox adds ping and server FPS to the overlay HUD | telemetry `GameFrame.debug` |
 | Earnings: net aUEC, aUEC/h, earned/spent, per source with its own rate; time and aUEC per activity (operator mode) | telemetry balance + log via `ScEarningsTracker`, `ScActivityLedger` |
-| Trade log, only while Settings → UEX trade log is on: each commodity trade made while OrbitOS runs, added to your own UEX trade log. It is sent by itself only when your balance changed by its total, live telemetry puts you at exactly one UEX terminal, the commodity is known, and the amount is whole SCU in one size of box. Otherwise the card says what is unsure and you check it, then press Send to UEX or Don't log. Nothing is ever resent by itself | log (`SendCommodityBuyRequest` / `SendCommoditySellRequest`) + telemetry balance and location, UEX's terminal and commodity lists, the wiki for the commodity's name |
+| Trade log, only while Settings → Online & privacy → UEX trade log is on: each commodity trade made while OrbitOS runs, added to your own UEX trade log. It is sent by itself only when your balance changed by its total, live telemetry puts you at exactly one UEX terminal, the commodity is known, and the amount is whole SCU in one size of box. Otherwise the card says what is unsure and you check it, then press Send to UEX or Don't log. Nothing is ever resent by itself | log (`SendCommodityBuyRequest` / `SendCommoditySellRequest`) + telemetry balance and location, UEX's terminal and commodity lists, the wiki for the commodity's name |
 | Mining: time in mining mode; a signature box (type the scanner's RS number, get the ore and rock count); where the picked ore sells best raw and refined, and the refineries with the best yield, per star system; refinery orders the log says are complete | telemetry operator mode, a community signature table (`ScSignatures`), UEX when you press Get prices, log notifications |
 | Salvage: time in salvage mode; a signature box (salvageable panels, wreck debris); where RMC and construction materials sell best, per star system | same |
 | Location: breadcrumb (system › planet › place), jurisdiction, zones, quantum, shard | telemetry `ActorState.location` first; log fallback, and monitored space / private property only from the log |
@@ -238,7 +240,7 @@ warning lights going major (missile, collision, taking hits; PROX and HIT re-arm
 they blink with each hit), decoys or noise dropping to 2 or fewer (only after the ship had more), ambient
 radiation ≥ 0.3 (the field catalog's warning level), intoxicated or overdosed (coming down from an overdose is not
 announced again), and air pressure < 0.5 atm on foot (only once the stream has sent a real pressure). With voice callouts on
-and Settings → Star Citizen → "Speak Star Citizen alerts" on (default), each alert is spoken; one kind can be silenced
+and Settings → Overlay & voice → "Speak Star Citizen alerts" on (default), each alert is spoken; one kind can be silenced
 by adding `Sc<Kind>` (e.g. `ScHungry`) to the voice `DisabledCallouts` in settings.json.
 
 **Earnings** attribution is a heuristic: a balance change goes to the most recent unclaimed contract completion

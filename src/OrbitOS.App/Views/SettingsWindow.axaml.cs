@@ -86,18 +86,24 @@ public partial class SettingsWindow : Window
         VersionLine.Text = "v" + MainWindowViewModel.AppVersion();
         UpdateLine.Text = AutoUpdateService.LastDownloadedPath is { } p ? "Downloaded: " + System.IO.Path.GetFileName(p) : "—";
 
-        DevSection.IsVisible = Bootstrap.DeveloperToolsAvailable;
+        DevTab.IsVisible = Bootstrap.DeveloperToolsAvailable;
         SampleDataToggle.IsChecked = boot.SampleData;
 
-        // SizeToContent grows the window past the bottom of the screen, so the body never scrolled.
-        WindowFit.FitToScreen(this);
+        FitToScreen();
     }
 
     /// <inheritdoc />
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        FitToScreen();
+    }
+
+    /// <summary>Opens no taller or wider than the screen; each tab scrolls what doesn't fit.</summary>
+    private void FitToScreen()
+    {
         WindowFit.FitToScreen(this);
+        Height = Math.Min(Height, MaxHeight);
     }
 
     private void OnSave(object? sender, RoutedEventArgs e)

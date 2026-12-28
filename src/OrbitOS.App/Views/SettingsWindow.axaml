@@ -6,13 +6,14 @@
         x:Class="OrbitOS.App.Views.SettingsWindow"
         Title="OrbitOS — Settings"
         Icon="/Assets/orbitos.png"
-        Width="880" SizeToContent="Height"
+        Width="880" Height="720"
         MinWidth="380" MinHeight="240"
         WindowStartupLocation="CenterOwner"
         CanResize="True" Background="{StaticResource CardBg}">
   <!-- OrbitOS's settings: the Star Citizen page that used to be in EDNexus's Settings, plus the shared
        sections (privacy and online lookups, Discord, overlay & voice, keybind backup, updates). Nothing is
-       applied until Save. The body scrolls; the action row stays docked at the bottom. -->
+       applied until Save, which applies every tab, not just the one showing. Sections are grouped into tabs that
+       each scroll on their own; the window keeps one size, and the action row stays docked at the bottom. -->
   <Window.Styles>
     <Style Selector="TextBlock.section">
       <Setter Property="Foreground" Value="{StaticResource AmberBrush}" />
@@ -33,6 +34,34 @@
     <Style Selector="CheckBox">
       <Setter Property="Foreground" Value="{StaticResource Ink}" />
     </Style>
+    <!-- Tab headers in the app's own look: Fluent's default is far larger than the rest of this dialog. -->
+    <Style Selector="TabControl.pages">
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="TabControl.pages > TabItem">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="Foreground" Value="{StaticResource InkDim}" />
+    </Style>
+    <Style Selector="TabControl.pages > TabItem:selected">
+      <Setter Property="Foreground" Value="{StaticResource AmberBrush}" />
+    </Style>
+    <Style Selector="TabControl.pages > TabItem:selected /template/ Border#PART_SelectedPipe">
+      <Setter Property="Background" Value="{StaticResource AmberBrush}" />
+    </Style>
+    <Style Selector="TabControl.pages /template/ ItemsPresenter#PART_ItemsPresenter">
+      <Setter Property="Margin" Value="12,6,12,0" />
+    </Style>
+    <!-- One tab's body: its sections are packed into however many columns the current width fits, so
+         nothing is padded out to match a neighbour's height. -->
+    <Style Selector="controls|MasonryPanel.page">
+      <Setter Property="Margin" Value="24,16,24,20" />
+      <Setter Property="MinColumnWidth" Value="340" />
+      <Setter Property="ColumnSpacing" Value="16" />
+      <Setter Property="RowSpacing" Value="16" />
+    </Style>
   </Window.Styles>
 
   <DockPanel>
@@ -46,11 +75,47 @@
       </StackPanel>
     </Border>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <controls:MasonryPanel Margin="24,24,24,20" MinColumnWidth="340" ColumnSpacing="16" RowSpacing="16">
+    <TabControl Classes="pages">
+      <TabItem Header="General"><ScrollViewer><controls:MasonryPanel Classes="page">
+        <StackPanel Spacing="8">
+          <TextBlock Text="KEYBIND BACKUP" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="KeybindBackupToggle" Content="Back up my Star Citizen keybinds" />
+              <TextBlock Classes="hint"
+                         Text="Copies Star Citizen's actionmaps.xml and exported layouts (every channel: LIVE, PTU...) into a dated folder when OrbitOS starts and whenever they change. Leave the folder blank to use Backups\OrbitOS\Keybinds in your OneDrive. The 20 newest snapshots are kept. Your game files are only read, never changed." />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox x:Name="KeybindBackupFolderBox" Foreground="{StaticResource Ink}" Background="{StaticResource CardBg}" />
+                <Button Grid.Column="1" Content="Browse…" Click="OnBrowseKeybindBackupFolder" Margin="10,0,0,0" Padding="10" />
+              </Grid>
+              <Button Content="Back up now" Click="OnBackUpKeybindsNow" Padding="10" HorizontalAlignment="Left" />
+              <TextBlock x:Name="KeybindBackupStatus" Classes="hint" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
 
         <StackPanel Spacing="8">
-          <TextBlock Text="STAR CITIZEN" Classes="section" />
+          <TextBlock Text="UPDATES" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="AutoDownloadToggle" Content="Automatically download updates on startup" />
+              <TextBlock Classes="hint"
+                         Text="When enabled, OrbitOS fetches the latest release for your platform and downloads it to your temp folder. Installation must still be performed by you." />
+              <WrapPanel ItemSpacing="10" LineSpacing="4">
+                <TextBlock Text="Version:" Foreground="{StaticResource Ink}" VerticalAlignment="Center" />
+                <TextBlock x:Name="VersionLine" Foreground="{StaticResource InkDim}" VerticalAlignment="Center" />
+                <TextBlock Text="Update:" Foreground="{StaticResource Ink}" VerticalAlignment="Center" Margin="14,0,0,0" />
+                <TextBlock x:Name="UpdateLine" Foreground="{StaticResource InkDim}" VerticalAlignment="Center" />
+              </WrapPanel>
+              <Button x:Name="CheckNowButton" Content="Check for updates now" Click="OnCheckNow" Padding="10" HorizontalAlignment="Left" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </controls:MasonryPanel></ScrollViewer></TabItem>
+
+      <TabItem Header="Star Citizen"><ScrollViewer><controls:MasonryPanel Classes="page">
+        <StackPanel Spacing="8">
+          <TextBlock Text="TELEMETRY" Classes="section" />
           <Border Classes="block">
             <StackPanel Spacing="10">
               <TextBlock Classes="hint" Text="{x:Static res:StarCitizenStrings.ModeDisclosure}" />
@@ -60,12 +125,36 @@
                        MaxLength="128" />
               <TextBlock Classes="hint"
                          Text="Star Citizen 5.0 asks every telemetry client for a passphrase. Turn on Game Telemetry in the game under Options > Comms, FOIP, VR &amp; Head Tracking; the game then saves a passphrase in your profile and OrbitOS reads it from there. If that fails, copy it with the Game Telemetry Passphrase button and paste it above. It stays in your settings file on this PC." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="COMBAT CONSOLE" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
               <CheckBox x:Name="ShieldAdviceToggle" Content="Combat console: hint which shield face to turn toward the attacker" />
               <TextBlock Classes="hint"
                          Text="Off by default. When one shield face is dropping and another is much stronger, the console suggests turning the strong face toward the fire. It cannot see or change how shield power is split between faces." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="ACTION PAD" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
               <CheckBox x:Name="GameActionsToggle" Content="Action pad: press game actions from OrbitOS" />
               <TextBlock Classes="hint"
                          Text="Adds an Action pad card with buttons you pick from the actions the game allows (lights, landing gear, doors...). An action is sent only when you click its button: never from telemetry, alerts or timers. The game must allow it too: turn on Game Telemetry Actions under Options > Comms, FOIP, VR &amp; Head Tracking (off by default). Anything that can reach the game with your passphrase can then press those actions, so keep Local Services Access on Local Only." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="INSTANT REPLAY" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
               <CheckBox x:Name="ReplayToggle" Content="Save an instant replay when I'm downed or killed" />
               <CheckBox x:Name="ReplayShipKillToggle" Content="Save an instant replay when I destroy another player's ship" />
               <TextBlock Classes="hint" Text="{x:Static res:StarCitizenStrings.ReplayShipKillHint}" />
@@ -81,10 +170,17 @@
                 <Button x:Name="ReplaySettingsButton" Content="Windows capture settings ↗" Click="OnOpenCaptureSettings"
                         Padding="8,2" FontSize="11" Margin="0,0,0,4" />
               </WrapPanel>
-              <CheckBox x:Name="SpeakAlertsToggle" Content="Speak Star Citizen alerts" />
-              <TextBlock Classes="hint"
-                         Text="Low health, oxygen, food or water, body temperature, unbreathable air, low air pressure, radiation, intoxication, being downed, hull, shields, fuel, low quantum fuel when you pick a jump, missile lock, collision and hit warnings, low countermeasures, quantum arrival, contract objectives and time left, CrimeStat and armistice. Uses the voice callouts, so turn those on too." />
-              <TextBlock Text="Switch dashboard tabs as you play" Foreground="{StaticResource Ink}" Margin="0,6,0,0" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </controls:MasonryPanel></ScrollViewer></TabItem>
+
+      <TabItem Header="Dashboard"><ScrollViewer><controls:MasonryPanel Classes="page">
+        <StackPanel Spacing="8">
+          <TextBlock Text="TAB SWITCHING" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <TextBlock Text="Switch dashboard tabs as you play" Foreground="{StaticResource Ink}" />
               <WrapPanel Orientation="Horizontal">
                 <CheckBox x:Name="FollowShipToggle" Content="Flight" Margin="0,0,16,4" />
                 <CheckBox x:Name="FollowFootToggle" Content="On foot" Margin="0,0,16,4" />
@@ -103,6 +199,68 @@
           </Border>
         </StackPanel>
 
+        <StackPanel Spacing="8">
+          <TextBlock Text="TABS AND CARDS" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="hint"
+                         Text="Right-click a tab to rename it, pick its cards, reset its cards or move it. This puts every tab and card back to how OrbitOS first set them up, and removes tabs you added." />
+              <Button x:Name="ResetTabsButton" Content="{x:Static res:WorkspaceStrings.MenuResetAll}" Click="OnResetAllTabs"
+                      Padding="10" HorizontalAlignment="Left" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </controls:MasonryPanel></ScrollViewer></TabItem>
+
+      <TabItem Header="Overlay &amp; voice"><ScrollViewer><controls:MasonryPanel Classes="page">
+        <StackPanel Spacing="8">
+          <TextBlock Text="OVERLAY" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="OverlayToggle" Content="Show in-game overlay" />
+              <CheckBox x:Name="OverlayGameOnlyToggle" Content="Only show while Star Citizen is in front" />
+              <CheckBox x:Name="OverlayAlwaysToggle" Content="Keep it on screen all the time" IsCheckedChanged="OnOverlayAlwaysChanged" />
+              <TextBlock Classes="hint"
+                         Text="When off, the panel comes up for a few seconds when something changes (an alert, a gauge getting low, a warning light, a new ship or place) and then goes away." />
+              <StackPanel x:Name="OverlaySecondsRow" Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Show for" Foreground="{StaticResource Ink}" FontSize="12" Width="70" VerticalAlignment="Center" />
+                <Slider x:Name="OverlaySecondsSlider" Minimum="3" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" Width="180" />
+                <TextBlock Text="{Binding #OverlaySecondsSlider.Value, StringFormat='{}{0:0} s'}" Foreground="{StaticResource Ink}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="Background" Foreground="{StaticResource Ink}" FontSize="12" Width="70" VerticalAlignment="Center" />
+                <Slider x:Name="OverlayOpacitySlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Width="180" />
+                <TextBlock Text="{Binding #OverlayOpacitySlider.Value, StringFormat='{}{0:0}% solid'}" Foreground="{StaticResource Ink}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+
+              <CheckBox x:Name="OverlayNetworkToggle" Content="Add ping and server FPS (needs Game Telemetry Debug Info)" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <ToggleButton x:Name="MoveOverlayButton" Content="Move overlay" Padding="10,6"
+                              IsCheckedChanged="OnMoveOverlayChanged" />
+                <Button x:Name="ResetOverlayPositionButton" Content="Reset position" Padding="10,6"
+                        Click="OnResetOverlayPosition" />
+              </StackPanel>
+              <TextBlock Classes="hint" Text="Move overlay shows the panel so you can drag it where you want; its place is saved as you drop it. The overlay is Windows only; elsewhere these settings are kept but do nothing." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="VOICE" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="VoiceToggle" Content="Speak callouts" />
+              <nexusViews:VoiceOptions x:Name="VoiceChoice" />
+
+              <CheckBox x:Name="SpeakAlertsToggle" Content="Speak Star Citizen alerts" />
+              <TextBlock Classes="hint"
+                         Text="Low health, oxygen, food or water, body temperature, unbreathable air, low air pressure, radiation, intoxication, being downed, hull, shields, fuel, low quantum fuel when you pick a jump, missile lock, collision and hit warnings, low countermeasures, quantum arrival, contract objectives and time left, CrimeStat and armistice. Needs Speak callouts on." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </controls:MasonryPanel></ScrollViewer></TabItem>
+
+      <TabItem Header="Online &amp; privacy"><ScrollViewer><controls:MasonryPanel Classes="page">
         <StackPanel Spacing="8">
           <TextBlock Text="PRIVACY &amp; ONLINE LOOKUPS" Classes="section" />
           <Border Classes="block">
@@ -152,91 +310,11 @@
             </StackPanel>
           </Border>
         </StackPanel>
+      </controls:MasonryPanel></ScrollViewer></TabItem>
 
-        <StackPanel Spacing="8">
-          <TextBlock Text="OVERLAY &amp; VOICE" Classes="section" />
-          <Border Classes="block">
-            <StackPanel Spacing="10">
-              <CheckBox x:Name="OverlayToggle" Content="Show in-game overlay" />
-              <CheckBox x:Name="OverlayGameOnlyToggle" Content="Only show while Star Citizen is in front" />
-              <CheckBox x:Name="OverlayAlwaysToggle" Content="Keep it on screen all the time" IsCheckedChanged="OnOverlayAlwaysChanged" />
-              <TextBlock Classes="hint"
-                         Text="When off, the panel comes up for a few seconds when something changes (an alert, a gauge getting low, a warning light, a new ship or place) and then goes away." />
-              <StackPanel x:Name="OverlaySecondsRow" Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="Show for" Foreground="{StaticResource Ink}" FontSize="12" Width="70" VerticalAlignment="Center" />
-                <Slider x:Name="OverlaySecondsSlider" Minimum="3" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" Width="180" />
-                <TextBlock Text="{Binding #OverlaySecondsSlider.Value, StringFormat='{}{0:0} s'}" Foreground="{StaticResource Ink}" FontSize="12" VerticalAlignment="Center" />
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="Background" Foreground="{StaticResource Ink}" FontSize="12" Width="70" VerticalAlignment="Center" />
-                <Slider x:Name="OverlayOpacitySlider" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Width="180" />
-                <TextBlock Text="{Binding #OverlayOpacitySlider.Value, StringFormat='{}{0:0}% solid'}" Foreground="{StaticResource Ink}" FontSize="12" VerticalAlignment="Center" />
-              </StackPanel>
-
-              <CheckBox x:Name="OverlayNetworkToggle" Content="Add ping and server FPS (needs Game Telemetry Debug Info)" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <ToggleButton x:Name="MoveOverlayButton" Content="Move overlay" Padding="10,6"
-                              IsCheckedChanged="OnMoveOverlayChanged" />
-                <Button x:Name="ResetOverlayPositionButton" Content="Reset position" Padding="10,6"
-                        Click="OnResetOverlayPosition" />
-              </StackPanel>
-              <TextBlock Classes="hint" Text="Move overlay shows the panel so you can drag it where you want; its place is saved as you drop it. The overlay is Windows only; elsewhere these settings are kept but do nothing." />
-
-              <CheckBox x:Name="VoiceToggle" Content="Speak callouts" Margin="0,8,0,0" />
-              <nexusViews:VoiceOptions x:Name="VoiceChoice" />
-            </StackPanel>
-          </Border>
-        </StackPanel>
-
-        <StackPanel Spacing="8">
-          <TextBlock Text="KEYBIND BACKUP" Classes="section" />
-          <Border Classes="block">
-            <StackPanel Spacing="10">
-              <CheckBox x:Name="KeybindBackupToggle" Content="Back up my Star Citizen keybinds" />
-              <TextBlock Classes="hint"
-                         Text="Copies Star Citizen's actionmaps.xml and exported layouts (every channel: LIVE, PTU...) into a dated folder when OrbitOS starts and whenever they change. Leave the folder blank to use Backups\OrbitOS\Keybinds in your OneDrive. The 20 newest snapshots are kept. Your game files are only read, never changed." />
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBox x:Name="KeybindBackupFolderBox" Foreground="{StaticResource Ink}" Background="{StaticResource CardBg}" />
-                <Button Grid.Column="1" Content="Browse…" Click="OnBrowseKeybindBackupFolder" Margin="10,0,0,0" Padding="10" />
-              </Grid>
-              <Button Content="Back up now" Click="OnBackUpKeybindsNow" Padding="10" HorizontalAlignment="Left" />
-              <TextBlock x:Name="KeybindBackupStatus" Classes="hint" />
-            </StackPanel>
-          </Border>
-        </StackPanel>
-
-        <StackPanel Spacing="8">
-          <TextBlock Text="DASHBOARD" Classes="section" />
-          <Border Classes="block">
-            <StackPanel Spacing="10">
-              <TextBlock Classes="hint"
-                         Text="Right-click a tab to rename it, pick its cards, reset its cards or move it. This puts every tab and card back to how OrbitOS first set them up, and removes tabs you added." />
-              <Button x:Name="ResetTabsButton" Content="{x:Static res:WorkspaceStrings.MenuResetAll}" Click="OnResetAllTabs"
-                      Padding="10" HorizontalAlignment="Left" />
-            </StackPanel>
-          </Border>
-        </StackPanel>
-
-        <StackPanel Spacing="8">
-          <TextBlock Text="UPDATES" Classes="section" />
-          <Border Classes="block">
-            <StackPanel Spacing="10">
-              <CheckBox x:Name="AutoDownloadToggle" Content="Automatically download updates on startup" />
-              <TextBlock Classes="hint"
-                         Text="When enabled, OrbitOS fetches the latest release for your platform and downloads it to your temp folder. Installation must still be performed by you." />
-              <WrapPanel ItemSpacing="10" LineSpacing="4">
-                <TextBlock Text="Version:" Foreground="{StaticResource Ink}" VerticalAlignment="Center" />
-                <TextBlock x:Name="VersionLine" Foreground="{StaticResource InkDim}" VerticalAlignment="Center" />
-                <TextBlock Text="Update:" Foreground="{StaticResource Ink}" VerticalAlignment="Center" Margin="14,0,0,0" />
-                <TextBlock x:Name="UpdateLine" Foreground="{StaticResource InkDim}" VerticalAlignment="Center" />
-              </WrapPanel>
-              <Button x:Name="CheckNowButton" Content="Check for updates now" Click="OnCheckNow" Padding="10" HorizontalAlignment="Left" />
-            </StackPanel>
-          </Border>
-        </StackPanel>
-
+      <TabItem x:Name="DevTab" Header="Developer" IsVisible="False"><ScrollViewer><controls:MasonryPanel Classes="page">
         <!-- Hidden when ORBITOS_DEVTOOLS=false. -->
-        <StackPanel x:Name="DevSection" Spacing="8" IsVisible="False">
+        <StackPanel Spacing="8">
           <TextBlock Text="DEVELOPER OPTIONS" Classes="section" />
           <Border Classes="block">
             <StackPanel Spacing="10">
@@ -246,7 +324,7 @@
             </StackPanel>
           </Border>
         </StackPanel>
-      </controls:MasonryPanel>
-    </ScrollViewer>
+      </controls:MasonryPanel></ScrollViewer></TabItem>
+    </TabControl>
   </DockPanel>
 </Window>

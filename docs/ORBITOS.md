@@ -20,6 +20,8 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   the passphrase the game saves in your profile, or one you paste in Settings.
 - **`Game.log`**, the text log the game writes in its install folder, for events the telemetry does not carry
   (contracts, party, crime, shard and so on).
+- **The logs the game saved of earlier sessions** (`logbackups`, next to `Game.log`), once each, for the blueprints you received.
+- **The fabricator's screen, optional and off by default** (Windows only): which blueprint you select there, read off the screen.
 - **Community data, optional and off by default**: ship specs, blueprints and the missions that reward them from the
   Star Citizen Wiki API (`api.star-citizen.wiki`), and commodity prices from UEX Corp (`api.uexcorp.uk`). The UEX trade log, a separate
   opt-in, reads UEX's terminal and commodity lists and commodity names from the wiki.
@@ -29,6 +31,11 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
 - The telemetry and `Game.log` are read **on your PC and stay there**: nothing is pooled across players, and
   nothing is used for tracking or profiling. Nothing leaves your device unless you turn on one of the opt-ins
   below.
+- **Reading the fabricator's screen** (opt-in, default off) sends nothing, but it watches your screen: while Star Citizen is
+  the window in front, it takes a picture of the top left part of the game's window about every 3 seconds and looks for the
+  words FABRICATION KIOSK. Only while they are there, it also reads the part with the blueprint's name, about once a second,
+  and then asks you whether to add that blueprint to the Owned list. Anything in front of the game in those parts is in the
+  picture too. The pictures are read on your PC and never saved. It needs the game in English, in Borderless or Windowed mode.
 - **Online lookups** (opt-in, default off): the ship's class name (e.g. `DRAK_Cutlass_Black`) to the Star
   Citizen Wiki API for specs, and the blueprint names you search for and choose on the Blueprints card for the missions that
   reward them (chosen ones again when OrbitOS starts), both cached in memory for 24 h; plain downloads of UEX Corp's full price, terminal and

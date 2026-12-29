@@ -129,6 +129,15 @@
     },
     {
       "kind": "package",
+      "name": "Clipper2",
+      "version": "2.0.0",
+      "license": "BSL-1.0",
+      "url": "https://www.angusj.com/clipper2/Docs/Overview.htm",
+      "authors": "Angus Johnson",
+      "direct": false
+    },
+    {
+      "kind": "package",
       "name": "CommunityToolkit.Mvvm",
       "version": "8.4.2",
       "license": "MIT",
@@ -264,12 +273,39 @@
     },
     {
       "kind": "package",
+      "name": "Microsoft.ML.OnnxRuntime",
+      "version": "1.29.0",
+      "license": "MIT",
+      "url": "https://github.com/Microsoft/onnxruntime",
+      "authors": "Microsoft",
+      "direct": false
+    },
+    {
+      "kind": "package",
+      "name": "Microsoft.ML.OnnxRuntime.Managed",
+      "version": "1.29.0",
+      "license": "MIT",
+      "url": "https://github.com/Microsoft/onnxruntime",
+      "authors": "Microsoft",
+      "direct": false
+    },
+    {
+      "kind": "package",
       "name": "Newtonsoft.Json",
       "version": "13.0.1",
       "license": "MIT",
       "url": "https://www.newtonsoft.com/json",
       "authors": "James Newton-King",
       "direct": false
+    },
+    {
+      "kind": "package",
+      "name": "RapidOcrNet",
+      "version": "4.2.0",
+      "license": "Apache-2.0",
+      "url": "https://github.com/BobLd/RapidOcrNet",
+      "authors": "BobLd,RapidOCR",
+      "direct": true
     },
     {
       "kind": "package",
@@ -327,6 +363,15 @@
     },
     {
       "kind": "package",
+      "name": "System.Numerics.Tensors",
+      "version": "9.0.0",
+      "license": "MIT",
+      "url": "https://dot.net/",
+      "authors": "Microsoft",
+      "direct": false
+    },
+    {
+      "kind": "package",
       "name": "Tmds.DBus.Protocol",
       "version": "0.94.1",
       "license": "MIT",
@@ -372,7 +417,7 @@
       "url": "https://api.star-citizen.wiki",
       "authors": "Star Citizen Wiki",
       "direct": true,
-      "note": "Ship specs, fetched at runtime only when online lookups are on; only the ship's class name is sent."
+      "note": "Ship specs, fetched at runtime only when online lookups are on; only the ship's class name is sent. The list of blueprint names that ships with the app was made from it."
     },
     {
       "kind": "data",
@@ -403,6 +448,16 @@
       "authors": "Gradium",
       "direct": true,
       "note": "Not shipped: downloaded from Hugging Face together with ptts, and run on this PC."
+    },
+    {
+      "kind": "data",
+      "name": "PaddleOCR PP-OCRv5 models",
+      "version": "v5",
+      "license": "Apache-2.0",
+      "url": "https://github.com/PaddlePaddle/PaddleOCR",
+      "authors": "PaddlePaddle Authors",
+      "direct": true,
+      "note": "Text recognition for the fabricator reader, converted to ONNX by RapidOCR and shipped with the Windows build. Runs on this PC."
     }
   ]
 }

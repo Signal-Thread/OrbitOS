@@ -119,6 +119,8 @@ public static class StarCitizenStrings
     /// local only, the two opt-ins, and the support/privacy contact.
     /// </summary>
     public static string ModeDisclosure => Get(nameof(ModeDisclosure));
+    /// <summary>What the fabricator reader looks at, shown before it is turned on and in Settings.</summary>
+    public static string FabricatorReaderExplained => Get(nameof(FabricatorReaderExplained));
     /// <summary>The About notice (Settings and the open-source window): compatibility statement plus disclaimer.</summary>
     public static string AboutNotice => Get(nameof(AboutNotice));
     /// <summary>Support and privacy contact address.</summary>

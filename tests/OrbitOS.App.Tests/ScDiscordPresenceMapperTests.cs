@@ -100,8 +100,16 @@ public class ScDiscordPresenceMapperTests
 
         var p = ScDiscordPresenceMapper.Map(null, s, All)!;
 
-        Assert.Equal("microTech · 2 in party", p.State);
+        Assert.Equal("microTech · In a party with 2+ others", p.State);
         Assert.DoesNotContain("Friend", p.State);   // party members are counted, never named
+    }
+
+    [Fact]
+    public void A_party_without_known_members_is_still_shown()
+    {
+        var s = Session(new PartyChanged(T0.AddMinutes(2), PartyChange.Created));
+
+        Assert.Equal("In a party", ScDiscordPresenceMapper.Map(null, s, All)!.State);
     }
 
     [Fact]
@@ -130,7 +138,7 @@ public class ScDiscordPresenceMapperTests
         var p = ScDiscordPresenceMapper.Map(null, s, NoLocation)!;
 
         Assert.Equal(ScDiscordPresenceMapper.HiddenQuantum, p.Details);
-        Assert.Equal("1 in party", p.State);
+        Assert.Equal("In a party with 1+ other", p.State);
         var text = $"{p.State} {p.Details} {p.LargeImageText} {p.SmallImageText} {string.Join(' ', p.Buttons.Select(b => b.Url))}";
         Assert.DoesNotContain("microTech", text);
         Assert.DoesNotContain("Babbage", text);

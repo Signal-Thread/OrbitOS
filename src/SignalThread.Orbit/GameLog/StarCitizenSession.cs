@@ -20,6 +20,14 @@ public sealed class StarCitizenSession
     private const int RecentLimit = 50;
     private ShopPurchaseRequested? _pendingPurchase;
 
+    /// <summary>How long after an invite "You have joined party" is taken to be the answer to it.</summary>
+    private static readonly TimeSpan InviteLifetime = TimeSpan.FromMinutes(5);
+    private PartyInviteReceived? _lastInvite;
+    /// <summary>Ids of the other party members whose markers were seen.</summary>
+    private readonly HashSet<string> _partyIds = new(StringComparer.Ordinal);
+    /// <summary>Player names by id, from lines that carry both; party markers only have the id.</summary>
+    private readonly Dictionary<string, string> _playerNames = new(StringComparer.Ordinal);
+
     /// <summary>Raised after every applied event.</summary>
     public event Action<GameLogEvent>? Changed;
 
@@ -84,11 +92,26 @@ public sealed class StarCitizenSession
     /// <summary>Deaths this session.</summary>
     public int Deaths { get; private set; }
 
-    /// <summary>Party members currently connected.</summary>
+    /// <summary>True while the player is in a party, also when none of its members can be named.</summary>
+    public bool InParty { get; private set; }
+    /// <summary>
+    /// How many others are known to be in the party, named or not. A minimum: the log does not say who is in a party
+    /// the player created, or in one that began before this log.
+    /// </summary>
+    public int PartyOthers
+    {
+        get
+        {
+            // An unnamed marker may belong to a member whose name is known but whose id is not: count those two once.
+            var namedIds = _partyIds.Count(id => _playerNames.TryGetValue(id, out var name) && Party.Contains(name));
+            return Party.Count + Math.Max(0, _partyIds.Count - namedIds - (Party.Count - namedIds));
+        }
+    }
+    /// <summary>Party members the log has named. See <see cref="PartyOthers"/> for how many there are.</summary>
     public HashSet<string> Party { get; } = new(StringComparer.OrdinalIgnoreCase);
-    /// <summary>When each member in <see cref="Party"/> was last seen connecting.</summary>
+    /// <summary>When each member in <see cref="Party"/> joined; without an entry when the log does not say.</summary>
     public Dictionary<string, DateTimeOffset> PartyJoinedAt { get; } = new(StringComparer.OrdinalIgnoreCase);
-    /// <summary>Party members who disconnected this session and have not come back, with when they left.</summary>
+    /// <summary>Party members who left this session and have not come back, with when they left.</summary>
     public Dictionary<string, DateTimeOffset> PartyLeftAt { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Last <c>50</c> events, newest last.</summary>
@@ -179,19 +202,34 @@ public sealed class StarCitizenSession
                 }
                 break;
 
+            case PartyChanged pc:
+                ClearParty();
+                InParty = pc.Change is PartyChange.Created or PartyChange.Joined;
+                if (pc.Change == PartyChange.Joined && _lastInvite is { } invite && pc.Timestamp - invite.Timestamp <= InviteLifetime)
+                    AddPartyMember(invite.From, pc.Timestamp);
+                _lastInvite = null;
+                break;
+            case PartyInviteReceived pi: _lastInvite = pi; break;
+            case PartyMemberChanged { Connected: true } pm:
+                InParty = true;
+                AddPartyMember(pm.Member, pm.Timestamp);
+                break;
             case PartyMemberChanged pm:
-                if (pm.Connected)
-                {
-                    Party.Add(pm.Member);
-                    PartyJoinedAt[pm.Member] = pm.Timestamp;
-                    PartyLeftAt.Remove(pm.Member);
-                }
-                else
-                {
-                    Party.Remove(pm.Member);
-                    PartyJoinedAt.Remove(pm.Member);
-                    PartyLeftAt[pm.Member] = pm.Timestamp;
-                }
+                Party.Remove(pm.Member);
+                PartyJoinedAt.Remove(pm.Member);
+                PartyLeftAt[pm.Member] = pm.Timestamp;
+                // When the leaver's id is unknown, any unnamed marker may be theirs: forget them all, so the count stays a minimum.
+                var leaverKnown = _partyIds.Any(id => IsNamed(id, pm.Member));
+                _partyIds.RemoveWhere(id => leaverKnown ? IsNamed(id, pm.Member) : !_playerNames.ContainsKey(id));
+                break;
+            case PartyMarkerSeen marker:
+                InParty = true;
+                if (marker.IsSelf == false && _partyIds.Add(marker.PlayerId) && _playerNames.TryGetValue(marker.PlayerId, out var known))
+                    AddPartyMember(known, joinedAt: null);
+                break;
+            case VehicleDestroyed { Killer: { } killer, KillerId: { } killerId } when !killer.EndsWith("_" + killerId, StringComparison.Ordinal):
+                // An entity's name ends in its own id; a player's handle does not.
+                if (_playerNames.TryAdd(killerId, killer) && _partyIds.Contains(killerId)) AddPartyMember(killer, joinedAt: null);
                 break;
         }
 
@@ -236,6 +274,22 @@ public sealed class StarCitizenSession
         else contract.Objectives.Add((o.Objective, o.Completed));
     }
 
+    private bool IsNamed(string id, string name) =>
+        _playerNames.TryGetValue(id, out var known) && string.Equals(known, name, StringComparison.OrdinalIgnoreCase);
+
+    private void AddPartyMember(string name, DateTimeOffset? joinedAt)
+    {
+        Party.Add(name);
+        PartyLeftAt.Remove(name);
+        if (joinedAt is { } at) PartyJoinedAt[name] = at;
+    }
+
+    private void ClearParty()
+    {
+        InParty = false;
+        Party.Clear(); PartyJoinedAt.Clear(); _partyIds.Clear();
+    }
+
     private void ResetForNewLog(DateTimeOffset ts)
     {
         StartedAt = ts;
@@ -247,6 +301,6 @@ public sealed class StarCitizenSession
         ActiveContracts.Clear(); ContractsCompleted = 0; ContractsFailed = 0; Blueprints.Clear();
         FundsReceived = 0; ShopSpend = 0; Purchases.Clear(); _pendingPurchase = null;
         Crimes.Clear(); CrimeStatDelta = 0; Injuries.Clear(); Deaths = 0;
-        Party.Clear(); PartyJoinedAt.Clear(); PartyLeftAt.Clear(); _recent.Clear();
+        ClearParty(); PartyLeftAt.Clear(); _playerNames.Clear(); _lastInvite = null; _recent.Clear();
     }
 }

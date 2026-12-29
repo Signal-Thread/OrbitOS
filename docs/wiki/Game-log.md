@@ -1,6 +1,6 @@
 `SignalThread.Orbit.GameLog` turns the lines of `Game.log` into typed events, and events into the state of the session. Reference: [API-GameLog](https://github.com/Signal-Thread/OrbitOS/wiki/API-GameLog).
 
-`Game.log` is a debug log, not an API. Lines change or vanish between patches, so an event you rely on can stop coming. Unknown lines are skipped and never throw. Login, shard, location, jurisdiction and armistice lines were checked against a real log. The formats for contracts, crimes, injuries, quantum travel, party and shops come from other public parsers and still have to be confirmed on 5.0. For live ship and character data use [telemetry](Telemetry.md).
+`Game.log` is a debug log, not an API. Lines change or vanish between patches, so an event you rely on can stop coming. Unknown lines are skipped and never throw. Login, shard, location, jurisdiction, armistice and party lines were checked against a real log. The formats for contracts, crimes, injuries, quantum travel and shops come from other public parsers and still have to be confirmed on 5.0. For live ship and character data use [telemetry](Telemetry.md).
 
 ## Follow the log
 

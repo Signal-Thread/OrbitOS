@@ -580,9 +580,10 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         Deaths = string.Join(" · ", parts);
         Money = $"+{s.FundsReceived.ToString("N0", Inv)} received · −{s.ShopSpend.ToString("N0", Inv)} shops";
 
-        PartySummary = s.Party.Count == 0 ? "Solo" : $"{s.Party.Count} online";
+        PartySummary = ScDiscordPresenceMapper.PartyText(s) ?? "Solo";
         var party = s.Party.OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
             .Select(p => s.PartyJoinedAt.TryGetValue(p, out var at) ? $"● {p}  (since {at.ToLocalTime().ToString("HH:mm", Inv)})" : "● " + p)
+            .Concat(s.PartyOthers > s.Party.Count ? [$"● {s.PartyOthers - s.Party.Count} not named in the log yet"] : [])
             .Concat(s.PartyLeftAt.OrderByDescending(kv => kv.Value).Select(kv => $"○ {kv.Key}  (left {kv.Value.ToLocalTime().ToString("HH:mm", Inv)})"))
             .ToList();
         SyncLines(PartyLines, party, ref _partyKey);
@@ -658,6 +659,14 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         PlayerDied => DiedText,
         PlayerSpawned => "Spawned",
         PartyMemberChanged p => $"{p.Member} {(p.Connected ? "joined" : "left")} the party",
+        PartyChanged p => p.Change switch
+        {
+            PartyChange.Created => "Created a party",
+            PartyChange.Joined => "Joined a party",
+            PartyChange.Left => "Left the party",
+            _ => "Party disbanded",
+        },
+        PartyInviteReceived p => p.From + " invited you to a party",
         JoinedShard s => "Joined shard " + ScNames.ShardRegion(s.Shard),
         EnteredUniverse => "Entered the universe",
         Disconnected d => "Disconnected: " + d.Reason,

@@ -39,7 +39,7 @@ specific transfer and the player turns it on. OrbitOS's defaults follow that:
 | Your commodity trades: the commodity, the terminal (so where you were), buy or sell, SCU, price per SCU and whether it is a test, with the UEX app token and secret key you entered; never your balance or handle | Trade log card: adds them to your own UEX trade log | UEX Corp (`api.uexcorp.uk`) | **Off** (Settings → Online & privacy → UEX trade log), and marked as tests until you turn test mode off | UEX's, in your account there. The two keys are kept in the settings file on this PC; trades waiting for your answer are kept in memory only |
 | The traded commodity's game id | Finding its name for the trade log | Star Citizen Wiki API (`api.star-citizen.wiki`) | **Off** (same setting) | Answers cached in memory for 24 h |
 | Nothing (plain download of the `ptts` program, the speech model and its voices) | The Phonon voices, which then run on this PC | GitHub and Hugging Face | Only when you press Download the voices | In OrbitOS's own folder on this PC until you delete them in Settings |
-| Ship, activity, party size, session start; location/jurisdiction/quantum destination with *Include location, jurisdiction and quantum destination*; RSI handle (profile link) and vehicle name with *Include your RSI handle*; never the aUEC balance | Discord Rich Presence | Your Discord client on this PC (local IPC), which shows it to your Discord friends and servers | **Off** (Settings → Online & privacy → Discord presence → *Show Star Citizen activity on Discord*) | Discord's; OrbitOS clears it when you turn it off or close the app |
+| Ship, activity, party size, session start; the place only as exactly as *Location detail* says (Off by default, Star system, Planet or Exact place), and the jurisdiction and quantum destination only at Exact place; RSI handle (profile link) and vehicle name only with *Include your RSI handle* (off by default); never the aUEC balance | Discord Rich Presence | Your Discord client on this PC (local IPC), which shows it to your Discord friends and servers | **Off** (Settings → Online & privacy → Discord presence → *Show Star Citizen activity on Discord*) | Discord's; OrbitOS clears it when you turn it off or close the app |
 | App version, operating system, basic details of the PC (memory, language, time zone), type of error, stack trace, which part of OrbitOS failed, a random install id; never telemetry, `Game.log`, the passphrase or the text of the error message | Crash reports | Sentry | **Off** (asked on first run; Settings → Online & privacy) | Sentry's; the full error stays in the log on this PC |
 | Which OrbitOS features are switched on, and counts of trade route searches, price downloads and opening Settings, with the app version and the same install id; never telemetry, `Game.log`, or what was typed or picked ([full list](ORBITOS.md#data-use)) | Usage statistics | Sentry | **Off** (its own question on first run; Settings → Online & privacy) | Sentry's |
 | What the player writes in the feedback form, their email address if they give one, app version, operating system; no logs, install id, telemetry or `Game.log` are attached | Feedback | Sentry | Only when the player presses Send (Settings or About → Send feedback) | Sentry's |
@@ -55,6 +55,14 @@ OrbitOS keeps its own `settings.json` in its own data folder. The online-lookups
 mode EDNexus used to have) defaulted to on and was written whether or not the player chose, so it is ignored: every
 install starts with online lookups off. On first run, OrbitOS can import the `StarCitizen` section that EDNexus
 keeps verbatim in its own settings file (`AppSettings.LegacyStarCitizen`, Signal-Thread/EDNexus#408).
+
+The Discord presence's first line says what the player is doing and, as far as *Location detail* allows, where; its second
+line has the ship and the party size. The place comes only from telemetry's `ActorLocation.hierarchy`, which does not say what each entry
+is, so the levels go by depth: the first entry, the second, or the last. A shorter hierarchy uses its last entry.
+The last location in `Game.log` is where an inventory was last opened, so it is not used. The game has no "docked": a landed
+ship reads "Docked" in an armistice zone and "Landed" elsewhere. Files from before the picker have `Discord.ShowLocation`
+instead of `Discord.LocationDetail`: with Discord on and the location shown they become Exact place, otherwise Off, and
+the RSI handle choice is kept only if Discord was on. The EDNexus import follows the same rule.
 
 Support and privacy contact: [support@signal-and-thread.com](mailto:support@signal-and-thread.com).
 
@@ -198,7 +206,7 @@ Not available from either source: anything about the rock, laser, scraper or hop
   replays after a death, a ship kill and a CrimeStat. **Dashboard**: which activities switch tabs, and resetting the tabs.
   **Overlay & voice**: also "Speak Star Citizen alerts" (on by default; needs voice callouts on). **Online & privacy**:
   "Look up ship specs and trade prices online" (off by default), the UEX trade log, and Discord presence with "Show Star
-  Citizen activity on Discord" (off by default). **General**: keybind backup (`actionmaps.xml`) and updates.
+  Citizen activity on Discord" (off by default), its location detail and the RSI handle. **General**: keybind backup (`actionmaps.xml`) and updates.
   **Developer**: developer mode.
 - **Look**: the Blue palette from `Nexus.UI` (blues on near-black). The header shows the RSI handle and aUEC.
 - **Layout**: the shared card system from `Nexus.UI` (the same one EDNexus uses). Cards collapse (▾) and switch between one and two columns
@@ -299,7 +307,7 @@ Set `STARCITIZEN_GAMELOG` to a Game.log (or its folder) to skip detection.
 ## Validation status
 
 - Telemetry: the model follows the official 5.0 schema and field catalog; a live 5.0 capture (actor, ship,
-  quantum) is still to check units and the tracked contract.
+  quantum) is still to check units, the tracked contract, and "Docked" and "Landed" in the Discord presence.
 - Game.log: checked against a real LIVE log (login, shard, location, jurisdiction, armistice,
   monitored space), and the party lines against ten 5.0 logs (created, joined, left, disbanded, invites, members,
   markers). The log names nobody when you create a party or restart the game during one, so the member count is a

@@ -6,7 +6,7 @@ Off until you turn them on:
 - Online lookups: the ship's class name, the ship names you look up on the Cargo grid card and the blueprint names you search for and choose (for crafting, also the ids of the item and its materials) go to the Star Citizen Wiki API, and prices are downloaded from UEX Corp
 - Reading the fabricator's screen: OrbitOS watches the game's window for the fabricator and reads which blueprint you select there. The pictures are read on this computer, never saved or sent, and thrown away at once
 - UEX trade log: your commodity trades (commodity, terminal, buy or sell, amount and price) go to your own UEX Corp account with the keys you enter, and the commodity's game id goes to the Star Citizen Wiki API
-- Discord presence
+- Discord presence: the ship you are in, what you are doing, your party's size and when the session started go to the Discord app on this computer, which shows them to others. Where you are (star system, planet or exact place) and your RSI handle and vehicle name are separate choices, off by default
 - Automatic update downloads
 - Crash reports, sent to Sentry: the app version, operating system, basic details of the PC (memory, language, time zone), type of error and where in the code it happened, and a random install id
 - Usage statistics, sent to Sentry: which OrbitOS features are on, counts of trade route searches, price downloads and opening Settings, the app version and the same install id. Never anything from the game

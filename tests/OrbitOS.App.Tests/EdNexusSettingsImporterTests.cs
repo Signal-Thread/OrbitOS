@@ -62,7 +62,7 @@ public sealed class EdNexusSettingsImporterTests : IDisposable
         // Discord: on, because both EDNexus's switch and the SC opt-in were; privacy toggles mapped; the
         // default EDNexus application id is not carried.
         Assert.True(s.Discord.Enabled);
-        Assert.False(s.Discord.ShowLocation);
+        Assert.Equal(DiscordLocationDetail.Off, s.Discord.LocationDetail);
         Assert.True(s.Discord.ShowHandle);
         Assert.Null(s.Discord.ApplicationId);
 
@@ -103,7 +103,23 @@ public sealed class EdNexusSettingsImporterTests : IDisposable
     public void Discord_stays_off_unless_the_Star_Citizen_opt_in_was_on()
     {
         WriteEdNexus(Fixture().Replace("\"DiscordPresence\": true", "\"DiscordPresence\": false", StringComparison.Ordinal));
-        Assert.False(FirstRun().Discord.Enabled);
+        var discord = FirstRun().Discord;
+        Assert.False(discord.Enabled);
+        Assert.False(discord.ShowHandle);   // chosen for a presence that was never on
+    }
+
+    [Theory]
+    [InlineData(true, true, DiscordLocationDetail.ExactPlace)]
+    [InlineData(true, false, DiscordLocationDetail.Off)]
+    [InlineData(false, true, DiscordLocationDetail.Off)]
+    public void The_exact_place_is_imported_only_when_it_was_shown(bool presence, bool showSystem, DiscordLocationDetail expected)
+    {
+        WriteEdNexus(Fixture()
+            .Replace("\"DiscordPresence\": true", $"\"DiscordPresence\": {(presence ? "true" : "false")}", StringComparison.Ordinal)
+            .Replace("\"ShowSystem\": false", $"\"ShowSystem\": {(showSystem ? "true" : "false")}", StringComparison.Ordinal));
+
+        Assert.Equal(expected, FirstRun().Discord.LocationDetail);
+        Assert.Equal(expected, new OrbitOSSettingsStore(OrbitOSFile).Load().Discord.LocationDetail);
     }
 
     [Fact]

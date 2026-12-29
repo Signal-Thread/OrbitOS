@@ -64,7 +64,7 @@ public class SettingsCoordinatorTests
         SaveReplayOnDeath = true, SaveReplayOnShipKill = true, SaveReplayOnCrimeStat = true, WatchFabricatorScreen = true,
         SpeakAlerts = true, TabFollowOff = ["ship"], TabFollowDelaySeconds = 7,
         UexEnabled = true, UexTestMode = false, UexAppToken = "test-token", UexSecretKey = "test-key",
-        DiscordEnabled = true, DiscordShowLocation = true, DiscordShowHandle = true,
+        DiscordEnabled = true, DiscordLocationDetail = DiscordLocationDetail.ExactPlace, DiscordShowHandle = true,
         OverlayEnabled = true, OverlayOnlyWhenGameFocused = true, OverlayAlwaysVisible = true, OverlayShowSeconds = 20,
         OverlayBackgroundOpacity = 0.8, OverlayShowsNetwork = true,
         VoiceEnabled = true, VoiceEngine = VoiceEngine.Phonon, VoiceName = "Test voice", PhononVoice = "Test Phonon", VoiceVolume = 40,
@@ -88,7 +88,7 @@ public class SettingsCoordinatorTests
         [nameof(SettingsDraft.UexAppToken)] = d => d with { UexAppToken = " " },
         [nameof(SettingsDraft.UexSecretKey)] = d => d with { UexSecretKey = "" },
         [nameof(SettingsDraft.DiscordEnabled)] = d => d with { DiscordEnabled = false },
-        [nameof(SettingsDraft.DiscordShowLocation)] = d => d with { DiscordShowLocation = false },
+        [nameof(SettingsDraft.DiscordLocationDetail)] = d => d with { DiscordLocationDetail = DiscordLocationDetail.StarSystem },
         [nameof(SettingsDraft.DiscordShowHandle)] = d => d with { DiscordShowHandle = false },
         [nameof(SettingsDraft.VoiceEnabled)] = d => d with { VoiceEnabled = false },
         [nameof(SettingsDraft.KeybindBackupEnabled)] = d => d with { KeybindBackupEnabled = false },
@@ -109,13 +109,13 @@ public class SettingsCoordinatorTests
         // A property added later must be given a value above, or this could not notice it missing.
         foreach (var p in typeof(SettingsDraft).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (p.Name is nameof(SettingsDraft.ReadPassphraseFromGame) or nameof(SettingsDraft.SpeakAlerts) or nameof(SettingsDraft.DiscordShowLocation)
-                or nameof(SettingsDraft.DiscordShowHandle) or nameof(SettingsDraft.OverlayOnlyWhenGameFocused)) continue; // on by default: below
+            if (p.Name is nameof(SettingsDraft.ReadPassphraseFromGame) or nameof(SettingsDraft.SpeakAlerts)
+                or nameof(SettingsDraft.OverlayOnlyWhenGameFocused)) continue; // on by default: below
             Assert.False(Equals(p.GetValue(plain), p.GetValue(AllOnDraft)), p.Name);
         }
 
         Assert.Equal(Json(AllOnDraft), Json(SettingsDraft.From(AllOn())));
-        var off = AllOnDraft with { ReadPassphraseFromGame = false, SpeakAlerts = false, DiscordShowLocation = false, DiscordShowHandle = false, OverlayOnlyWhenGameFocused = false };
+        var off = AllOnDraft with { ReadPassphraseFromGame = false, SpeakAlerts = false, OverlayOnlyWhenGameFocused = false };
         var s = new OrbitOSSettings();
         off.ApplyTo(s);
         Assert.Equal(Json(off), Json(SettingsDraft.From(s)));
@@ -231,6 +231,35 @@ public class SettingsCoordinatorTests
         Assert.Equal(Json(optOut(AllOnDraft)), Json(SettingsDraft.From(h.Live)));
         Assert.Contains("opted out", h.Log);
         Assert.True(h.Log.IndexOf("opted out") < h.Log.IndexOf("write"));
+    }
+
+    /// <summary>Lowering the detail takes something back; raising it, or turning Discord on with it, waits for the file.</summary>
+    [Theory]
+    [InlineData(DiscordLocationDetail.ExactPlace, DiscordLocationDetail.Planet, DiscordLocationDetail.Planet)]
+    [InlineData(DiscordLocationDetail.Planet, DiscordLocationDetail.StarSystem, DiscordLocationDetail.StarSystem)]
+    [InlineData(DiscordLocationDetail.StarSystem, DiscordLocationDetail.Off, DiscordLocationDetail.Off)]
+    [InlineData(DiscordLocationDetail.StarSystem, DiscordLocationDetail.ExactPlace, DiscordLocationDetail.StarSystem)]
+    public void When_the_write_fails_only_a_lower_location_detail_holds(DiscordLocationDetail before, DiscordLocationDetail wanted, DiscordLocationDetail held)
+    {
+        var live = AllOn();
+        live.Discord.LocationDetail = before;
+        var h = new Harness(live) { DiskWorks = false };
+
+        Assert.False(h.Save(d => d with { DiscordLocationDetail = wanted }));
+
+        Assert.Equal(held, h.Live.Discord.LocationDetail);
+        Assert.Equal(held == before ? ["write"] : ["discord", "opted out", "write"], h.Log);
+    }
+
+    [Fact]
+    public void A_changed_location_detail_is_passed_on_to_Discord_once()
+    {
+        var h = new Harness(AllOn());
+        Assert.True(h.Save(d => d with { DiscordLocationDetail = DiscordLocationDetail.Planet }));
+        Assert.Equal(["discord", "opted out", "write"], h.Log);
+        h.Log.Clear();
+        Assert.True(h.Save(d => d with { DiscordLocationDetail = DiscordLocationDetail.ExactPlace }));
+        Assert.Equal(["write", "discord"], h.Log);
     }
 
     [Fact]

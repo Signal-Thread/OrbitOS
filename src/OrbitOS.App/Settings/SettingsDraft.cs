@@ -73,8 +73,8 @@ public sealed record SettingsDraft
     /// <summary>See <see cref="OrbitOSDiscordSettings.Enabled"/>.</summary>
     public bool DiscordEnabled { get; init; }
 
-    /// <summary>See <see cref="OrbitOSDiscordSettings.ShowLocation"/>.</summary>
-    public bool DiscordShowLocation { get; init; }
+    /// <summary>See <see cref="OrbitOSDiscordSettings.LocationDetail"/>.</summary>
+    public DiscordLocationDetail DiscordLocationDetail { get; init; }
 
     /// <summary>See <see cref="OrbitOSDiscordSettings.ShowHandle"/>.</summary>
     public bool DiscordShowHandle { get; init; }
@@ -144,7 +144,7 @@ public sealed record SettingsDraft
         UexAppToken = s.UexTradeLog.AppToken,
         UexSecretKey = s.UexTradeLog.SecretKey,
         DiscordEnabled = s.Discord.Enabled,
-        DiscordShowLocation = s.Discord.ShowLocation,
+        DiscordLocationDetail = s.Discord.LocationDetail,
         DiscordShowHandle = s.Discord.ShowHandle,
         OverlayEnabled = s.Overlay.Enabled,
         OverlayOnlyWhenGameFocused = s.Overlay.OnlyWhenGameFocused,
@@ -185,7 +185,7 @@ public sealed record SettingsDraft
         s.UexTradeLog.AppToken = UexAppToken;
         s.UexTradeLog.SecretKey = UexSecretKey;
         s.Discord.Enabled = DiscordEnabled;
-        s.Discord.ShowLocation = DiscordShowLocation;
+        s.Discord.LocationDetail = DiscordLocationDetail;
         s.Discord.ShowHandle = DiscordShowHandle;
         s.Overlay.Enabled = OverlayEnabled;
         s.Overlay.OnlyWhenGameFocused = OverlayOnlyWhenGameFocused;
@@ -205,7 +205,7 @@ public sealed record SettingsDraft
 
     /// <summary>
     /// <paramref name="before"/> with only what this draft takes away: every switch that lets OrbitOS send, download,
-    /// watch, record, speak or act for the player and is off here, and the UEX keys it removes. Whatever it turns on
+    /// watch, record, speak or act for the player and is off here, a less exact place on Discord, and the UEX keys it removes. Whatever it turns on
     /// or merely changes is left as it was. UEX test mode is the other way round, because turning it off is what
     /// makes the trades count.
     /// </summary>
@@ -226,7 +226,7 @@ public sealed record SettingsDraft
         UexAppToken = UexAppToken is null ? null : before.UexAppToken,
         UexSecretKey = UexSecretKey is null ? null : before.UexSecretKey,
         DiscordEnabled = before.DiscordEnabled && DiscordEnabled,
-        DiscordShowLocation = before.DiscordShowLocation && DiscordShowLocation,
+        DiscordLocationDetail = (DiscordLocationDetail)Math.Min((int)before.DiscordLocationDetail, (int)DiscordLocationDetail),
         DiscordShowHandle = before.DiscordShowHandle && DiscordShowHandle,
         VoiceEnabled = before.VoiceEnabled && VoiceEnabled,
         KeybindBackupEnabled = before.KeybindBackupEnabled && KeybindBackupEnabled,

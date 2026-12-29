@@ -48,16 +48,17 @@ public partial class App : Application
 
     private static async Task PromptConsentAsync(Window owner, Bootstrap boot)
     {
-        if (!boot.Settings.CommunityDataPrompted
-            && await new ConsentWindow(OrbitOSApp.Identity, ConsentPrompts.CommunityData).ShowDialog<bool?>(owner) is bool lookups)
-            boot.ApplyCommunityDataChoice(lookups);
+        // False once an answer could not be saved: the others could not be either, and all are asked again next time.
+        async Task<bool> AskAsync(ConsentPrompt prompt, Func<bool, bool> trySave)
+        {
+            if (await new ConsentWindow(OrbitOSApp.Identity, prompt).ShowDialog<bool?>(owner) is not bool answer) return true;
+            while (!trySave(answer))
+                if (!await Dialogs.ConfirmAsync(owner, ConsentPrompts.NotSaved)) return false;
+            return true;
+        }
 
-        if (boot.Settings.CrashReportingEnabled is null
-            && await new ConsentWindow(OrbitOSApp.Identity, ConsentPrompts.CrashReports).ShowDialog<bool?>(owner) is bool crash)
-            boot.ApplyCrashReportingChoice(crash);
-
-        if (boot.Settings.UsageStatsEnabled is null
-            && await new ConsentWindow(OrbitOSApp.Identity, ConsentPrompts.UsageStats).ShowDialog<bool?>(owner) is bool usage)
-            boot.ApplyUsageStatsChoice(usage);
+        if (!boot.Settings.CommunityDataPrompted && !await AskAsync(ConsentPrompts.CommunityData, boot.TryApplyCommunityDataChoice)) return;
+        if (boot.Settings.CrashReportingEnabled is null && !await AskAsync(ConsentPrompts.CrashReports, boot.TryApplyCrashReportingChoice)) return;
+        if (boot.Settings.UsageStatsEnabled is null) await AskAsync(ConsentPrompts.UsageStats, boot.TryApplyUsageStatsChoice);
     }
 }

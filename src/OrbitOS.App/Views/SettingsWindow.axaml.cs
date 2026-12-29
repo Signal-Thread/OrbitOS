@@ -7,6 +7,8 @@ using Nexus.Core.Telemetry;
 using Nexus.UI.Services;
 using Nexus.UI.Views;
 using OrbitOS.App.Resources;
+using OrbitOS.App.Services.Blueprints;
+using OrbitOS.App.Settings;
 using OrbitOS.App.Telemetry;
 using OrbitOS.App.ViewModels;
 
@@ -14,8 +16,8 @@ namespace OrbitOS.App.Views;
 
 /// <summary>
 /// OrbitOS's settings dialog: the Star Citizen page moved out of EDNexus's Settings, plus the shared sections
-/// (online lookups, Discord, overlay and voice, keybind backup, updates). Everything is saved on Save through
-/// <see cref="Bootstrap"/>'s Apply* methods; Close discards.
+/// (online lookups, Discord, overlay and voice, keybind backup, updates). Save applies and saves
+/// everything at once through <see cref="Bootstrap.TryApply"/>, and only closes the dialog when that worked; Close discards.
 /// </summary>
 public partial class SettingsWindow : Window
 {
@@ -93,6 +95,8 @@ public partial class SettingsWindow : Window
         DevTab.IsVisible = Bootstrap.DeveloperToolsAvailable;
         SampleDataToggle.IsChecked = boot.SampleData;
 
+        boot.OptedOut += StopScreenReader;
+
         FitToScreen();
     }
 
@@ -113,40 +117,69 @@ public partial class SettingsWindow : Window
     private void OnSave(object? sender, RoutedEventArgs e)
     {
         if (_boot is null) return;
-        // Left unanswered while the player has never answered and has not opted in now: that is not a refusal.
-        if (_boot.Settings.CrashReportingEnabled is not null || CrashToggle.IsChecked == true)
-            _boot.ApplyCrashReportingChoice(CrashToggle.IsChecked == true);
-        if (_boot.Settings.UsageStatsEnabled is not null || UsageToggle.IsChecked == true)
-            _boot.ApplyUsageStatsChoice(UsageToggle.IsChecked == true);
-        // Captured after the consent choices, so opting out in this save sends nothing from it.
-        var featuresBefore = FeatureStates.Capture(_boot.Settings);
-        _boot.ApplyGameSettings(
-            readPassphraseFromGame: ReadScPassphraseToggle.IsChecked == true,
-            pastedPassphrase: ScPassphraseBox.Text,
-            communityData: CommunityDataToggle.IsChecked == true,
-            shieldAdvice: ShieldAdviceToggle.IsChecked == true,
-            gameActions: GameActionsToggle.IsChecked == true,
-            saveReplayOnDeath: ReplayToggle.IsChecked == true,
-            saveReplayOnShipKill: ReplayShipKillToggle.IsChecked == true,
-            saveReplayOnCrimeStat: ReplayCrimeStatToggle.IsChecked == true,
-            watchFabricatorScreen: FabricatorReaderToggle.IsChecked == true,
-            speakAlerts: SpeakAlertsToggle.IsChecked == true,
-            tabFollowOff: FollowToggles().Where(t => t.Toggle.IsChecked != true).Select(t => t.Activity),
-            tabFollowDelaySeconds: (int)(FollowDelayBox.Value ?? 0));
-        _boot.ApplyUexTradeLog(UexLogToggle.IsChecked == true, UexTestToggle.IsChecked == true, UexTokenBox.Text, UexKeyBox.Text);
-        // An opt-in to send data is never kept alive behind a disabled checkbox: the privacy choices only
-        // matter while Discord is on, and are saved as they are shown.
-        _boot.ApplyDiscordChoice(DiscordToggle.IsChecked == true, DiscordLocationToggle.IsChecked == true,
-            DiscordHandleToggle.IsChecked == true);
-        _boot.ApplyOverlayChoice(OverlayToggle.IsChecked == true, OverlayGameOnlyToggle.IsChecked == true,
-            OverlayAlwaysToggle.IsChecked == true, (int)Math.Round(OverlaySecondsSlider.Value),
-            OverlayOpacitySlider.Value / 100, OverlayNetworkToggle.IsChecked == true);
-        _boot.ApplyVoiceChoice(VoiceToggle.IsChecked == true, VoiceChoice.Choice);
-        _boot.ApplyKeybindBackup(KeybindBackupToggle.IsChecked == true, KeybindBackupFolderBox.Text);
-        _boot.ApplyAutoDownloadChoice(AutoDownloadToggle.IsChecked == true);
-        _boot.Usage.ReportChanges(featuresBefore, FeatureStates.Capture(_boot.Settings));
+        if (!_boot.TryApply(ReadDraft(_boot.Settings)))
+        {
+            // Everything stays as the player left it here, so pressing Save again is the retry.
+            SaveProblem.Text = "Not saved: OrbitOS could not write its settings file. Anything you stopped it from sending, "
+                + "downloading, watching, recording, speaking or doing for you stays stopped until OrbitOS closes; your other changes are not in effect. Check that the disk has room and that "
+                + $"{_boot.Store.Path} is not read-only, then press Save again. If that does not help, restart OrbitOS.";
+            SaveProblem.IsVisible = true;
+            return;
+        }
         if (Bootstrap.DeveloperToolsAvailable) _main?.SetSampleData(SampleDataToggle.IsChecked == true);
         Close();
+    }
+
+    /// <summary>What the dialog shows now, on every tab.</summary>
+    private SettingsDraft ReadDraft(OrbitOSSettings saved) => new()
+    {
+        CrashReportingEnabled = SettingsDraft.Answer(saved.CrashReportingEnabled, CrashToggle.IsChecked == true),
+        UsageStatsEnabled = SettingsDraft.Answer(saved.UsageStatsEnabled, UsageToggle.IsChecked == true),
+        UseCommunityData = CommunityDataToggle.IsChecked == true,
+        CommunityDataPrompted = true,
+        ReadPassphraseFromGame = ReadScPassphraseToggle.IsChecked == true,
+        TelemetryPassphrase = ScPassphraseBox.Text,
+        ShieldAdvice = ShieldAdviceToggle.IsChecked == true,
+        GameActionsEnabled = GameActionsToggle.IsChecked == true,
+        SaveReplayOnDeath = ReplayToggle.IsChecked == true,
+        SaveReplayOnShipKill = ReplayShipKillToggle.IsChecked == true,
+        SaveReplayOnCrimeStat = ReplayCrimeStatToggle.IsChecked == true,
+        WatchFabricatorScreen = FabricatorReaderToggle.IsChecked == true,
+        SpeakAlerts = SpeakAlertsToggle.IsChecked == true,
+        TabFollowOff = [.. FollowToggles().Where(t => t.Toggle.IsChecked != true).Select(t => t.Activity)],
+        TabFollowDelaySeconds = (int)(FollowDelayBox.Value ?? 0),
+        UexEnabled = UexLogToggle.IsChecked == true,
+        UexTestMode = UexTestToggle.IsChecked == true,
+        UexAppToken = UexTokenBox.Text,
+        UexSecretKey = UexKeyBox.Text,
+        // An opt-in to send data is never kept alive behind a disabled checkbox: the privacy choices only
+        // matter while Discord is on, and are saved as they are shown.
+        DiscordEnabled = DiscordToggle.IsChecked == true,
+        DiscordShowLocation = DiscordLocationToggle.IsChecked == true,
+        DiscordShowHandle = DiscordHandleToggle.IsChecked == true,
+        OverlayEnabled = OverlayToggle.IsChecked == true,
+        OverlayOnlyWhenGameFocused = OverlayGameOnlyToggle.IsChecked == true,
+        OverlayAlwaysVisible = OverlayAlwaysToggle.IsChecked == true,
+        OverlayShowSeconds = (int)Math.Round(OverlaySecondsSlider.Value),
+        OverlayBackgroundOpacity = OverlayOpacitySlider.Value / 100,
+        OverlayShowsNetwork = OverlayNetworkToggle.IsChecked == true,
+        VoiceEnabled = VoiceToggle.IsChecked == true,
+        VoiceEngine = VoiceChoice.Choice.Engine,
+        VoiceName = VoiceChoice.Choice.VoiceName,
+        PhononVoice = VoiceChoice.Choice.PhononVoice,
+        VoiceVolume = VoiceChoice.Choice.Volume,
+        KeybindBackupEnabled = KeybindBackupToggle.IsChecked == true,
+        KeybindBackupFolder = KeybindBackupFolderBox.Text,
+        AutoDownloadUpdates = AutoDownloadToggle.IsChecked == true,
+    };
+
+    /// <summary>The screen reader works on its own thread, so it is stopped here instead of at the dashboard's next tick.</summary>
+    private void StopScreenReader()
+    {
+        if (_main is null || _boot is null || _boot.Settings.WatchFabricatorScreen) return;
+        if (_main.StarCitizen.Fabricator.State == FabricatorWatch.Off) return;
+        _main.StarCitizen.Fabricator.Set(false);
+        _main.StarCitizen.Blueprints.ClearSeen();
     }
 
     private void OnClose(object? sender, RoutedEventArgs e) => Close();
@@ -180,16 +213,25 @@ public partial class SettingsWindow : Window
         if (_boot is null) return;
         var on = MoveOverlayButton.IsChecked == true;
         MoveOverlayButton.Content = on ? "Done moving" : "Move overlay";
-        _boot.Overlay.SetArrangeMode(on, (x, y) => _boot.SaveOverlayPosition(x, y));
+        _boot.Overlay.SetArrangeMode(on, SaveOverlayPosition);
     }
 
-    private void OnResetOverlayPosition(object? sender, RoutedEventArgs e) => _boot?.SaveOverlayPosition(null, null);
+    private void OnResetOverlayPosition(object? sender, RoutedEventArgs e) => SaveOverlayPosition(null, null);
+
+    private void SaveOverlayPosition(int x, int y) => SaveOverlayPosition((int?)x, y);
+
+    private void SaveOverlayPosition(int? x, int? y)
+    {
+        if (_boot is null) return;
+        OverlayPositionProblem.IsVisible = !_boot.TrySaveOverlayPosition(x, y);
+    }
 
     /// <inheritdoc />
     protected override void OnClosed(EventArgs e)
     {
         // While it can be dragged the overlay is not click-through; never leave it so over the game.
         if (MoveOverlayButton.IsChecked == true) _boot?.Overlay.SetArrangeMode(false);
+        if (_boot is not null) _boot.OptedOut -= StopScreenReader;
         base.OnClosed(e);
     }
 
@@ -221,6 +263,7 @@ public partial class SettingsWindow : Window
         var saved = _boot.Settings.KeybindBackup.Folder;
         _boot.Settings.KeybindBackup.Folder = string.IsNullOrWhiteSpace(KeybindBackupFolderBox.Text) ? null : KeybindBackupFolderBox.Text.Trim();
         KeybindBackupStatus.Text = "Backing up…";
+        SaveButton.IsEnabled = false; // the folder is put back afterwards, which would undo a save made meanwhile
         try
         {
             await _boot.KeybindBackup.RunAsync();
@@ -234,6 +277,7 @@ public partial class SettingsWindow : Window
         finally
         {
             _boot.Settings.KeybindBackup.Folder = saved;
+            SaveButton.IsEnabled = true;
         }
         ShowKeybindBackupStatus();
     }

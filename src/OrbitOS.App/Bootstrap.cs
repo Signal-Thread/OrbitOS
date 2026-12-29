@@ -12,12 +12,14 @@ using OrbitOS.App.Telemetry;
 namespace OrbitOS.App;
 
 /// <summary>Process-wide services created in <c>Program.Main</c> and read by the Avalonia app.</summary>
-public sealed class Bootstrap
+public sealed class Bootstrap : ISettingsEffects
 {
+    private readonly SettingsCoordinator _coordinator;
+
     /// <summary>Where the settings are saved.</summary>
     public OrbitOSSettingsStore Store { get; }
 
-    /// <summary>The live settings; edited on the UI thread and saved through the Apply* methods.</summary>
+    /// <summary>The live settings; edited on the UI thread and saved through the Try* methods.</summary>
     public OrbitOSSettings Settings { get; }
 
     /// <summary>Opt-in crash reports.</summary>
@@ -64,6 +66,7 @@ public sealed class Bootstrap
         Crash = crash;
         _sampleData = sampleData;
         Usage = new UsageStats(() => crash.IsUsageActive && !SampleData);
+        _coordinator = new SettingsCoordinator(settings, store.TrySave, this, Usage);
         KeybindBackup = new KeybindBackupMonitor(settings, OrbitOSApp.Identity, ScKeybindSources.For(settings),
             ex => Failures.Report("Keybind backup: run", ex));
         KeybindBackup.Start();
@@ -77,140 +80,73 @@ public sealed class Bootstrap
         Usage.ReportLaunch(FeatureStates.Capture(Settings));
     }
 
-    /// <summary>Persist the settings after the caller changed them (e.g. the dashboard layout).</summary>
+    /// <summary>
+    /// Persist the settings after the caller changed them (e.g. the dashboard layout). The player is not waiting for an
+    /// answer, so a failure is only told by the main window's bar, which the store raises.
+    /// </summary>
     public void Save() => Store.Save(Settings);
 
-    /// <summary>Raised on the UI thread after the Discord choices are saved.</summary>
+    /// <summary>Raised on the UI thread after the Discord choices change.</summary>
     public event Action? DiscordSettingsChanged;
 
-    /// <summary>Persist the answer to the first-run online-lookups prompt.</summary>
-    public void ApplyCommunityDataChoice(bool enabled)
-    {
-        Settings.UseCommunityData = enabled;
-        Settings.CommunityDataPrompted = true;
-        Save();
-    }
-
-    /// <summary>Persist the crash-report choice and start or stop reporting to match.</summary>
-    public void ApplyCrashReportingChoice(bool enabled)
-    {
-        if (Settings.CrashReportingEnabled == enabled) return;
-        Settings.CrashReportingEnabled = enabled;
-        Save();
-        Crash.Restart(Settings);
-    }
+    /// <summary>
+    /// Raised on the UI thread when the player took back something OrbitOS may do, with <see cref="Settings"/> already
+    /// changed and before they are written, so that what is running can stop at once.
+    /// </summary>
+    public event Action? OptedOut;
 
     /// <summary>
-    /// Persist the usage-statistics choice and start or stop them to match. Opting in also sends the current feature
-    /// states, as a launch would, so they are known without waiting for a restart.
+    /// Applies the Settings dialog and writes the file once. False: the file could not be written, so only what the
+    /// player turned off is in effect (until OrbitOS closes) and everything else is as it was. It can be tried again.
     /// </summary>
-    public void ApplyUsageStatsChoice(bool enabled)
-    {
-        if (Settings.UsageStatsEnabled == enabled) return;
-        Settings.UsageStatsEnabled = enabled;
-        Save();
-        Crash.Restart(Settings);
-        if (enabled) Usage.ReportLaunch(FeatureStates.Capture(Settings));
-    }
+    public bool TryApply(SettingsDraft draft) => _coordinator.TryApply(draft, countToggles: true);
 
-    /// <summary>Persist the Star Citizen page of Settings.</summary>
-    public void ApplyGameSettings(bool readPassphraseFromGame, string? pastedPassphrase, bool communityData, bool shieldAdvice,
-        bool gameActions, bool saveReplayOnDeath, bool saveReplayOnShipKill, bool saveReplayOnCrimeStat, bool watchFabricatorScreen, bool speakAlerts,
-        IEnumerable<string> tabFollowOff, int tabFollowDelaySeconds)
-    {
-        var s = Settings;
-        s.ReadPassphraseFromGame = readPassphraseFromGame;
-        s.TelemetryPassphrase = string.IsNullOrWhiteSpace(pastedPassphrase) ? null : pastedPassphrase.Trim();
-        s.UseCommunityData = communityData;
-        s.CommunityDataPrompted = true;
-        s.ShieldAdvice = shieldAdvice;
-        s.GameActionsEnabled = gameActions;
-        s.SaveReplayOnDeath = saveReplayOnDeath;
-        s.SaveReplayOnShipKill = saveReplayOnShipKill;
-        s.SaveReplayOnCrimeStat = saveReplayOnCrimeStat;
-        if (!saveReplayOnDeath && !saveReplayOnShipKill && !saveReplayOnCrimeStat) UserPrompts.Clear(ReplaySaver.Area);
-        s.WatchFabricatorScreen = watchFabricatorScreen;
-        s.SpeakAlerts = speakAlerts;
-        s.TabFollowOff = tabFollowOff.Distinct(StringComparer.Ordinal).ToList();
-        s.TabFollowDelaySeconds = Math.Clamp(tabFollowDelaySeconds, 0, 120);
-        Save();
-    }
+    /// <summary>Saves the answer to the first-run online-lookups prompt. False as in <see cref="TryApply"/>.</summary>
+    public bool TryApplyCommunityDataChoice(bool enabled)
+        => TryAnswer(SettingsDraft.From(Settings) with { UseCommunityData = enabled, CommunityDataPrompted = true });
 
-    /// <summary>Persist the UEX trade log page of Settings. The dashboard reads it on its next tick.</summary>
-    public void ApplyUexTradeLog(bool enabled, bool testMode, string? appToken, string? secretKey)
-    {
-        var u = Settings.UexTradeLog;
-        u.Enabled = enabled;
-        u.TestMode = testMode;
-        u.AppToken = string.IsNullOrWhiteSpace(appToken) ? null : appToken.Trim();
-        u.SecretKey = string.IsNullOrWhiteSpace(secretKey) ? null : secretKey.Trim();
-        Save();
-    }
+    /// <summary>Saves the crash-report choice and starts or stops reporting to match. False as in <see cref="TryApply"/>.</summary>
+    public bool TryApplyCrashReportingChoice(bool enabled)
+        => TryAnswer(SettingsDraft.From(Settings) with { CrashReportingEnabled = enabled });
 
-    /// <summary>Persist the Discord choices and apply them to the live presence.</summary>
-    public void ApplyDiscordChoice(bool enabled, bool showLocation, bool showHandle)
-    {
-        var d = Settings.Discord;
-        d.Enabled = enabled;
-        d.ShowLocation = showLocation;
-        d.ShowHandle = showHandle;
-        Save();
-        DiscordSettingsChanged?.Invoke();
-    }
+    /// <summary>
+    /// Saves the usage-statistics choice and starts or stops them to match. Opting in also sends the current feature
+    /// states, as a launch would, so they are known without waiting for a restart. False as in <see cref="TryApply"/>.
+    /// </summary>
+    public bool TryApplyUsageStatsChoice(bool enabled)
+        => TryAnswer(SettingsDraft.From(Settings) with { UsageStatsEnabled = enabled });
 
-    /// <summary>Persist the overlay choices and show or hide it to match.</summary>
-    public void ApplyOverlayChoice(bool enabled, bool onlyWhenGameFocused, bool alwaysVisible, int showSeconds,
-        double backgroundOpacity, bool showNetwork)
-    {
-        Settings.Overlay.Enabled = enabled;
-        Settings.Overlay.OnlyWhenGameFocused = onlyWhenGameFocused;
-        Settings.Overlay.AlwaysVisible = alwaysVisible;
-        Settings.Overlay.ShowSeconds = showSeconds;
-        Settings.Overlay.BackgroundOpacity = backgroundOpacity;
-        Settings.OverlayShowsNetwork = showNetwork;
-        Save();
-        Overlay.Configure(Settings.Overlay);
-        if (enabled) Overlay.Show();
-        else Overlay.Hide();
-    }
+    private bool TryAnswer(SettingsDraft draft) => _coordinator.TryApply(draft, countToggles: false);
 
-    /// <summary>Persist where the player dragged the overlay to; nulls put it back in its default place.</summary>
-    public void SaveOverlayPosition(int? x, int? y)
+    /// <summary>
+    /// Puts the overlay where the player dragged it (nulls: back in its default place) and saves that. False: it was
+    /// not saved, so it is only there until OrbitOS closes.
+    /// </summary>
+    public bool TrySaveOverlayPosition(int? x, int? y)
     {
         Settings.Overlay.X = x;
         Settings.Overlay.Y = y;
-        Save();
         Overlay.Configure(Settings.Overlay);
+        return Store.TrySave(Settings);
     }
 
-    /// <summary>Persist the voice choices and apply them to the live voice.</summary>
-    public void ApplyVoiceChoice(bool enabled, Nexus.Core.Settings.VoiceSettings choice)
+    void ISettingsEffects.ReportingChanged() => Crash.Restart(Settings);
+
+    void ISettingsEffects.DiscordChanged() => DiscordSettingsChanged?.Invoke();
+
+    void ISettingsEffects.VoiceChanged() => Voice.Configure(Settings.Voice);
+
+    void ISettingsEffects.OverlayChanged()
     {
-        Settings.Voice.Enabled = enabled;
-        Settings.Voice.CopyVoiceFrom(choice);
-        Save();
-        Voice.Configure(Settings.Voice);
+        Overlay.Configure(Settings.Overlay);
+        if (Settings.Overlay.Enabled) Overlay.Show();
+        else Overlay.Hide();
     }
 
-    /// <summary>Persist the update preference.</summary>
-    public void ApplyAutoDownloadChoice(bool enabled)
-    {
-        Settings.AutoDownloadUpdates = enabled;
-        Save();
-    }
+    void ISettingsEffects.ReplaysTurnedOff() => UserPrompts.Clear(ReplaySaver.Area);
 
-    /// <summary>
-    /// Persist the keybind backup choice and folder (blank: the default folder in OneDrive). Turning it on, or
-    /// moving it, backs up at once rather than waiting for the next check.
-    /// </summary>
-    public void ApplyKeybindBackup(bool enabled, string? folder)
-    {
-        var cfg = Settings.KeybindBackup;
-        var trimmed = string.IsNullOrWhiteSpace(folder) ? null : folder.Trim();
-        var changed = cfg.Enabled != enabled || !string.Equals(cfg.Folder, trimmed, StringComparison.Ordinal);
-        cfg.Enabled = enabled;
-        cfg.Folder = trimmed;
-        Save();
-        if (changed && enabled) KeybindBackup.RunAsync().Forget("Keybind backup: after settings change");
-    }
+    // At once rather than at the next check.
+    void ISettingsEffects.KeybindBackupChanged() => KeybindBackup.RunAsync().Forget("Keybind backup: after settings change");
+
+    void ISettingsEffects.OptedOut() => OptedOut?.Invoke();
 }

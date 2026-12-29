@@ -6,6 +6,14 @@ namespace OrbitOS.App.Views;
 public static class ConsentPrompts
 {
     /// <summary>
+    /// Asked when the answer to a prompt could not be saved, whichever it was: a yes is not in effect then, and a no
+    /// only until OrbitOS closes (<see cref="Bootstrap.TryApply"/>).
+    /// </summary>
+    public const string NotSaved =
+        "Your answer could not be saved, so this stays off for now and OrbitOS will ask again the next time it starts.\n\n"
+        + "Check that the disk has room and that OrbitOS's settings file is not read-only. Try to save it again?";
+
+    /// <summary>
     /// The first-run prompt (#371): what OrbitOS reads and that it stays on this PC, then the first of the
     /// transfers it can make on its own, online lookups (<see cref="Settings.OrbitOSSettings.UseCommunityData"/>, off unless
     /// turned on here or in Settings).

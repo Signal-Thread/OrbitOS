@@ -1,0 +1,243 @@
+using Nexus.Core.Settings;
+using Nexus.Core.Voice;
+
+namespace OrbitOS.App.Settings;
+
+/// <summary>
+/// Everything the settings dialog and the first-run prompts edit, as one value that never changes. Each property
+/// tidies what it is given (blank is none, numbers are kept in range), so a draft is always fit to be saved and
+/// nothing else has to check it. Settings the dialog does not edit are not in it.
+/// </summary>
+public sealed record SettingsDraft
+{
+    /// <summary>The longest <see cref="TabFollowDelaySeconds"/>.</summary>
+    public const int MaxTabFollowDelaySeconds = 120;
+
+    /// <summary>See <see cref="NexusSettings.CrashReportingEnabled"/>. Null: still not answered.</summary>
+    public bool? CrashReportingEnabled { get; init; }
+
+    /// <summary>See <see cref="NexusSettings.UsageStatsEnabled"/>. Null: still not answered.</summary>
+    public bool? UsageStatsEnabled { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.UseCommunityData"/>.</summary>
+    public bool UseCommunityData { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.CommunityDataPrompted"/>.</summary>
+    public bool CommunityDataPrompted { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.ReadPassphraseFromGame"/>.</summary>
+    public bool ReadPassphraseFromGame { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.TelemetryPassphrase"/>.</summary>
+    public string? TelemetryPassphrase { get; init => field = Tidy(value); }
+
+    /// <summary>See <see cref="OrbitOSSettings.ShieldAdvice"/>.</summary>
+    public bool ShieldAdvice { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.GameActionsEnabled"/>.</summary>
+    public bool GameActionsEnabled { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.SaveReplayOnDeath"/>.</summary>
+    public bool SaveReplayOnDeath { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.SaveReplayOnShipKill"/>.</summary>
+    public bool SaveReplayOnShipKill { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.SaveReplayOnCrimeStat"/>.</summary>
+    public bool SaveReplayOnCrimeStat { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.WatchFabricatorScreen"/>.</summary>
+    public bool WatchFabricatorScreen { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.SpeakAlerts"/>.</summary>
+    public bool SpeakAlerts { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.TabFollowOff"/>.</summary>
+    public IReadOnlyList<string> TabFollowOff { get; init => field = [.. value.Distinct(StringComparer.Ordinal)]; } = [];
+
+    /// <summary>See <see cref="OrbitOSSettings.TabFollowDelaySeconds"/>.</summary>
+    public int TabFollowDelaySeconds { get; init => field = Math.Clamp(value, 0, MaxTabFollowDelaySeconds); }
+
+    /// <summary>See <see cref="UexTradeLogSettings.Enabled"/>.</summary>
+    public bool UexEnabled { get; init; }
+
+    /// <summary>See <see cref="UexTradeLogSettings.TestMode"/>.</summary>
+    public bool UexTestMode { get; init; }
+
+    /// <summary>See <see cref="UexTradeLogSettings.AppToken"/>.</summary>
+    public string? UexAppToken { get; init => field = Tidy(value); }
+
+    /// <summary>See <see cref="UexTradeLogSettings.SecretKey"/>.</summary>
+    public string? UexSecretKey { get; init => field = Tidy(value); }
+
+    /// <summary>See <see cref="OrbitOSDiscordSettings.Enabled"/>.</summary>
+    public bool DiscordEnabled { get; init; }
+
+    /// <summary>See <see cref="OrbitOSDiscordSettings.ShowLocation"/>.</summary>
+    public bool DiscordShowLocation { get; init; }
+
+    /// <summary>See <see cref="OrbitOSDiscordSettings.ShowHandle"/>.</summary>
+    public bool DiscordShowHandle { get; init; }
+
+    /// <summary>See <see cref="OverlaySettings.Enabled"/>.</summary>
+    public bool OverlayEnabled { get; init; }
+
+    /// <summary>See <see cref="OverlaySettings.OnlyWhenGameFocused"/>.</summary>
+    public bool OverlayOnlyWhenGameFocused { get; init; }
+
+    /// <summary>See <see cref="OverlaySettings.AlwaysVisible"/>.</summary>
+    public bool OverlayAlwaysVisible { get; init; }
+
+    /// <summary>See <see cref="OverlaySettings.ShowSeconds"/>, which keeps it in range.</summary>
+    public int OverlayShowSeconds { get; init => field = new OverlaySettings { ShowSeconds = value }.ShowSeconds; } = OverlaySettings.DefaultShowSeconds;
+
+    /// <summary>See <see cref="OverlaySettings.BackgroundOpacity"/>, which keeps it in range.</summary>
+    public double OverlayBackgroundOpacity { get; init => field = new OverlaySettings { BackgroundOpacity = value }.BackgroundOpacity; }
+
+    /// <summary>See <see cref="OrbitOSSettings.OverlayShowsNetwork"/>.</summary>
+    public bool OverlayShowsNetwork { get; init; }
+
+    /// <summary>See <see cref="VoiceSettings.Enabled"/>.</summary>
+    public bool VoiceEnabled { get; init; }
+
+    /// <summary>See <see cref="VoiceSettings.Engine"/>.</summary>
+    public VoiceEngine VoiceEngine { get; init; }
+
+    /// <summary>See <see cref="VoiceSettings.VoiceName"/>.</summary>
+    public string? VoiceName { get; init; }
+
+    /// <summary>See <see cref="VoiceSettings.PhononVoice"/>.</summary>
+    public string? PhononVoice { get; init; }
+
+    /// <summary>See <see cref="VoiceSettings.Volume"/>.</summary>
+    public int VoiceVolume { get; init => field = Math.Clamp(value, 0, 100); }
+
+    /// <summary>See <see cref="KeybindBackupSettings.Enabled"/>.</summary>
+    public bool KeybindBackupEnabled { get; init; }
+
+    /// <summary>See <see cref="KeybindBackupSettings.Folder"/>.</summary>
+    public string? KeybindBackupFolder { get; init => field = Tidy(value); }
+
+    /// <summary>See <see cref="NexusSettings.AutoDownloadUpdates"/>.</summary>
+    public bool AutoDownloadUpdates { get; init; }
+
+    /// <summary>What <paramref name="s"/> says now.</summary>
+    public static SettingsDraft From(OrbitOSSettings s) => new()
+    {
+        CrashReportingEnabled = s.CrashReportingEnabled,
+        UsageStatsEnabled = s.UsageStatsEnabled,
+        UseCommunityData = s.UseCommunityData,
+        CommunityDataPrompted = s.CommunityDataPrompted,
+        ReadPassphraseFromGame = s.ReadPassphraseFromGame,
+        TelemetryPassphrase = s.TelemetryPassphrase,
+        ShieldAdvice = s.ShieldAdvice,
+        GameActionsEnabled = s.GameActionsEnabled,
+        SaveReplayOnDeath = s.SaveReplayOnDeath,
+        SaveReplayOnShipKill = s.SaveReplayOnShipKill,
+        SaveReplayOnCrimeStat = s.SaveReplayOnCrimeStat,
+        WatchFabricatorScreen = s.WatchFabricatorScreen,
+        SpeakAlerts = s.SpeakAlerts,
+        TabFollowOff = s.TabFollowOff,
+        TabFollowDelaySeconds = s.TabFollowDelaySeconds,
+        UexEnabled = s.UexTradeLog.Enabled,
+        UexTestMode = s.UexTradeLog.TestMode,
+        UexAppToken = s.UexTradeLog.AppToken,
+        UexSecretKey = s.UexTradeLog.SecretKey,
+        DiscordEnabled = s.Discord.Enabled,
+        DiscordShowLocation = s.Discord.ShowLocation,
+        DiscordShowHandle = s.Discord.ShowHandle,
+        OverlayEnabled = s.Overlay.Enabled,
+        OverlayOnlyWhenGameFocused = s.Overlay.OnlyWhenGameFocused,
+        OverlayAlwaysVisible = s.Overlay.AlwaysVisible,
+        OverlayShowSeconds = s.Overlay.ShowSeconds,
+        OverlayBackgroundOpacity = s.Overlay.BackgroundOpacity,
+        OverlayShowsNetwork = s.OverlayShowsNetwork,
+        VoiceEnabled = s.Voice.Enabled,
+        VoiceEngine = s.Voice.Engine,
+        VoiceName = s.Voice.VoiceName,
+        PhononVoice = s.Voice.PhononVoice,
+        VoiceVolume = s.Voice.Volume,
+        KeybindBackupEnabled = s.KeybindBackup.Enabled,
+        KeybindBackupFolder = s.KeybindBackup.Folder,
+        AutoDownloadUpdates = s.AutoDownloadUpdates,
+    };
+
+    /// <summary>Puts the draft into <paramref name="s"/>, leaving the settings it does not cover alone.</summary>
+    public void ApplyTo(OrbitOSSettings s)
+    {
+        s.CrashReportingEnabled = CrashReportingEnabled;
+        s.UsageStatsEnabled = UsageStatsEnabled;
+        s.UseCommunityData = UseCommunityData;
+        s.CommunityDataPrompted = CommunityDataPrompted;
+        s.ReadPassphraseFromGame = ReadPassphraseFromGame;
+        s.TelemetryPassphrase = TelemetryPassphrase;
+        s.ShieldAdvice = ShieldAdvice;
+        s.GameActionsEnabled = GameActionsEnabled;
+        s.SaveReplayOnDeath = SaveReplayOnDeath;
+        s.SaveReplayOnShipKill = SaveReplayOnShipKill;
+        s.SaveReplayOnCrimeStat = SaveReplayOnCrimeStat;
+        s.WatchFabricatorScreen = WatchFabricatorScreen;
+        s.SpeakAlerts = SpeakAlerts;
+        s.TabFollowOff = [.. TabFollowOff];
+        s.TabFollowDelaySeconds = TabFollowDelaySeconds;
+        s.UexTradeLog.Enabled = UexEnabled;
+        s.UexTradeLog.TestMode = UexTestMode;
+        s.UexTradeLog.AppToken = UexAppToken;
+        s.UexTradeLog.SecretKey = UexSecretKey;
+        s.Discord.Enabled = DiscordEnabled;
+        s.Discord.ShowLocation = DiscordShowLocation;
+        s.Discord.ShowHandle = DiscordShowHandle;
+        s.Overlay.Enabled = OverlayEnabled;
+        s.Overlay.OnlyWhenGameFocused = OverlayOnlyWhenGameFocused;
+        s.Overlay.AlwaysVisible = OverlayAlwaysVisible;
+        s.Overlay.ShowSeconds = OverlayShowSeconds;
+        s.Overlay.BackgroundOpacity = OverlayBackgroundOpacity;
+        s.OverlayShowsNetwork = OverlayShowsNetwork;
+        s.Voice.Enabled = VoiceEnabled;
+        s.Voice.Engine = VoiceEngine;
+        s.Voice.VoiceName = VoiceName;
+        s.Voice.PhononVoice = PhononVoice;
+        s.Voice.Volume = VoiceVolume;
+        s.KeybindBackup.Enabled = KeybindBackupEnabled;
+        s.KeybindBackup.Folder = KeybindBackupFolder;
+        s.AutoDownloadUpdates = AutoDownloadUpdates;
+    }
+
+    /// <summary>
+    /// <paramref name="before"/> with only what this draft takes away: every switch that lets OrbitOS send, download,
+    /// watch, record, speak or act for the player and is off here, and the UEX keys it removes. Whatever it turns on
+    /// or merely changes is left as it was. UEX test mode is the other way round, because turning it off is what
+    /// makes the trades count.
+    /// </summary>
+    public SettingsDraft OptOutsFrom(SettingsDraft before) => before with
+    {
+        // Declining what was never asked before is an answer too; leaving it unanswered is not.
+        CrashReportingEnabled = CrashReportingEnabled == false ? false : before.CrashReportingEnabled,
+        UsageStatsEnabled = UsageStatsEnabled == false ? false : before.UsageStatsEnabled,
+        UseCommunityData = before.UseCommunityData && UseCommunityData,
+        GameActionsEnabled = before.GameActionsEnabled && GameActionsEnabled,
+        SaveReplayOnDeath = before.SaveReplayOnDeath && SaveReplayOnDeath,
+        SaveReplayOnShipKill = before.SaveReplayOnShipKill && SaveReplayOnShipKill,
+        SaveReplayOnCrimeStat = before.SaveReplayOnCrimeStat && SaveReplayOnCrimeStat,
+        WatchFabricatorScreen = before.WatchFabricatorScreen && WatchFabricatorScreen,
+        SpeakAlerts = before.SpeakAlerts && SpeakAlerts,
+        UexEnabled = before.UexEnabled && UexEnabled,
+        UexTestMode = before.UexTestMode || UexTestMode,
+        UexAppToken = UexAppToken is null ? null : before.UexAppToken,
+        UexSecretKey = UexSecretKey is null ? null : before.UexSecretKey,
+        DiscordEnabled = before.DiscordEnabled && DiscordEnabled,
+        DiscordShowLocation = before.DiscordShowLocation && DiscordShowLocation,
+        DiscordShowHandle = before.DiscordShowHandle && DiscordShowHandle,
+        VoiceEnabled = before.VoiceEnabled && VoiceEnabled,
+        KeybindBackupEnabled = before.KeybindBackupEnabled && KeybindBackupEnabled,
+        AutoDownloadUpdates = before.AutoDownloadUpdates && AutoDownloadUpdates,
+    };
+
+    /// <summary>
+    /// The answer an unticked or ticked consent box gives. Left unticked by a player who was never asked
+    /// (<paramref name="saved"/> is null), it is not a refusal: they are still to be asked.
+    /// </summary>
+    public static bool? Answer(bool? saved, bool ticked) => saved is null && !ticked ? null : ticked;
+
+    private static string? Tidy(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+}

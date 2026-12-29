@@ -44,6 +44,9 @@ public sealed partial class StarCitizenViewModel
         Crafting.LookUpAsync().Forget("Star Citizen: crafting");
     }
 
+    /// <summary>Tests: what the card says about where the player bought this material.</summary>
+    internal string? PurchaseHint(Guid material) => _purchases.About(material);
+
     /// <summary>Remembers where the player asked to buy a material; the balance says later whether they did.</summary>
     private void NoteMaterial(GameLogEvent e)
     {

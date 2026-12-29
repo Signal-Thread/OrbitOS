@@ -42,6 +42,10 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   not sure about is sent only when you press Send to UEX.
 - **Phonon voices**: downloaded once from GitHub and Hugging Face when you ask, then they run on your PC and send
   nothing.
+- **Azure Speech voices** (opt-in, default off; needs your own Azure key): while Azure Speech is the voice engine, the
+  text of each spoken alert goes to Microsoft with your key and comes back as speech. It can say how your character or
+  ship is doing ("Shields down", "CrimeStat 2") and where you arrived. Nothing else from the game is sent. Repeated
+  alerts are spoken from memory. Microsoft says it keeps neither the text nor the audio.
 - **Discord presence** (opt-in, default off): the ship, flying / landed / on foot / in quantum, party size and
   session start; the location, jurisdiction and quantum destination only with *Include location,
   jurisdiction and quantum destination*; your RSI handle (as a profile link) and vehicle name only with
@@ -68,7 +72,7 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
 - **Feedback** (only when you press Send in the feedback form, opened from Settings or About, to Sentry): what you wrote, your email
   address if you gave one, the app's name and version, and your operating system. No logs, no install id and nothing
   from the game are attached, so leave your passphrase out of the message.
-- Settings (including a pasted passphrase and your UEX keys) stay in your settings file on this PC. OrbitOS keeps no
+- Settings (including a pasted passphrase, your UEX keys and your Azure key) stay in your settings file on this PC. OrbitOS keeps no
   telemetry history on disk (its own log records errors only) and runs no server that receives game data, so
   there is nothing to retain or delete.
 - Game actions (the opt-in Action pad) are sent only when you press a button; telemetry, alerts and timers
@@ -101,7 +105,7 @@ the pre-release in place.
 - Experimental. It only shows what the game's telemetry service and `Game.log` report, and the log format
   changes between patches.
 - Needs Star Citizen 5.0 or later with Game Telemetry turned on.
-- The overlay is Windows-only. On Linux, voice callouts need the Phonon voices (Settings → Overlay & voice).
+- The overlay is Windows-only. On Linux, voice callouts need the Phonon or Azure voices (Settings → Overlay & voice).
 - Not available from either source: cargo, coordinates, reputation, and the star system for every location.
 
 ## Support and privacy contact

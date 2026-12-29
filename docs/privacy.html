@@ -33,9 +33,9 @@
 
   <h2>What stays on your computer</h2>
   <p>OrbitOS reads Star Citizen's local telemetry service (on <code>127.0.0.1</code>) and its <code>Game.log</code>
-  on your computer. That data stays on your computer unless you turn on online lookups, the UEX trade log or Discord presence below. It is not
+  on your computer. That data stays on your computer unless you turn on online lookups, the UEX trade log, the Azure voices or Discord presence below. It is not
   pooled across players and not used for tracking or profiling, and crash reports and usage statistics never include it.</p>
-  <p>Settings (including a telemetry passphrase or UEX keys you paste in), logs and downloaded updates are kept in OrbitOS's own folder:
+  <p>Settings (including a telemetry passphrase, UEX keys or an Azure key you paste in), logs and downloaded updates are kept in OrbitOS's own folder:
   <code>%LOCALAPPDATA%\OrbitOS</code> on Windows, or the standard per-user data folders on Linux. The Windows uninstaller offers
   to delete them.</p>
   <p>On its first run, OrbitOS copies the Star Citizen settings you had in EDNexus, our Elite Dangerous app, if you used it for
@@ -56,6 +56,9 @@
       options hide the location and your handle. Never your aUEC balance.</li>
     <li><strong>GitHub and Hugging Face: the Phonon voices</strong>: a plain download, only when you press Download the voices.
       After that they run on your computer and nothing you hear is sent.</li>
+    <li><strong>Microsoft Azure Speech</strong> (opt-in, off by default, with your own Azure key): when you pick it as the
+      voice engine, the text of each spoken callout (such as "Shields down" or a quantum destination), sent with your key to your own Azure resource to be turned into speech.
+      Microsoft says it does not keep the text or the audio.</li>
     <li><strong>GitHub</strong>: a check for the latest release, only if automatic updates are on or you press Check for updates.</li>
     <li><strong>Sentry: crash reports</strong> (opt-in, off by default): the app version, operating system, basic
       details of the computer (memory, language, time zone), the type of error, where in OrbitOS's code it happened, which part of the app failed and a random install id. The text of the

@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OrbitOS.App.Services;
 using StarCitizen.Community.Wiki;
 
 namespace OrbitOS.App.ViewModels;
@@ -30,20 +31,20 @@ public sealed partial class ScCargoGridViewModel : ObservableObject
 {
     private const string NoShip = "Board a ship, or look one up by name.";
 
-    private readonly Func<string, Task<ScShipSpecs?>> _find;
-    private readonly Func<string?> _blocked;
+    private readonly Func<string, CancellationToken, Task<ScShipSpecs?>> _find;
+    private readonly OnlineLookups _lookups;
+    private readonly LookupScope _lookup;
     private ScShipSpecs? _shown, _own;
     private string? _ownKey;
     private string _ownStatus = NoShip, _shownStatus = NoShip;
     private bool _manual, _settingCounts;
-    private int _lookup;
 
     /// <summary>Creates the card's state.</summary>
     /// <param name="find">Finds a ship by name; null when there is none or the service did not answer.</param>
-    /// <param name="blocked">Why a lookup is not allowed right now, or null.</param>
-    public ScCargoGridViewModel(Func<string, Task<ScShipSpecs?>> find, Func<string?> blocked)
+    /// <param name="lookups">Whether the player allows a lookup.</param>
+    public ScCargoGridViewModel(Func<string, CancellationToken, Task<ScShipSpecs?>> find, OnlineLookups lookups)
     {
-        (_find, _blocked) = (find, blocked);
+        (_find, _lookups, _lookup) = (find, lookups, lookups.Scope());
         Counts = [.. ScCargoLoader.Sizes.Select(s => new ScCargoCount(s, Reload))];
     }
 
@@ -72,7 +73,7 @@ public sealed partial class ScCargoGridViewModel : ObservableObject
     /// <summary>A name being typed is not the one that was asked for: drop a lookup still running.</summary>
     partial void OnQueryChanged(string value)
     {
-        _lookup++;
+        _lookup.Cancel();
         Status = _shownStatus;
     }
 
@@ -84,17 +85,25 @@ public sealed partial class ScCargoGridViewModel : ObservableObject
     {
         if (key is null) _ownStatus = _own is null ? NoShip : "The ship you flew last.";
         else if (key == _ownKey && _own is not null) _ownStatus = "";
-        else (_ownKey, _own, _ownStatus) = (key, null, _blocked() ?? "Looking up your ship…");
+        else (_ownKey, _own, _ownStatus) = (key, null, _lookups.Blocked ?? "Looking up your ship…");
         if (!_manual) Show(_own, _ownStatus);
     }
 
     /// <summary>The lookup of the player's own ship is done; null: nothing was found.</summary>
     internal void OwnShipFound(ScShipSpecs? ship)
     {
-        var blocked = _blocked();   // lookups may have been turned off meanwhile
+        var blocked = _lookups.Blocked;   // lookups may have been turned off meanwhile
         _own = blocked is null ? ship : null;
         _ownStatus = blocked ?? (ship is null ? "Your ship was not found (or the Star Citizen Wiki is unreachable)." : "");
         if (!_manual) Show(_own, _ownStatus);
+    }
+
+    /// <summary>The player turned online lookups off: what they found goes too.</summary>
+    internal void LookupsOff(string why)
+    {
+        Reset();
+        _ownStatus = why;
+        Show(null, why);
     }
 
     /// <summary>Forget everything (sample data was switched on or off).</summary>
@@ -109,18 +118,24 @@ public sealed partial class ScCargoGridViewModel : ObservableObject
     private async Task FindAsync()
     {
         var name = Query.Trim();
-        var lookup = ++_lookup;
+        _lookup.Cancel();
         if (name.Length == 0)
         {
             _manual = false;
             Show(_own, _ownStatus);
             return;
         }
-        if (_blocked() is { } why) { Status = why; return; }
+        if (_lookups.Blocked is { } why) { Status = why; return; }
         Status = "Looking up " + name + "…";
-        var ship = await _find(name).ConfigureAwait(true);
-        if (lookup != _lookup) return;   // the name was changed, or another ship was asked for, meanwhile
-        if (_blocked() is { } now) { Status = now; return; }
+        using var run = _lookup.Begin();
+        ScShipSpecs? ship;
+        try { ship = await run.AskAsync(ct => _find(name, ct)).ConfigureAwait(true); }
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested)
+        {
+            // Not the latest: the name was changed, or another ship was asked for, meanwhile.
+            if (run.IsLatest) Status = _lookups.Stopped;
+            return;
+        }
         if (ship is null) { Status = $"No ship called “{name}” found (or the Star Citizen Wiki is unreachable)."; return; }
         _manual = true;
         Show(ship, "");

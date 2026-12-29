@@ -1,3 +1,4 @@
+using OrbitOS.App.Services;
 using OrbitOS.App.ViewModels;
 using OrbitOS.App.Views;
 using StarCitizen.Community.Wiki;
@@ -14,7 +15,7 @@ public sealed class CargoGridCardTests
         Gladius = Ship("Gladius");
 
     private static ScCargoGridViewModel Card(string? blocked = null)
-        => new(name => Task.FromResult(new[] { Cutlass, Titan, Gladius }.FirstOrDefault(s => s.Name == name)), () => blocked);
+        => new((name, _) => Task.FromResult(new[] { Cutlass, Titan, Gladius }.FirstOrDefault(s => s.Name == name)), new OnlineLookups(() => blocked));
 
     private static string[] Counts(ScCargoGridViewModel vm) => [.. vm.Counts.Select(c => c.Text)];
 
@@ -101,7 +102,7 @@ public sealed class CargoGridCardTests
     {
         var gate = new TaskCompletionSource<ScShipSpecs?>();
         string? blocked = null;
-        var vm = new ScCargoGridViewModel(_ => gate.Task, () => blocked);
+        var vm = new ScCargoGridViewModel((_, _) => gate.Task, new OnlineLookups(() => blocked));
         vm.OwnShipFound(Titan);
 
         vm.Query = "Cutlass Black";

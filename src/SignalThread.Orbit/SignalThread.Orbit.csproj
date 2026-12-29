@@ -68,6 +68,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="SignalThread.Orbit.Tests" />
+    <InternalsVisibleTo Include="OrbitOS.App.Tests" />
   </ItemGroup>
 
   <ItemGroup>

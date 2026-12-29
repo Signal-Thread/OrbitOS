@@ -1,3 +1,4 @@
+using OrbitOS.App.Services;
 using System.Globalization;
 using Nexus.UI.Dashboard;
 using OrbitOS.App.Resources;
@@ -131,9 +132,10 @@ public class ScCardAlertTests
         {
             using var vm = NewViewModel();
             var snap = Frame(new(), 1, new VehicleState { Name = "Gladius", Health = 1 });
-            IReadOnlyList<string> LinesAfterPoll(GameLogTailer tailer)
+            IReadOnlyList<string> LinesAfterPoll(GameLogFeed feed)
             {
-                vm.PollGameLog(tailer);
+                vm.FollowGameLog(feed);
+                feed.Read();
                 vm.ShowStatus(ScTelemetryStatus.Connected, snap);
                 vm.ShowTelemetry(snap, live: true);
                 return [.. vm.AlertLines];
@@ -141,7 +143,7 @@ public class ScCardAlertTests
 
             // A path set in Settings whose file does not exist, then appears (empty), then goes away.
             var path = Path.Combine(dir.FullName, "Game.log");
-            var log = new GameLogTailer(path);
+            var log = new GameLogFeed(new GameLogTailer(path));
             Assert.Equal(["• " + StarCitizenStrings.ProblemNoGameLog], LinesAfterPoll(log));
             File.WriteAllText(path, "");
             Assert.Empty(LinesAfterPoll(log));
@@ -149,7 +151,7 @@ public class ScCardAlertTests
             Assert.Equal(["• " + StarCitizenStrings.ProblemNoGameLog], LinesAfterPoll(log));
 
             // Something is there that cannot be opened (a folder, here): a problem from the third time in a row.
-            var unreadable = new GameLogTailer(dir.FullName);
+            var unreadable = new GameLogFeed(new GameLogTailer(dir.FullName));
             Assert.Empty(LinesAfterPoll(unreadable));
             Assert.Empty(LinesAfterPoll(unreadable));
             Assert.Equal(["• " + StarCitizenStrings.ProblemGameLogUnreadable], LinesAfterPoll(unreadable));

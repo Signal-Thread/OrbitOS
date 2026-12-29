@@ -1,4 +1,5 @@
 using Nexus.Core.Dashboard;
+using OrbitOS.App.Services;
 using OrbitOS.App.Services.Blueprints;
 using OrbitOS.App.Settings;
 using OrbitOS.App.ViewModels;
@@ -36,14 +37,14 @@ public sealed class BlueprintsCardTests
         public Rig(params WantedBlueprint[] wanted)
         {
             Vm = new ScBlueprintsViewModel(
-                text => Task.FromResult<IReadOnlyList<ScBlueprint>?>(Down ? null
+                (text, _) => Task.FromResult<IReadOnlyList<ScBlueprint>?>(Down ? null
                     : new[] { "Arms", "Helmet", "Rifle" }.Where(n => n.Contains(text, StringComparison.OrdinalIgnoreCase)).Select(n => new ScBlueprint(n, n, "Armor", 2, false)).ToList()),
-                name =>
+                (name, _) =>
                 {
                     Asked.Add(name);
                     return Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(Down ? null : World.Where(m => m.Blueprints.Contains(name)).ToList());
                 },
-                () => Blocked, s => Saved = s, new BlueprintCatalog(["Arms", "Helmet", "Rifle", "Rifle Battery"])) { Clock = () => T0 };
+                new OnlineLookups(() => Blocked), s => Saved = s, new BlueprintCatalog(["Arms", "Helmet", "Rifle", "Rifle Battery"])) { Clock = () => T0 };
             Vm.Load(wanted, Owned);
         }
 
@@ -147,8 +148,8 @@ public sealed class BlueprintsCardTests
     public async Task A_search_that_was_cut_off_says_so()
     {
         var found = Enumerable.Range(0, ScWikiClient.MaxBlueprints).Select(i => new ScBlueprint("" + i, "B" + i, null, 1, false)).ToList();
-        var vm = new ScBlueprintsViewModel(_ => Task.FromResult<IReadOnlyList<ScBlueprint>?>(found), _ => Task.FromResult<IReadOnlyList<ScBlueprintMission>?>([]),
-            () => null, _ => { }, new BlueprintCatalog([])) { Query = "arms" };
+        var vm = new ScBlueprintsViewModel((_, _) => Task.FromResult<IReadOnlyList<ScBlueprint>?>(found), (_, _) => Task.FromResult<IReadOnlyList<ScBlueprintMission>?>([]),
+            new OnlineLookups(() => null), _ => { }, new BlueprintCatalog([])) { Query = "arms" };
         await vm.SearchCommand.ExecuteAsync(null);
         Assert.StartsWith("Only the first 50 matches", vm.SearchStatus);
     }
@@ -157,8 +158,8 @@ public sealed class BlueprintsCardTests
     public async Task Long_lists_are_short_until_asked_for()
     {
         var many = Enumerable.Range(0, 8).Select(i => Mission("M" + i, "Foxwell", "Stanton", i, 5, "Arms")).ToList();
-        var vm = new ScBlueprintsViewModel(_ => Task.FromResult<IReadOnlyList<ScBlueprint>?>([]), _ => Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(many),
-            () => null, _ => { }, new BlueprintCatalog([]));
+        var vm = new ScBlueprintsViewModel((_, _) => Task.FromResult<IReadOnlyList<ScBlueprint>?>([]), (_, _) => Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(many),
+            new OnlineLookups(() => null), _ => { }, new BlueprintCatalog([]));
         vm.Load([new WantedBlueprint { Name = "Arms" }], new OwnedBlueprints([], () => { }));
         await vm.LoadMissionsAsync();
         Assert.True(vm.HasMore);

@@ -36,11 +36,6 @@ public sealed partial class StarCitizenViewModel
     [ObservableProperty] private bool _hydrogenAlert;
     [ObservableProperty] private bool _quantumFuelAlert;
 
-    /// <summary>Failed reads of Game.log in a row before it counts as a problem: one can fail while the game writes.</summary>
-    private const int LogFailuresBeforeAlert = 3;
-
-    private int _logFailures;
-    private volatile bool _hasLog;
     private IReadOnlyList<string> _feedProblems = [];
 
     /// <summary>

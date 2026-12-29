@@ -20,7 +20,6 @@ namespace OrbitOS.App.ViewModels;
 public sealed partial class StarCitizenViewModel
 {
     private IReadOnlyList<string> _tradeLocation = [];
-    private bool _tradeLocationIsLive;
     // What the card filled in itself. A field still holding its auto value follows the game; one the player typed is left alone.
     private string _autoTradeCargo = "", _autoTradeBudget = "";
     private int _tradeSearch;
@@ -66,16 +65,13 @@ public sealed partial class StarCitizenViewModel
     /// <summary>Follow the game into the fields the player has not changed, and note where they are.</summary>
     private void FollowTrade(ScTelemetrySnapshot? snap)
     {
-        _tradeLocation = snap?.Actor?.Location is { Hierarchy.Count: > 0 } loc ? loc.Hierarchy.Select(h => h.Name).ToList()
-            : _session.Location is { } code ? TradeLocation(code)
-            : [];
-        _tradeLocationIsLive = snap is { IsStale: false, Actor.Location.Hierarchy.Count: > 0 };
+        _tradeLocation = PlaceIn(snap) ?? (_session.Location is { } code ? TradeLocation(code) : []);
         Crafting.Follow(SystemOf(_tradeLocation));
 
         // Out of the ship (at a trade terminal, say) the last ship's hold still counts.
-        if (_specsFor is not null || _runningDev)
+        if (Specs.Ship is not null || _runningDev)
         {
-            var cargo = _specs?.CargoScu is > 0 and var scu ? (int)scu : _runningDev ? ScSampleTradeMarket.CargoScu : 0;
+            var cargo = Specs.Specs?.CargoScu is > 0 and var scu ? (int)scu : _runningDev ? ScSampleTradeMarket.CargoScu : 0;
             var liveCargo = cargo > 0 ? cargo.ToString(Inv) : "";
             if (TradeCargo == _autoTradeCargo) TradeCargo = liveCargo;
             _autoTradeCargo = liveCargo;
@@ -86,6 +82,10 @@ public sealed partial class StarCitizenViewModel
         if (TradeBudget == _autoTradeBudget) TradeBudget = liveBudget;
         _autoTradeBudget = liveBudget;
     }
+
+    /// <summary>Where a telemetry frame puts the player, outermost first, or null when it doesn't say.</summary>
+    private static IReadOnlyList<string>? PlaceIn(ScTelemetrySnapshot? snap)
+        => snap?.Actor?.Location is { Hierarchy.Count: > 0 } loc ? loc.Hierarchy.Select(h => h.Name).ToList() : null;
 
     /// <summary>
     /// Where a <c>Game.log</c> location code puts the player, outermost first. Codes such as <c>RR_P3_LEO</c> don't

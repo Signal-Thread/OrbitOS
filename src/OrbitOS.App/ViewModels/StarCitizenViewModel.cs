@@ -39,14 +39,11 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _cts;
     private ScTelemetryClient? _telemetry;
     private int _telemetryPort = ScTelemetryProbe.DefaultPort;
-    private GameLogTailer? _tailer;
-    private Task? _tailTask;
+    private GameLogFeed? _log;
     private ScSampleFeed? _sample;
     private bool _runningDev;
     private DateTimeOffset? _lastFrameBeforeDrop;   // reconnected, the client still holds this frame until a new one arrives
-    private IReadOnlyList<GameLogEvent> _pendingLog = [];
     private readonly Func<Func<SettingsDraft, SettingsDraft>, bool> _changeSettings;
-    private readonly object _logLock = new();
     private readonly List<(DateTimeOffset At, string Text)> _timeline = new();
     private long _telemetryEventsSeen = -1;
     private int _telemetryDeaths, _telemetryDowns;
@@ -68,14 +65,23 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _devMode = devMode ?? (() => false);
         _onAlert = onAlert;
         _usage = usage;
+        _lookups = new OnlineLookups(() => _runningDev || _settings().UseCommunityData ? null : "Online lookups are off in Settings.");
+        _lookupsBlocked = _lookups.Blocked;
         TradeLog = new ScTradeLogViewModel(() => _settings().UexTradeLog, () => Uex.Value, () => Wiki.Value, () => Clock());
         NewEarnings();
         InitMaterials();
         InitBlueprints(saveSettings);
         InitCrafting(saveSettings);
         InitCargoGrid();
+        InitSpecs();
         InitCards(saveSettings);
     }
+
+    /// <summary>Tests: the log to follow instead of the file at this path.</summary>
+    internal Func<string, GameLogTailer> OpenGameLog { get; init; } = path => new GameLogTailer(path);
+
+    /// <summary>Tests: follow this log without starting anything.</summary>
+    internal void FollowGameLog(GameLogFeed feed) => _log = feed;
 
     /// <summary>True between <see cref="Start"/> and <see cref="Stop"/>.</summary>
     public bool IsRunning => _cts is not null;
@@ -169,7 +175,10 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             SalvageMarket.Clear();
         }
         _runningDev = dev;
+        _lookupsBlocked = _lookups.Blocked;
         _startedAt = Clock();
+        Specs.Clear();
+        _places.Interrupt();
         IsSampleData = _runningDev;
         ShowBlueprints();
         ShowCrafting();
@@ -190,11 +199,9 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         Task.Run(() => client.RunAsync(ct), CancellationToken.None).Forget("Game telemetry: stream");
 
         var path = string.IsNullOrWhiteSpace(settings.GameLogPath) ? GameLogPaths.Resolve() : settings.GameLogPath;
-        _hasLog = path is not null;
-        Volatile.Write(ref _logFailures, 0);
         if (path is not null)
         {
-            _tailer = new GameLogTailer(path);
+            _log = new GameLogFeed(OpenGameLog(path));
             GameLogStatus = "Game.log: " + path;
             ReadSavedLogs(path, ct);
         }
@@ -212,7 +219,9 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _cts.Dispose();
         _cts = null;
         _telemetry = null;
-        _tailer = null;
+        _log = null;   // a read that is still running keeps what it brings to itself
+        _lookups.CancelAll();
+        TradeLog.Stop();
         _sample = null;
         _savedLogs = null;
         Fabricator.Set(false);
@@ -241,6 +250,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             Stop();
             Start();
         }
+        FollowConsent();
 
         if (_sample is { } sample)
         {
@@ -248,7 +258,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         }
         else
         {
-            PumpGameLog();
+            if (_telemetry is { } feed) NotePlace(feed.Status, feed.Snapshot);
+            foreach (var e in _log?.Take() ?? []) ApplyLog(e);
             if (_telemetry is { } t)
             {
                 ShowStatus(t.Status, t.Snapshot);
@@ -278,13 +289,10 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _alerts.Reset();
         _lastFrameBeforeDrop = null;
         _feedProblems = [];
-        Volatile.Write(ref _logFailures, 0);
         _timeline.Clear();
         _telemetryEventsSeen = -1;
         _telemetryDeaths = _telemetryDowns = 0;
         ResetPerformance();
-        _pendingLog = [];
-        _tailTask = null;
         ResetJourney();
     }
 
@@ -309,40 +317,6 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         ShowSession();
     }
 
-    private void PumpGameLog()
-    {
-        IReadOnlyList<GameLogEvent> ready;
-        lock (_logLock) { ready = _pendingLog; _pendingLog = []; }
-        foreach (var e in ready) ApplyLog(e);
-
-        // One poll in flight at a time; the first one replays the whole file, so it must not block the UI.
-        if (_tailer is { } tailer && (_tailTask is null || _tailTask.IsCompleted))
-            _tailTask = Task.Run(() => PollGameLog(tailer));
-    }
-
-    /// <summary>Reads what is new in Game.log, and notes whether the file is there and readable for the alerts.</summary>
-    internal void PollGameLog(GameLogTailer tailer)
-    {
-        try
-        {
-            var events = tailer.Poll();
-            _hasLog = tailer.OpenError is not (FileNotFoundException or DirectoryNotFoundException);
-            if (_hasLog && tailer.OpenError is { } error)
-            {
-                Interlocked.Increment(ref _logFailures);
-                Failures.Report("Game.log: open", error);
-            }
-            else Volatile.Write(ref _logFailures, 0);
-            if (events.Count == 0) return;
-            lock (_logLock) _pendingLog = _pendingLog.Count == 0 ? events : [.. _pendingLog, .. events];
-        }
-        catch (Exception ex)
-        {
-            Interlocked.Increment(ref _logFailures);
-            Failures.Report("Game.log: read", ex);
-        }
-    }
-
     private void ApplyLog(GameLogEvent e)
     {
         if (e is LogStarted)
@@ -351,11 +325,11 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             _telemetryDeaths = _telemetryDowns = 0;
         }
         _session.Apply(e);
-        NoteTrade(e);   // before the earnings, which may confirm it at once
+        NoteTrade(e);   // both before the earnings, which may confirm it at once
+        NoteMaterial(e);
         _earnings.Apply(e);
         NoteRefinery(e);
         NoteBlueprint(e);
-        NoteMaterial(e);
         ReplayOnLog(e);
         if (Describe(e) is { } text) AddTimelineOnce(TimelineKind(e), e.Timestamp, text, fromTelemetry: false);
     }
@@ -446,7 +420,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         TelemetryLive = status == ScTelemetryStatus.Connected && !snap.IsStale;
         if (status != ScTelemetryStatus.Connected) _lastFrameBeforeDrop = snap.ReceivedAt;
         _feedProblems = FeedProblems(status, hasPassphrase: LastPassphrase is not null,
-            hasLog: _hasLog, logFailing: Volatile.Read(ref _logFailures) >= LogFailuresBeforeAlert);
+            hasLog: _log?.Exists == true, logFailing: _log?.IsFailing == true);
         TelemetryStatus = status switch
         {
             ScTelemetryStatus.Connected when snap.Frames == 0 => "Telemetry: connected, waiting for you to spawn",

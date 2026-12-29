@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OrbitOS.App.Services;
 using OrbitOS.App.Settings;
 using StarCitizen.Community.Crafting;
 using StarCitizen.Community.Uex;
@@ -48,12 +49,12 @@ public sealed partial class ScCraftSystem(string name) : ObservableObject
 
 /// <summary>What the Crafting card looks up. A null answer means the service could not be reached.</summary>
 public sealed record ScCraftingLookups(
-    Func<string, Task<IReadOnlyList<ScBlueprint>?>> Search,
-    Func<string, Task<ScRecipe?>> Recipe,
-    Func<string, Task<ScMaterialSource?>> Source,
-    Func<Guid, Task<IReadOnlyList<ScShopOffer>?>> ShopOffers,
-    Func<Task<IReadOnlyList<UexCommodityPrice>>> TerminalPrices,
-    Func<Task<IReadOnlyList<UexMarketPrice>>> MarketPrices);
+    Func<string, CancellationToken, Task<IReadOnlyList<ScBlueprint>?>> Search,
+    Func<string, CancellationToken, Task<ScRecipe?>> Recipe,
+    Func<string, CancellationToken, Task<ScMaterialSource?>> Source,
+    Func<Guid, CancellationToken, Task<IReadOnlyList<ScShopOffer>?>> ShopOffers,
+    Func<CancellationToken, Task<IReadOnlyList<UexCommodityPrice>>> TerminalPrices,
+    Func<CancellationToken, Task<IReadOnlyList<UexMarketPrice>>> MarketPrices);
 
 /// <summary>
 /// The Crafting card: pick a blueprint and see what it needs, what that costs, what the item sells for and where to mine
@@ -65,8 +66,9 @@ public sealed partial class ScCraftingViewModel : ObservableObject
     private const string Marketplace = "https://uexcorp.space/marketplace/";
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    private readonly ScCraftingLookups _lookups;
-    private readonly Func<string?> _blocked;
+    private readonly ScCraftingLookups _services;
+    private readonly OnlineLookups _lookups;
+    private readonly LookupScope _search, _details;
     private readonly Action<CraftingChoice> _save;
     private readonly Func<Guid, string?> _lastBought;
     private readonly Func<string, bool> _owned;
@@ -79,21 +81,21 @@ public sealed partial class ScCraftingViewModel : ObservableObject
     private IReadOnlyList<UexCommodityPrice> _terminalPrices = [];
     private IReadOnlyList<UexMarketPrice> _market = [];
     private IReadOnlyList<ScShopOffer>? _offers = [];
-    private int _generation;
     private bool _systemPicked, _following;
     private string? _playerSystem;
 
     /// <summary>Creates the card's state.</summary>
-    /// <param name="lookups">The online services, or sample data.</param>
-    /// <param name="blocked">Why a lookup is not allowed right now, or null.</param>
+    /// <param name="services">The online services, or sample data.</param>
+    /// <param name="lookups">Whether the player allows a lookup.</param>
     /// <param name="save">Keeps the blueprint and amount.</param>
     /// <param name="lastBought">Where the player last bought a material, by its game id, or null.</param>
     /// <param name="owned">Whether the player has the blueprint of this name.</param>
     /// <param name="open">Opens a web address; the second argument says what it is.</param>
-    public ScCraftingViewModel(ScCraftingLookups lookups, Func<string?> blocked, Action<CraftingChoice> save, Func<Guid, string?> lastBought,
+    public ScCraftingViewModel(ScCraftingLookups services, OnlineLookups lookups, Action<CraftingChoice> save, Func<Guid, string?> lastBought,
         Func<string, bool> owned, Action<string, string> open)
     {
-        (_lookups, _blocked, _save, _lastBought, _owned, _open) = (lookups, blocked, save, lastBought, owned, open);
+        (_services, _lookups, _save, _lastBought, _owned, _open) = (services, lookups, save, lastBought, owned, open);
+        (_search, _details) = (lookups.Scope(), lookups.Scope());
         Pricings = [new(null, "Terminal prices"), .. Enumerable.Range(1, UexMarketPrice.TopTier).Select(t => new ScCraftPricing(t, $"Players, quality {UexMarketPrice.QualityName(t)}"))];
         _pricing = Pricings[0];
         _system = Systems[0];
@@ -193,14 +195,13 @@ public sealed partial class ScCraftingViewModel : ObservableObject
         var text = Query.Trim();
         if (Searching || text.Length == 0) return;
         if (text.Length < 2) { SearchStatus = "Type at least two letters."; return; }
-        if (_blocked() is { } why) { SearchStatus = why; return; }
-        var generation = _generation;
+        if (_lookups.Blocked is { } why) { SearchStatus = why; return; }
+        using var run = _search.Begin();
         Searching = true;
         SearchStatus = "Searching…";
         try
         {
-            var found = await _lookups.Search(text).ConfigureAwait(true);
-            if (generation != _generation) return;
+            var found = await run.AskAsync(ct => _services.Search(text, ct)).ConfigureAwait(true);
             _found = found ?? [];
             ShowHits();
             SearchStatus = found is null ? "The Star Citizen Wiki did not answer; try again later."
@@ -208,13 +209,19 @@ public sealed partial class ScCraftingViewModel : ObservableObject
                 : found.Count >= ScWikiClient.MaxBlueprints ? $"Only the first {ScWikiClient.MaxBlueprints} matches are shown. Type more of the name to narrow it down."
                 : "";
         }
-        finally { if (generation == _generation) Searching = false; }
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested)
+        {
+            if (run.IsLatest) SearchStatus = _lookups.Stopped;
+        }
+        finally { if (run.IsLatest) Searching = false; }
     }
 
-    /// <summary>Close the search results.</summary>
+    /// <summary>Close the search results, or give up on a search that is still running.</summary>
     [RelayCommand]
     private void CloseSearch()
     {
+        _search.Cancel();
+        Searching = false;
         _found = [];
         ShowHits();
         Query = SearchStatus = "";
@@ -244,43 +251,38 @@ public sealed partial class ScCraftingViewModel : ObservableObject
     internal async Task LookUpAsync()
     {
         if (Loading || _choice.BlueprintId.Length == 0) return;
-        if (_blocked() is not null) { Show(); return; }
-        var generation = _generation;
+        if (_lookups.Blocked is not null) { Show(); return; }
+        using var run = _details.Begin();
         Loading = true;
         Show();
         try
         {
-            _recipe ??= await Answer(_lookups.Recipe(_choice.BlueprintId)).ConfigureAwait(true);
-            if (generation != _generation || _recipe is not { } recipe) return;
+            // Only an answer that is still wanted gets here, so it is for the blueprint that is still chosen.
+            var recipe = _recipe ?? await run.AskAsync(ct => _services.Recipe(_choice.BlueprintId, ct)).ConfigureAwait(true);
+            if (recipe is null) return;
+            _recipe = recipe;
             Show();
 
             var keys = recipe.Ingredients.Select(i => i.CommodityKey).Distinct(StringComparer.OrdinalIgnoreCase)
                 .Where(k => _sources.GetValueOrDefault(k) is null).ToList();
-            var sources = Task.WhenAll(keys.Select(_lookups.Source));
-            var offers = recipe.ItemId is { } item && _offers is null ? _lookups.ShopOffers(item) : Task.FromResult(_offers);
-            var terminals = _lookups.TerminalPrices();
-            var market = _lookups.MarketPrices();
+            var sources = run.AskAsync(ct => Task.WhenAll(keys.Select(k => _services.Source(k, ct))));
+            var offers = recipe.ItemId is { } item && _offers is null ? run.AskAsync(ct => _services.ShopOffers(item, ct)) : Task.FromResult(_offers);
+            var terminals = run.AskAsync(_services.TerminalPrices);
+            var market = run.AskAsync(_services.MarketPrices);
             await Task.WhenAll(sources, offers, terminals, market).ConfigureAwait(true);
-            if (generation != _generation) return;
             foreach (var (key, source) in keys.Zip(await sources.ConfigureAwait(true))) _sources[key] = source;
             _offers = await offers.ConfigureAwait(true);
             _terminalPrices = await terminals.ConfigureAwait(true);
             _market = await market.ConfigureAwait(true);
         }
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested) { }   // Show offers to try again
         finally
         {
-            if (generation == _generation)
+            if (run.IsLatest)
             {
                 Loading = false;
                 Show();
             }
-        }
-
-        // An answer for a blueprint that is no longer the chosen one must not be kept.
-        async Task<ScRecipe?> Answer(Task<ScRecipe?> asked)
-        {
-            var recipe = await asked.ConfigureAwait(true);
-            return generation == _generation ? recipe : _recipe;
         }
     }
 
@@ -303,8 +305,8 @@ public sealed partial class ScCraftingViewModel : ObservableObject
     /// <summary>Drop the blueprint's data and abandon any lookup still running.</summary>
     private void Forget()
     {
-        _generation++;
-        Loading = Searching = false;
+        _details.Cancel();
+        Loading = false;
         _recipe = null;
         _offers = null;
         _sources = new(StringComparer.OrdinalIgnoreCase);
@@ -327,7 +329,7 @@ public sealed partial class ScCraftingViewModel : ObservableObject
         else if (recipe is null)
         {
             NeedsLoad = !Loading;
-            Status = Loading ? "Looking up the materials…" : _blocked() ?? "The Star Citizen Wiki did not answer.";
+            Status = Loading ? "Looking up the materials…" : _lookups.Blocked ?? "The Star Citizen Wiki did not answer.";
         }
         else
         {
@@ -338,6 +340,7 @@ public sealed partial class ScCraftingViewModel : ObservableObject
             NeedsLoad = missing.Count > 0 && !Loading;
             Status = Amount is null ? $"Enter how many to make, 1 to {MaxQuantity}."
                 : Loading ? "Looking up prices and mining places…"
+                : missing.Count > 0 && _lookups.Blocked is { } off ? off
                 : string.Join(" ", missing);
             ShowMaterials(recipe, Amount ?? 1);
             ShowSelling(recipe);

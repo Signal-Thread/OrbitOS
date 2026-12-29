@@ -19,6 +19,8 @@ public sealed class GameLogParser
     private static readonly Regex Markup = new(@"<(/?)EM\d>|<[^>]{1,12}>", Opts);
     private static readonly Regex Handle = new(@"User Login Success - Handle\[(?<h>[^\]]+)\]", Opts);
     private static readonly Regex Nickname = new(@"nickname=""(?<h>[^""]+)""\s+playerGEID=", Opts);
+    private static readonly Regex OwnId = new(@"playerGEID=(?<id>\d+)", Opts);
+    private static readonly Regex PartyMarker = new(@"^Streamed in party marker id \d+\. TrackedEntityId: (?<id>\d+)", Opts);
     private static readonly Regex Shard = new(@"shard\[(?<s>[^\]]+)\]", Opts);
     private static readonly Regex FileVersion = new(@"^(?:File|Product)Version:\s*(?<v>[\d.]+)", Opts);
     private static readonly Regex Channel = new(@"[\\/](?<c>LIVE|PTU|EPTU|TECH-PREVIEW|HOTFIX)[\\/]Bin64", Opts | RegexOptions.IgnoreCase);
@@ -55,6 +57,11 @@ public sealed class GameLogParser
     private static readonly Regex Injury = new(@"^(?<sev>Minor|Moderate|Severe|Major) Injury Detected - (?<part>[^-]+?)(?: - Tier (?<tier>\d) Treatment Required)?\s*$", Opts);
     private static readonly Regex Blueprint = new(@"^Received Blueprint: (?<b>.+)$", Opts);
     private static readonly Regex Funds = new(@"^(?<from>.+?) has sent you:\s*(?<amt>[\d,]+) aUEC", Opts | RegexOptions.Singleline);
+    // "has joined the channel '<ship> : <owner>'" is the voice channel of a ship, not the party.
+    private static readonly Regex PartyMember = new(@"^(?:New Member Joined|Member Left)\s+(?<who>\S+) has (?<s>joined|left) the party\.$", Opts);
+    private static readonly Regex PartyOwn = new(@"^You have (?<s>created|joined)\s+party$", Opts);
+    private static readonly Regex PartyInvite = new(@"^(?<who>\S+)\s+Party Invite Received\b", Opts);
+    // From public parsers; not seen in the 5.0 logs checked.
     private static readonly Regex Party = new(@"^Party\s+(?<who>\S+) (?<s>connected|disconnected)\.$", Opts | RegexOptions.Singleline);
 
     private const int MaxContinuationLines = 8;
@@ -66,7 +73,7 @@ public sealed class GameLogParser
     private int _pendingLines;
     private DateTimeOffset _lastTs = DateTimeOffset.MinValue;
     private GameLogEvent? _lastEmitted;
-    private string? _lastHandle, _lastVersion;
+    private string? _lastHandle, _lastVersion, _ownId;
     private (string Cause, string Reason, DateTimeOffset At)? _lastDisconnect;
 
     /// <summary>Feeds one physical line; returns the events it completes (usually zero or one).</summary>
@@ -97,7 +104,7 @@ public sealed class GameLogParser
     }
 
     /// <summary>Forgets any partial notification (the file was truncated or replaced).</summary>
-    public void Reset() { _pending = null; _lastTs = DateTimeOffset.MinValue; _lastEmitted = null; _lastHandle = null; _lastVersion = null; _lastDisconnect = null; _destroyed.Clear(); }
+    public void Reset() { _pending = null; _lastTs = DateTimeOffset.MinValue; _lastEmitted = null; _lastHandle = null; _lastVersion = null; _lastDisconnect = null; _ownId = null; _destroyed.Clear(); }
 
     /// <summary>
     /// The live log repeats some facts many times (the handle on every login/connection line, the
@@ -267,13 +274,23 @@ public sealed class GameLogParser
                     events.Add(new Disconnected(ts, cause, reason));
                 }
                 return;
+            case "CPartyMarkerComponent RWES":
+                if (PartyMarker.Match(body) is { Success: true } pm)
+                {
+                    var markedId = pm.Groups["id"].Value;
+                    events.Add(new PartyMarkerSeen(ts, markedId, _ownId is null ? null : markedId == _ownId));
+                }
+                return;
             case "SystemQuit":
                 if (Quit.Match(body) is { Success: true } qu) events.Add(new GameQuit(ts, qu.Groups["r"].Value.Trim()));
                 return;
         }
 
         if (tag.Length > 0 && body.Contains("nickname=\"", StringComparison.Ordinal) && Nickname.Match(body) is { Success: true } n)
+        {
+            if (OwnId.Match(body) is { Success: true } own) _ownId = own.Groups["id"].Value;
             events.Add(new PlayerLoggedIn(ts, n.Groups["h"].Value));
+        }
     }
 
     /// <summary>The log writes 0 for "nobody"; an id the line leaves out is empty.</summary>
@@ -371,6 +388,11 @@ public sealed class GameLogParser
         if (Funds.Match(text) is { Success: true } f
             && long.TryParse(f.Groups["amt"].Value.Replace(",", ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out var amt))
             return new FundsReceived(ts, f.Groups["from"].Value.Trim(), amt);
+        if (PartyMember.Match(text) is { Success: true } pm) return new PartyMemberChanged(ts, pm.Groups["who"].Value, pm.Groups["s"].Value == "joined");
+        if (PartyOwn.Match(text) is { Success: true } po) return new PartyChanged(ts, po.Groups["s"].Value == "created" ? PartyChange.Created : PartyChange.Joined);
+        if (text == "You have left the party.") return new PartyChanged(ts, PartyChange.Left);
+        if (text.StartsWith("Party Disbanded", StringComparison.Ordinal)) return new PartyChanged(ts, PartyChange.Disbanded);
+        if (PartyInvite.Match(text) is { Success: true } pi) return new PartyInviteReceived(ts, pi.Groups["who"].Value);
         if (Party.Match(text) is { Success: true } p) return new PartyMemberChanged(ts, p.Groups["who"].Value, p.Groups["s"].Value == "connected");
         return new HudNotification(ts, text, missionId);
     }

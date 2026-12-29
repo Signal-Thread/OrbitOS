@@ -106,8 +106,7 @@ public static class ScDiscordPresenceMapper
                         ?? Text(actor?.Location?.Jurisdiction?.Name) ?? Text(session?.Jurisdiction);
             if (where is not null) parts.Add(where);
         }
-        var party = session?.Party.Count ?? 0;
-        if (party > 0) parts.Add($"{party} in party");
+        if (PartyText(session) is { } party) parts.Add(party);
         var state = parts.Count > 0 ? string.Join(" · ", parts) : InTheVerse;
 
         var buttons = new List<DiscordPresenceButton> { GetOrbitOSButton };
@@ -124,6 +123,18 @@ public static class ScDiscordPresenceMapper
             StartedAt: session?.StartedAt,
             Buttons: buttons);
     }
+
+    /// <summary>
+    /// The player's party without names, or null when they are not in one. The log can't always say who is in it, so
+    /// the number is a minimum and is left out when nobody is known.
+    /// </summary>
+    internal static string? PartyText(StarCitizenSession? session) => session switch
+    {
+        { InParty: true, PartyOthers: 0 } => "In a party",
+        { InParty: true, PartyOthers: 1 } => "In a party with 1+ other",
+        { InParty: true } => $"In a party with {session.PartyOthers}+ others",
+        _ => null,
+    };
 
     /// <summary>
     /// Where quantum travel is headed: the drive's own target when the vehicle reports its quantum drive (set only

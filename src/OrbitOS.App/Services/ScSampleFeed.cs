@@ -87,7 +87,9 @@ public sealed class ScSampleFeed
         events.Add(new ArmisticeChanged(Next(), _rng.Next(2) == 0));
         events.Add(new MonitoredSpaceChanged(Next(), _rng.Next(4) != 0));
 
-        foreach (var member in Party.Take(_rng.Next(0, Party.Length + 1)))
+        var members = _rng.Next(0, Party.Length + 1);
+        if (members > 0) events.Add(new PartyChanged(Next(), PartyChange.Created));
+        foreach (var member in Party.Take(members))
             events.Add(new PartyMemberChanged(Next(), member, true));
 
         var ship = Pick(Ships);

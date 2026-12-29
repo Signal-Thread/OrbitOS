@@ -305,7 +305,7 @@ internal static class StarCitizenHarness
         Console.WriteLine($"  Crime:         {(s.Crimes.Count == 0 ? "none" : string.Join(", ", s.Crimes))}  (CrimeStat change {s.CrimeStatDelta:+0;-0;0})");
         Console.WriteLine($"  Injuries:      {(s.Injuries.Count == 0 ? "none" : string.Join(", ", s.Injuries.Select(kv => $"{kv.Key}: {kv.Value}")))}");
         Console.WriteLine($"  Deaths:        {s.Deaths}");
-        Console.WriteLine($"  Party online:  {(s.Party.Count == 0 ? "-" : string.Join(", ", s.Party))}");
+        Console.WriteLine($"  Party:         {(s.InParty ? $"{s.PartyOthers}+ others {string.Join(", ", s.Party)}".TrimEnd() : "-")}");
     }
 
     private static string Describe(GameLogEvent e)

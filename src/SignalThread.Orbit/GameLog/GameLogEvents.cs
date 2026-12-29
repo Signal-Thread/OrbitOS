@@ -257,10 +257,42 @@ public sealed record VehicleDestroyed(DateTimeOffset Timestamp, string VehicleId
 
 // ---------------------------------------------------------------- social
 
-/// <summary>A party member connected (true) or disconnected.</summary>
+/// <summary>What happened to the player's own party membership.</summary>
+public enum PartyChange
+{
+    /// <summary>The player created a party. The log does not say who else is in it.</summary>
+    Created,
+    /// <summary>The player joined someone else's party.</summary>
+    Joined,
+    /// <summary>The player left the party.</summary>
+    Left,
+    /// <summary>The party was disbanded.</summary>
+    Disbanded,
+}
+
+/// <summary>The player created, joined or left a party, or it was disbanded.</summary>
+/// <param name="Timestamp">When the game logged it (UTC).</param>
+/// <param name="Change">What happened.</param>
+public sealed record PartyChanged(DateTimeOffset Timestamp, PartyChange Change) : GameLogEvent(Timestamp);
+
+/// <summary>Someone invited the player to their party.</summary>
+/// <param name="Timestamp">When the game logged it (UTC).</param>
+/// <param name="From">The inviting player's name.</param>
+public sealed record PartyInviteReceived(DateTimeOffset Timestamp, string From) : GameLogEvent(Timestamp);
+
+/// <summary>
+/// The game loaded a party member's marker. It does so for the player too, and again after a restart, so it shows a
+/// party that began before this log. A marker is unloaded during a party as well, so that says nothing about leaving.
+/// </summary>
+/// <param name="Timestamp">When the game logged it (UTC).</param>
+/// <param name="PlayerId">The marked player's id.</param>
+/// <param name="IsSelf">True for the player's own marker; null when the log has not given the player's id.</param>
+public sealed record PartyMarkerSeen(DateTimeOffset Timestamp, string PlayerId, bool? IsSelf) : GameLogEvent(Timestamp);
+
+/// <summary>Another player joined (true) or left the player's party.</summary>
 /// <param name="Timestamp">When the game logged it (UTC).</param>
 /// <param name="Member">The party member's name.</param>
-/// <param name="Connected">True when they connected, false when they disconnected.</param>
+/// <param name="Connected">True when they joined, false when they left.</param>
 public sealed record PartyMemberChanged(DateTimeOffset Timestamp, string Member, bool Connected) : GameLogEvent(Timestamp);
 
 /// <summary>Any other HUD notification, verbatim (markup stripped), so nothing the game says is lost.</summary>

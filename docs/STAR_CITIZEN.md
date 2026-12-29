@@ -174,7 +174,7 @@ polling and restarts when the game starts a new log; `GameLogParser` turns lines
 | Contracts | offered/shared/accepted/completed/failed/abandoned, objectives new/complete, server `EndMission`, blueprints received |
 | Money | aUEC sent to you by players, shop kiosk purchases (request + result), commodity terminal buys and sells (request with its total; the log has no result) |
 | Crime/health | crime committed, crime committed against you (names the attacker), CrimeStat up/down/cleared, injuries (part, severity, tier), med bed treatment, vehicles destroyed (owner, killer), player death (and who destroyed the ship) |
-| Social | party members connected/disconnected (with times) |
+| Social | party created/joined/left/disbanded, party invites, members joining and leaving (with times), party markers (player ids, also after a restart) |
 | Other | every other HUD notification, verbatim |
 
 The parser reports each fact once: the handle appears on every network-channel line, the build as both
@@ -225,7 +225,7 @@ Cards:
 | Location: breadcrumb (system › planet › place), jurisdiction, zones, quantum, shard | telemetry `ActorState.location` first; log fallback, and monitored space / private property only from the log |
 | Contracts: the tracked contract (giver, current objective, n/m objectives, time left, last payout) on top; log contracts with time since accepted, objectives below | telemetry (tracked) + log |
 | Health & crime: injuries, crimes/CrimeStat, deaths/downed/respawns, aUEC flow, CrimeStat history | log + telemetry |
-| Party: online members with join time, who left | log |
+| Party: whether you are in one, at least how many others, named members with join time, who left | log |
 | Timeline: newest 30 of both feeds, merged and de-duplicated, plus raised alerts | log + telemetry |
 
 **Alerts** (`ScAlertMonitor`, edge-triggered with hysteresis so a value at the line does not repeat): health
@@ -292,14 +292,16 @@ Set `STARCITIZEN_GAMELOG` to a Game.log (or its folder) to skip detection.
 - Telemetry: the model follows the official 5.0 schema and field catalog; a live 5.0 capture (actor, ship,
   quantum) is still to check units and the tracked contract.
 - Game.log: checked against a real LIVE log (login, shard, location, jurisdiction, armistice,
-  monitored space). Contracts, crime, injuries, quantum, party and shop formats come from public parsers
+  monitored space), and the party lines against ten 5.0 logs (created, joined, left, disbanded, invites, members,
+  markers). The log names nobody when you create a party or restart the game during one, so the member count is a
+  minimum. Contracts, crime, injuries, quantum and shop formats come from public parsers
   (MIT: DimmaDont/all-slain, DefaultHahn/sc-log-tracker) and the synthetic fixture
   (`tests/SignalThread.Orbit.Tests/GameLog/Fixtures/session.log`); confirm them in play on 5.0.
 
 ## Next steps
 
 1. Capture 5.0 telemetry while flying (hull, shields, fuels, spool, power groups) and during a quantum jump; check units.
-2. Confirm the contract, crime, injury and party log lines in a real 5.0 session.
+2. Confirm the contract, crime and injury log lines in a real 5.0 session.
 3. A location/ship name data set (e.g. a community API such as UEX Corp or the Star Citizen Wiki) instead of the `ScNames` heuristics.
 4. Twitch card for SC: only if RSI confirms it is a permitted transfer and the player opts in (Signal-Thread/EDNexus#384). Until then
    OrbitOS has no Twitch card; the stream card and the EBS belong to EDNexus.

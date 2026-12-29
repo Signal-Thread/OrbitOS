@@ -19,6 +19,12 @@ internal static class CommunityHttp
         public bool Ok => Body is not null && Status is >= 200 and < 300;
     }
 
+    /// <summary>
+    /// A client that asks for compressed answers: the lists here are megabytes of JSON that shrink to a tenth or less.
+    /// The size cap still counts the decompressed bytes.
+    /// </summary>
+    public static HttpClient NewClient() => new(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All });
+
     public static Task<Response> GetAsync(
         HttpClient http, Uri url, string userAgent, TimeSpan timeout, long maxBytes,
         IReadOnlyDictionary<string, string>? headers, CancellationToken ct)

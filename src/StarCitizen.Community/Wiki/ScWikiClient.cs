@@ -32,7 +32,7 @@ public sealed record ScWikiClientOptions
 }
 
 /// <summary>
-/// Looks up ship specs, and blueprints with the missions that reward them, on the Star Citizen Wiki API (<c>api.star-citizen.wiki</c>, the "in-game vehicles"
+/// Looks up ship specs, and blueprints with the missions that reward them, their materials and where those are mined, on the Star Citizen Wiki API (<c>api.star-citizen.wiki</c>, the "in-game vehicles"
 /// routes). Never throws for network, HTTP or JSON problems: a lookup that fails returns null. Found
 /// vehicles are cached in memory for <see cref="ScWikiClientOptions.CacheDuration"/>. One instance is safe
 /// to share.
@@ -57,17 +57,23 @@ public sealed partial class ScWikiClient : IDisposable
     private readonly TtlCache<string> _commodities;
     private readonly TtlCache<IReadOnlyList<ScBlueprint>> _blueprints;
     private readonly TtlCache<IReadOnlyList<ScBlueprintMission>> _blueprintMissions;
+    private readonly TtlCache<ScRecipe> _recipes;
+    private readonly TtlCache<ScMaterialSource> _sources;
+    private readonly TtlCache<IReadOnlyList<ScShopOffer>> _offers;
 
     /// <summary>Create a client. Pass an <paramref name="http"/> to share a connection pool (it is not disposed).</summary>
     public ScWikiClient(HttpClient? http = null, ScWikiClientOptions? options = null)
     {
         _options = options ?? new ScWikiClientOptions();
         _ownsHttp = http is null;
-        _http = http ?? new HttpClient();
+        _http = http ?? CommunityHttp.NewClient();
         _cache = new TtlCache<ScShipSpecs>(_options.CacheDuration, _options.TimeProvider);
         _commodities = new TtlCache<string>(_options.CacheDuration, _options.TimeProvider);
         _blueprints = new TtlCache<IReadOnlyList<ScBlueprint>>(_options.CacheDuration, _options.TimeProvider);
         _blueprintMissions = new TtlCache<IReadOnlyList<ScBlueprintMission>>(_options.CacheDuration, _options.TimeProvider);
+        _recipes = new TtlCache<ScRecipe>(_options.CacheDuration, _options.TimeProvider);
+        _sources = new TtlCache<ScMaterialSource>(_options.CacheDuration, _options.TimeProvider);
+        _offers = new TtlCache<IReadOnlyList<ScShopOffer>>(_options.CacheDuration, _options.TimeProvider);
     }
 
     /// <summary>
@@ -118,6 +124,9 @@ public sealed partial class ScWikiClient : IDisposable
         _commodities.Clear();
         _blueprints.Clear();
         _blueprintMissions.Clear();
+        _recipes.Clear();
+        _sources.Clear();
+        _offers.Clear();
     }
 
     /// <summary>The show route. <c>reachable</c> is false when no answer came back, or a 429/5xx did.</summary>

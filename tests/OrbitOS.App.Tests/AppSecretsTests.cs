@@ -170,7 +170,11 @@ public sealed class AppSecretsTests : IDisposable, ISettingsEffects
 
         Assert.Equal(new SettingsApplied(false, SecretOutcome.Failed), await Save(Wanted));
         Assert.False(_live.UexTradeLog.Enabled);
-        Assert.Equal((null, null, null), InUse);
+        Assert.Equal((null, Token, null), InUse);   // stored, so in use after the next start too
+
+        // Saving something else, from a page that was opened again, keeps it.
+        Assert.True((await Save(d => d with { ShieldAdvice = true })).Saved);
+        Assert.Equal(Token, _vault.Values["uex-app-token"]);
 
         _vault.FailingWrites.Clear();
         _vault.Calls.Clear();
@@ -391,6 +395,22 @@ public sealed class AppSecretsTests : IDisposable, ISettingsEffects
         Assert.True((await save).Saved);
         Assert.Equal((null, Token, Key), InUse);
         Assert.Equal(Token, _vault.Values["uex-app-token"]);
+    }
+
+    [Fact]
+    public async Task An_unreadable_key_is_removed_when_the_player_emptied_its_box_and_only_then()
+    {
+        _vault.Values["uex-app-token"] = Token;
+        _vault.Values["uex-secret-key"] = Key;
+        _vault.State = SecretOutcome.Locked;
+        await Start();
+
+        var emptied = new SecretEdits(false, UexAppToken: true, false);
+        Assert.Equal(SecretOutcome.Locked, await _secrets.TryStoreAsync(SettingsDraft.From(_live), false, emptied));
+        _vault.UnlocksWhenAsked = true;
+        Assert.Equal(SecretOutcome.Ok, await _secrets.TryStoreAsync(SettingsDraft.From(_live), false, emptied));
+
+        Assert.Equal([Key], _vault.Values.Values);
     }
 
     [Fact]

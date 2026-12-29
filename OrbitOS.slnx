@@ -10,6 +10,10 @@
     <Project Path="external/Nexus/src/Nexus.Core/Nexus.Core.csproj" />
     <Project Path="external/Nexus/src/Nexus.UI/Nexus.UI.csproj" />
   </Folder>
+  <!-- Built with the rest so that it keeps up with the app. -->
+  <Folder Name="/tools/">
+    <Project Path="tools/OrbitOSScreenshots/OrbitOSScreenshots.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/OrbitOS.App.Tests/OrbitOS.App.Tests.csproj" />
     <Project Path="tests/OrbitOS.Cli.Tests/OrbitOS.Cli.Tests.csproj" />

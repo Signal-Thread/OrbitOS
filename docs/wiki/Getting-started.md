@@ -2,7 +2,20 @@ SignalThread.Orbit targets **.NET 10**. The API is experimental and will change 
 
 ## Add it to your project
 
-The package is not on nuget.org yet, so build it from source. The repository has a submodule that the library needs:
+The package is not on nuget.org yet. Until it is, use the test build attached to an OrbitOS release, or build it from source.
+
+### From an OrbitOS release
+
+[OrbitOS releases](https://github.com/Signal-Thread/OrbitOS/releases) after v1.9.0 have a `SignalThread.Orbit.<version>.nupkg` attached. Download it into a folder and use that folder as a package source, next to nuget.org for the gRPC packages it needs:
+
+```sh
+dotnet nuget add source "$PWD/packages" --name orbit-local
+dotnet add MyTool.csproj package SignalThread.Orbit --version 0.1.0-orbitos.1.10.0   # the version in the file name
+```
+
+### From source
+
+The repository has a submodule that the library needs:
 
 ```sh
 git clone --recurse-submodules https://github.com/Signal-Thread/OrbitOS.git
@@ -14,7 +27,7 @@ Then either reference the project:
 dotnet add MyTool.csproj reference OrbitOS/src/SignalThread.Orbit/SignalThread.Orbit.csproj
 ```
 
-or pack it into a folder and use that folder as a package source, next to nuget.org for the gRPC packages it needs:
+or pack it into a folder and use that folder as a package source in the same way:
 
 ```sh
 dotnet pack OrbitOS/src/SignalThread.Orbit -c Release -o ./packages

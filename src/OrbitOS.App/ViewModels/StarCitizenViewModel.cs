@@ -67,6 +67,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         TradeLog = new ScTradeLogViewModel(() => _settings().UexTradeLog, () => Uex.Value, () => Wiki.Value, () => Clock());
         NewEarnings();
         InitMaterials();
+        InitBlueprints(saveSettings);
         InitCards(saveSettings);
     }
 
@@ -164,6 +165,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _runningDev = dev;
         _startedAt = Clock();
         IsSampleData = _runningDev;
+        ShowBlueprints();
         if (_runningDev)
         {
             _sample = new ScSampleFeed();
@@ -340,6 +342,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         NoteTrade(e);   // before the earnings, which may confirm it at once
         _earnings.Apply(e);
         NoteRefinery(e);
+        NoteBlueprint(e);
         ReplayOnLog(e);
         if (Describe(e) is { } text) AddTimelineOnce(TimelineKind(e), e.Timestamp, text, fromTelemetry: false);
     }

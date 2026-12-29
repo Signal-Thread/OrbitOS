@@ -20,8 +20,8 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   the passphrase the game saves in your profile, or one you paste in Settings.
 - **`Game.log`**, the text log the game writes in its install folder, for events the telemetry does not carry
   (contracts, party, crime, shard and so on).
-- **Community data, optional and off by default**: ship specs from the Star Citizen Wiki API
-  (`api.star-citizen.wiki`) and commodity prices from UEX Corp (`api.uexcorp.uk`). The UEX trade log, a separate
+- **Community data, optional and off by default**: ship specs, blueprints and the missions that reward them from the
+  Star Citizen Wiki API (`api.star-citizen.wiki`), and commodity prices from UEX Corp (`api.uexcorp.uk`). The UEX trade log, a separate
   opt-in, reads UEX's terminal and commodity lists and commodity names from the wiki.
 
 ## Data use
@@ -30,7 +30,8 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   nothing is used for tracking or profiling. Nothing leaves your device unless you turn on one of the opt-ins
   below.
 - **Online lookups** (opt-in, default off): the ship's class name (e.g. `DRAK_Cutlass_Black`) to the Star
-  Citizen Wiki API for specs, cached in memory for 24 h; plain downloads of UEX Corp's full price, terminal and
+  Citizen Wiki API for specs, and the blueprint names you search for and choose on the Blueprints card for the missions that
+  reward them (chosen ones again when OrbitOS starts), both cached in memory for 24 h; plain downloads of UEX Corp's full price, terminal and
   commodity lists for the Trade routes card (with *Only trade in armistice zones*, its station, city and outpost
   lists too), and of its price, raw ore price, refinery yield and terminal lists for
   the Mining and Salvage cards, only when you press the button, cached in memory for 10 min (prices) or 6 h (the

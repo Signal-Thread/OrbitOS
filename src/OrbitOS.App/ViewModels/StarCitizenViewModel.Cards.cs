@@ -36,7 +36,7 @@ public sealed partial class StarCitizenViewModel
         _allCards =
         [
             new ScPilotCard(this), new ScVitalsCard(this), new ScFlightCard(this), new ScShipStatusCard(this), new ScCombatCard(this),
-            new ScEarningsCard(this), new ScLocationCard(this), new ScContractsCard(this), new ScTradeCard(this), new ScTradeLogCard(this),
+            new ScEarningsCard(this), new ScLocationCard(this), new ScContractsCard(this), new ScBlueprintsCard(this), new ScTradeCard(this), new ScTradeLogCard(this),
             new ScSpecsCard(this), new ScHealthCard(this), new ScPartyCard(this), new ScTimelineCard(this),
             new ScPerformanceCard(this),
             new ScMiningCard(this), new ScSalvageCard(this),
@@ -57,7 +57,7 @@ public sealed partial class StarCitizenViewModel
             AddNewDefaultTabs(saved!, offered);
             AddNewDefaultCards(saved!, _settings().OfferedDefaultCards);
         }
-        foreach (var (_, card) in LaterDefaultCards)
+        foreach (var (_, card, _) in LaterDefaultCards)
             if (!_settings().OfferedDefaultCards.Contains(card, StringComparer.Ordinal)) _settings().OfferedDefaultCards.Add(card);
         foreach (var tab in DefaultDashboard().Workspaces)
             if (!offered.Contains(tab.Id, StringComparer.Ordinal)) offered.Add(tab.Id);
@@ -129,7 +129,7 @@ public sealed partial class StarCitizenViewModel
             [
                 Tab(OverviewTab, StarCitizenStrings.TabOverview,
                     "sc.pilot", "sc.vitals", "sc.flight", "sc.status", "sc.combat", "sc.earnings", "sc.location",
-                    "sc.contracts", "sc.trade", "sc.tradelog", "sc.specs", "sc.health", "sc.party", "sc.timeline", "sc.performance",
+                    "sc.contracts", "sc.blueprints", "sc.trade", "sc.tradelog", "sc.specs", "sc.health", "sc.party", "sc.timeline", "sc.performance",
                     "sc.mining", "sc.salvage", "sc.actions"),
                 Tab(FlightTab, StarCitizenStrings.TabFlight,
                     "sc.flight", "sc.combat", "sc.vitals", "sc.location", "sc.specs", "sc.contracts", "sc.timeline", "sc.actions"),
@@ -140,7 +140,7 @@ public sealed partial class StarCitizenViewModel
                 Tab(TradeTab, StarCitizenStrings.TabTrade,
                     "sc.trade", "sc.tradelog", "sc.specs", "sc.earnings", "sc.contracts", "sc.location"),
                 Tab(SessionTab, StarCitizenStrings.TabSession,
-                    "sc.performance", "sc.earnings", "sc.contracts", "sc.health", "sc.party", "sc.timeline"),
+                    "sc.performance", "sc.earnings", "sc.contracts", "sc.blueprints", "sc.health", "sc.party", "sc.timeline"),
                 Tab(MiningTab, StarCitizenStrings.TabMining,
                     "sc.mining", "sc.flight", "sc.location", "sc.earnings", "sc.contracts", "sc.vitals", "sc.timeline"),
                 Tab(SalvageTab, StarCitizenStrings.TabSalvage,
@@ -182,21 +182,30 @@ public sealed partial class StarCitizenViewModel
         return added;
     }
 
-    /// <summary>Cards added to a built-in tab after that tab first shipped.</summary>
-    private static readonly (string TabId, string CardId)[] LaterDefaultCards =
-        [(MiningTab, "sc.mining"), (SalvageTab, "sc.salvage"), (TradeTab, "sc.tradelog")];
+    /// <summary>Cards added to a built-in tab after that tab first shipped, and the card each goes below (null: the top).</summary>
+    private static readonly (string TabId, string CardId, string? Below)[] LaterDefaultCards =
+        [(MiningTab, "sc.mining", null), (SalvageTab, "sc.salvage", null), (TradeTab, "sc.tradelog", null),
+         (OverviewTab, "sc.blueprints", "sc.contracts"), (SessionTab, "sc.blueprints", "sc.contracts")];
 
     /// <summary>
-    /// Put each card in <see cref="LaterDefaultCards"/> at the top of its tab in a saved layout, once: a card already
+    /// Put each card in <see cref="LaterDefaultCards"/> in its place on its tab in a saved layout, once: a card already
     /// in <paramref name="offered"/> was given before, so one the player removed stays removed.
     /// </summary>
     internal static void AddNewDefaultCards(DashboardSettings saved, IReadOnlyCollection<string> offered)
     {
-        foreach (var (tabId, cardId) in LaterDefaultCards)
+        foreach (var (tabId, cardId, below) in LaterDefaultCards)
         {
             if (offered.Contains(cardId)) continue;
             var tab = saved.Workspaces.FirstOrDefault(w => w is not null && string.Equals(w.Id, tabId, StringComparison.Ordinal));
             if (tab?.Cards is not { } cards || cards.Any(c => c is not null && string.Equals(c.Id, cardId, StringComparison.OrdinalIgnoreCase))) continue;
+            var anchor = below is null ? null : cards.Find(c => c is not null && string.Equals(c.Id, below, StringComparison.OrdinalIgnoreCase));
+            if (anchor is not null)
+            {
+                foreach (var c in cards)
+                    if (c is not null && c.Order > anchor.Order) c.Order++;
+                cards.Add(new CardLayout { Id = cardId, Order = anchor.Order + 1, Column = anchor.Column });
+                continue;
+            }
             var first = cards.Where(c => c is not null).Select(c => c.Order).DefaultIfEmpty(1).Min();
             cards.Insert(0, new CardLayout { Id = cardId, Order = first - 1 });
         }

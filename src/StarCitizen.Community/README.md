@@ -6,7 +6,7 @@ No dependency on OrbitOS. Nothing here touches the game.
 
 | Type | Purpose |
 |---|---|
-| `Wiki.ScWikiClient` | `GetVehicleAsync(nameOrClass)` → `ScShipSpecs` (or null), `GetCommodityNameAsync(gameId)` → name (or null) from the Star Citizen Wiki API |
+| `Wiki.ScWikiClient` | `GetVehicleAsync(nameOrClass)` → `ScShipSpecs` (or null), `GetCommodityNameAsync(gameId)` → name (or null), `SearchBlueprintsAsync(text)` → blueprints, `GetBlueprintMissionsAsync(name)` → the missions that can reward one, from the Star Citizen Wiki API |
 | `Uex.UexClient` | Commodity prices (one terminal or one commodity, or everything), raw-ore prices, terminals, commodities from UEX Corp API 2.0; `AddUserTradeAsync` adds a trade to a player's own trade log |
 | `Uex.UexTradeAdvisor` | `BestRoutes(prices, cargoScu, budget, top)` ranks single-hop buy→sell runs; `BestOreSellTerminals(prices, ore, top, scu)` for mining |
 | `Uex.UexRoutePlanner` | `Plan(prices, terminals, request)` chains trades from a location until they loop |
@@ -28,7 +28,12 @@ and `app/Http/Resources/Game/Vehicle/VehicleResource.php`, read December 2026):
   `{"data": [...], "links": ..., "meta": ...}`. Used when the show route returns 404. If the input looks like a
   class name, a display-name guess (`DRAK_Cutlass_Black` → `Cutlass Black`) is searched too.
 
-Fields read: `name`, `class_name`, `manufacturer.{name,code}`, `career`, `role`, `foci[]`, `size_class`, `size`,
+- `GET /api/blueprints?filter[query]=...&page[size]=50`: partial match on the crafted item's name.
+- `GET /api/missions?filter[blueprint_name]=...&page[size]=200`: exact match on the crafted item's name. In a mission's
+  `blueprints[]`, `uuid` is the item's, not the blueprint's, so blueprints are matched by name. The Wiki also gives a
+  `chance` per blueprint, but it is 1 for every item of a pool of several, so it is not read.
+
+Fields read for vehicles: `name`, `class_name`, `manufacturer.{name,code}`, `career`, `role`, `foci[]`, `size_class`, `size`,
 `crew.{min,max}`, `cargo_capacity`, `speed.{scm,max}`, `quantum.quantum_fuel_capacity`, `fuel.capacity`
 (hydrogen), `shield.hp` (falls back to the deprecated `shield_hp`), `health`, `uex_prices.purchase[].price_buy`
 (the cheapest becomes `PriceAuec`), `msrp`, `pledge_url`, `web_url`, `version`. Translatable fields come back as

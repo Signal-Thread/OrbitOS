@@ -32,7 +32,7 @@ public sealed record ScWikiClientOptions
 }
 
 /// <summary>
-/// Looks up ship specs on the Star Citizen Wiki API (<c>api.star-citizen.wiki</c>, the "in-game vehicles"
+/// Looks up ship specs, and blueprints with the missions that reward them, on the Star Citizen Wiki API (<c>api.star-citizen.wiki</c>, the "in-game vehicles"
 /// routes). Never throws for network, HTTP or JSON problems: a lookup that fails returns null. Found
 /// vehicles are cached in memory for <see cref="ScWikiClientOptions.CacheDuration"/>. One instance is safe
 /// to share.
@@ -48,13 +48,15 @@ public sealed record ScWikiClientOptions
 /// <c>{"data": [vehicle, ...], "links": ..., "meta": ...}</c>.</item>
 /// </list>
 /// </remarks>
-public sealed class ScWikiClient : IDisposable
+public sealed partial class ScWikiClient : IDisposable
 {
     private readonly HttpClient _http;
     private readonly bool _ownsHttp;
     private readonly ScWikiClientOptions _options;
     private readonly TtlCache<ScShipSpecs> _cache;
     private readonly TtlCache<string> _commodities;
+    private readonly TtlCache<IReadOnlyList<ScBlueprint>> _blueprints;
+    private readonly TtlCache<IReadOnlyList<ScBlueprintMission>> _blueprintMissions;
 
     /// <summary>Create a client. Pass an <paramref name="http"/> to share a connection pool (it is not disposed).</summary>
     public ScWikiClient(HttpClient? http = null, ScWikiClientOptions? options = null)
@@ -64,6 +66,8 @@ public sealed class ScWikiClient : IDisposable
         _http = http ?? new HttpClient();
         _cache = new TtlCache<ScShipSpecs>(_options.CacheDuration, _options.TimeProvider);
         _commodities = new TtlCache<string>(_options.CacheDuration, _options.TimeProvider);
+        _blueprints = new TtlCache<IReadOnlyList<ScBlueprint>>(_options.CacheDuration, _options.TimeProvider);
+        _blueprintMissions = new TtlCache<IReadOnlyList<ScBlueprintMission>>(_options.CacheDuration, _options.TimeProvider);
     }
 
     /// <summary>
@@ -107,11 +111,13 @@ public sealed class ScWikiClient : IDisposable
         return specs;
     }
 
-    /// <summary>Forget every cached vehicle and commodity.</summary>
+    /// <summary>Forget everything cached.</summary>
     public void ClearCache()
     {
         _cache.Clear();
         _commodities.Clear();
+        _blueprints.Clear();
+        _blueprintMissions.Clear();
     }
 
     /// <summary>The show route. <c>reachable</c> is false when no answer came back, or a 429/5xx did.</summary>

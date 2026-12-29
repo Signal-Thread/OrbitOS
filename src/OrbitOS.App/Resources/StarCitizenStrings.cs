@@ -34,6 +34,8 @@ public static class StarCitizenStrings
     public static string CardMining => Get(nameof(CardMining));
     /// <summary>Card title: wreck signatures and salvage prices.</summary>
     public static string CardSalvage => Get(nameof(CardSalvage));
+    /// <summary>Card title: chosen blueprints and the missions that reward them.</summary>
+    public static string CardBlueprints => Get(nameof(CardBlueprints));
     /// <summary>Card title: aUEC earned this session.</summary>
     public static string CardEarnings => Get(nameof(CardEarnings));
     /// <summary>Card title: location and jurisdiction.</summary>

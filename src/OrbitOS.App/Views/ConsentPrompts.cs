@@ -12,9 +12,9 @@ public static class ConsentPrompts
     /// </summary>
     public static ConsentPrompt CommunityData { get; } = new(
         "Welcome to OrbitOS",
-        "Look up ship specs and trade prices online?",
+        "Look up ship specs, blueprints and trade prices online?",
         Resources.StarCitizenStrings.ModeDisclosure,
-        "• The ship's class name (for example DRAK_Cutlass_Black) to the Star Citizen Wiki API when you board a ship\n• A plain download of UEX Corp's prices, terminals and commodities when you press Find trade routes",
+        "• The ship's class name (for example DRAK_Cutlass_Black) to the Star Citizen Wiki API when you board a ship\n• The names of blueprints you search for or choose to the Star Citizen Wiki API\n• A plain download of UEX Corp's prices, terminals and commodities when you press Find trade routes",
         "• Your position, aUEC balance or RSI handle\n• Your telemetry, Game.log or anything about your PC",
         "Turn on lookups");
 

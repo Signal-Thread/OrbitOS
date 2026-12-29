@@ -43,7 +43,8 @@ Never commit `Game.log` files, telemetry passphrases, secrets or build output.
 ## Releasing
 
 Push a tag `v<version>` on a commit on `main`. `.github/workflows/release.yml` tests it, builds the Windows installer and
-the Flatpak bundle, and publishes the GitHub release. Before tagging, add the version to the release list
+the Flatpak bundle, and publishes the GitHub release. Nothing has to be updated before
+or after it. Notes for software stores are optional and go in before tagging
 ([packaging/flatpak/README.md](packaging/flatpak/README.md#release-list)).
 
 Copies of OrbitOS 1.4 and older look for updates in EDNexus's latest release only. EDNexus's release workflow attaches the

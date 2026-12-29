@@ -44,13 +44,10 @@ modules:
       - install -Dm644 io.github.Signal_Thread.OrbitOS.metainfo.xml /app/share/metainfo/io.github.Signal_Thread.OrbitOS.metainfo.xml
       - install -Dm644 icon-256.png /app/share/icons/hicolor/256x256/apps/io.github.Signal_Thread.OrbitOS.png
     sources:
-      # Pre-built, self-contained linux-x64 publish, tarred with the OrbitOS apphost at the archive
-      # root. Produce it with `build-flatpak.sh <version>`, upload as a GitHub Release asset,
-      # then paste the printed sha256 below. (Local iteration: swap this entry for a `type: dir` source
-      # with `path: publish/OrbitOS`.)
-      - type: archive
-        url: https://github.com/Signal-Thread/OrbitOS/releases/download/v1.6.0/OrbitOS-1.6.0-linux-x64.tar.gz
-        sha256: 8d3577a0f5418988bca2abb366472e3ee8defd5c22892d9932e848fe4dcf5d0f
+      # The self-contained linux-x64 publish that build-flatpak.sh has just made (README.md, "Why a pre-built payload").
+      # It is a local folder, not a release download, so nothing here has to change after a release.
+      - type: dir
+        path: publish/OrbitOS
         dest: app-payload
       - type: file
         path: orbitos

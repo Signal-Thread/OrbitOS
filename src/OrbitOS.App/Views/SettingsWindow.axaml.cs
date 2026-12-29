@@ -56,6 +56,10 @@ public partial class SettingsWindow : Window
         SentryStatus.IsVisible = SentryStatus.Text.Length > 0;
         boot.Usage.Count(UsageMetrics.SettingsOpened);
 
+        FabricatorReaderToggle.IsChecked = s.WatchFabricatorScreen;
+        FabricatorReaderToggle.IsEnabled = main.StarCitizen.Fabricator.IsSupported;
+        FabricatorReaderExplained.Text = StarCitizenStrings.FabricatorReaderExplained;
+
         UexLogToggle.IsChecked = s.UexTradeLog.Enabled;
         UexTestToggle.IsChecked = s.UexTradeLog.TestMode;
         UexTokenBox.Text = s.UexTradeLog.AppToken;
@@ -125,6 +129,7 @@ public partial class SettingsWindow : Window
             saveReplayOnDeath: ReplayToggle.IsChecked == true,
             saveReplayOnShipKill: ReplayShipKillToggle.IsChecked == true,
             saveReplayOnCrimeStat: ReplayCrimeStatToggle.IsChecked == true,
+            watchFabricatorScreen: FabricatorReaderToggle.IsChecked == true,
             speakAlerts: SpeakAlertsToggle.IsChecked == true,
             tabFollowOff: FollowToggles().Where(t => t.Toggle.IsChecked != true).Select(t => t.Activity),
             tabFollowDelaySeconds: (int)(FollowDelayBox.Value ?? 0));

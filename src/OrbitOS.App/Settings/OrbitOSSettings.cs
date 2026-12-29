@@ -68,6 +68,21 @@ public sealed class OrbitOSSettings : NexusSettings
     private List<WantedBlueprint> _wantedBlueprints = new();
 
     /// <summary>
+    /// The blueprints the player has, from Game.log, the fabricator reader and by hand. Stays on this PC.
+    /// </summary>
+    public List<OwnedBlueprint> OwnedBlueprints { get => _ownedBlueprints; set => _ownedBlueprints = value ?? new(); }
+    private List<OwnedBlueprint> _ownedBlueprints = new();
+
+    /// <summary>The game's saved logs up to this time have been searched for received blueprints. Null: none yet.</summary>
+    public DateTimeOffset? SavedLogsReadUpTo { get; set; }
+
+    /// <summary>
+    /// Look at the game's window for the fabricator, and offer to add the blueprint selected there to
+    /// <see cref="OwnedBlueprints"/>. Off by default, because it means watching the screen. Pictures stay in memory.
+    /// </summary>
+    public bool WatchFabricatorScreen { get; set; }
+
+    /// <summary>
     /// Whether the first-run prompt about online lookups (<see cref="UseCommunityData"/>) has been answered.
     /// Closing the prompt leaves it unanswered, so it is asked again on the next launch.
     /// </summary>
@@ -154,6 +169,16 @@ public sealed class WantedBlueprint
 
     /// <summary>The player has it: ticked by hand, or Game.log reported it received.</summary>
     public bool Have { get; set; }
+}
+
+/// <summary>A blueprint the player has, or had on the list.</summary>
+public sealed class OwnedBlueprint
+{
+    /// <summary>The name of the item it makes.</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>When the player took it off the list, so that an older line in Game.log does not put it back. Null: it is on the list.</summary>
+    public DateTimeOffset? RemovedAt { get; set; }
 }
 
 /// <summary>

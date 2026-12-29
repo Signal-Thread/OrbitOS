@@ -282,6 +282,18 @@
         </StackPanel>
 
         <StackPanel Spacing="8">
+          <TextBlock Text="SCREEN READING" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="FabricatorReaderToggle" Content="Watch my screen for the fabricator to find blueprints I own (off by default)" />
+              <TextBlock x:Name="FabricatorReaderExplained" Classes="hint" />
+              <TextBlock Classes="hint"
+                         Text="Nothing is saved or sent: the pictures are read on this PC and thrown away at once. Needs Windows, the game in English, and its window mode on Borderless or Windowed." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
           <TextBlock Text="UEX TRADE LOG" Classes="section" />
           <Border Classes="block">
             <StackPanel Spacing="10">

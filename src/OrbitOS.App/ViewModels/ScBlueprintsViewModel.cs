@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OrbitOS.App.Services.Blueprints;
 using OrbitOS.App.Settings;
 using StarCitizen.Community.Wiki;
 
@@ -49,7 +50,10 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
     private readonly Func<string, Task<IReadOnlyList<ScBlueprintMission>?>> _missionsFor;
     private readonly Func<string?> _blocked;
     private readonly Action<IReadOnlyList<WantedBlueprint>> _save;
-    private readonly Func<string, bool> _received;
+    private readonly BlueprintCatalog _catalog;
+    private readonly HashSet<string> _dismissed = new(StringComparer.OrdinalIgnoreCase);
+    private OwnedBlueprints _owned = new([], () => { });
+    private bool _syncing;
     private readonly Dictionary<string, IReadOnlyList<ScBlueprintMission>> _missions = new(StringComparer.OrdinalIgnoreCase);
     private int _generation, _loading;
 
@@ -58,11 +62,11 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
     /// <param name="missionsFor">The missions that reward a blueprint; null when the service did not answer.</param>
     /// <param name="blocked">Why a lookup is not allowed right now, or null.</param>
     /// <param name="save">Keeps the choice after the player, or Game.log, changed it.</param>
-    /// <param name="received">Whether Game.log already reported this blueprint this session.</param>
+    /// <param name="catalog">All blueprint names, to add one by hand.</param>
     public ScBlueprintsViewModel(Func<string, Task<IReadOnlyList<ScBlueprint>?>> search,
         Func<string, Task<IReadOnlyList<ScBlueprintMission>?>> missionsFor, Func<string?> blocked,
-        Action<IReadOnlyList<WantedBlueprint>> save, Func<string, bool> received)
-        => (_search, _missionsFor, _blocked, _save, _received) = (search, missionsFor, blocked, save, received);
+        Action<IReadOnlyList<WantedBlueprint>> save, BlueprintCatalog catalog)
+        => (_search, _missionsFor, _blocked, _save, _catalog) = (search, missionsFor, blocked, save, catalog);
 
     /// <summary>What to search for, as typed.</summary>
     [ObservableProperty] private string _query = "";
@@ -86,13 +90,22 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
     public ObservableCollection<ScBlueprintGiver> Givers { get; } = new();
 
     /// <summary>One line for the collapsed card.</summary>
-    public string Summary => Wanted.Count == 0 ? "None chosen" : $"{Wanted.Count(w => w.Have)} of {Wanted.Count} received";
+    public string Summary => Wanted.Count == 0 ? (_owned.Names.Count is > 0 and var n ? $"{n} owned" : "None chosen")
+        : $"{Wanted.Count(w => w.Have)} of {Wanted.Count} received";
 
     partial void OnShowAllChanged(bool value) => Show();
 
     /// <summary>Show this choice instead of the current one, forgetting searches and any lookup still running.</summary>
-    internal void Load(IEnumerable<WantedBlueprint> wanted)
+    /// <param name="wanted">The chosen blueprints.</param>
+    /// <param name="owned">The blueprints the player has.</param>
+    internal void Load(IEnumerable<WantedBlueprint> wanted, OwnedBlueprints owned)
     {
+        _owned.Changed -= OnOwnedChanged;
+        _owned = owned;
+        Seen.Clear();
+        _dismissed.Clear();
+        OnPropertyChanged(nameof(HasSeen));
+        OwnedQuery = "";
         _generation++;
         _loading = 0;
         Searching = false;
@@ -101,7 +114,14 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
         _missions.Clear();
         Wanted.Clear();
         foreach (var w in wanted)
-            if (w is not null && !string.IsNullOrWhiteSpace(w.Name) && !IsChosen(w.Name)) Wanted.Add(new(w.Name.Trim(), w.Have, OnHaveChanged));
+        {
+            if (w is null || string.IsNullOrWhiteSpace(w.Name) || IsChosen(w.Name)) continue;
+            // Ticked by a version that had no list of owned blueprints yet.
+            if (w.Have && !_owned.Knows(w.Name)) _owned.Set(w.Name, true, default);
+            Wanted.Add(new(w.Name.Trim(), _owned.Has(w.Name), OnHaveChanged));
+        }
+        _owned.Changed += OnOwnedChanged;
+        ShowOwned();
         Show();
     }
 
@@ -145,7 +165,7 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
         if (hit is null) return;
         Hits.Remove(hit);
         if (IsChosen(hit.Name)) return;
-        Wanted.Add(new(hit.Name, _received(Key(hit.Name)), OnHaveChanged));
+        Wanted.Add(new(hit.Name, _owned.Has(hit.Name), OnHaveChanged));
         Save();
         await LoadMissionsAsync().ConfigureAwait(true);
     }
@@ -190,15 +210,24 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
         }
     }
 
-    /// <summary>Game.log reported a received blueprint: tick it off when it is a chosen one.</summary>
-    internal void NoteReceived(string blueprint)
-    {
-        if (Wanted.FirstOrDefault(w => SameName(w.Name, blueprint)) is { } wanted) wanted.Have = true;
-    }
-
     private void OnHaveChanged(ScWantedBlueprint blueprint)
     {
+        if (!_syncing) _owned.Set(blueprint.Name, blueprint.Have, Clock());
+    }
+
+    /// <summary>The list of owned blueprints changed: tick the chosen ones to match.</summary>
+    private void OnOwnedChanged()
+    {
+        _syncing = true;
+        foreach (var w in Wanted) w.Have = _owned.Has(w.Name);
+        _syncing = false;
+        if (Seen.Where(_owned.Has).ToList() is { Count: > 0 } known)
+        {
+            foreach (var name in known) Seen.Remove(name);
+            OnPropertyChanged(nameof(HasSeen));
+        }
         Save();
+        ShowOwned();
         Show();
     }
 
@@ -206,11 +235,7 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
 
     private bool IsChosen(string name) => Wanted.Any(w => SameName(w.Name, name));
 
-    internal static bool SameName(string a, string b) => string.Equals(Key(a), Key(b), StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>A name for comparing: the game and the Wiki may differ in quote style and spacing.</summary>
-    private static string Key(string name)
-        => string.Join(' ', name.Replace('“', '"').Replace('”', '"').Replace('’', '\'').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    private static bool SameName(string a, string b) => OwnedBlueprints.SameName(a, b);
 
     private static string Describe(ScBlueprint b)
         => string.Join(" · ", new[]

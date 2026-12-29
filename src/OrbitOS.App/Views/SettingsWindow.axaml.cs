@@ -216,8 +216,9 @@ public partial class SettingsWindow : Window
         try
         {
             SecretsPanel.IsEnabled = false;
+            var before = _boot.Secrets.Notice;
             await repair(_boot.Secrets);
-            if (SecretsPanel.IsVisible) SecretsNotice.Text += " Trying again did not help.";
+            if (SecretsPanel.IsVisible && _boot.Secrets.Notice == before) SecretsNotice.Text += " Trying again did not help.";
         }
         catch (Exception ex)
         {

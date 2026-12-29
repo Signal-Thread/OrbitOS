@@ -184,6 +184,35 @@ public sealed class SettingsWindowUiTests(HeadlessUi ui)
         window.Close();
     });
 
+    [Fact]
+    public Task Trying_again_says_it_did_not_help_only_when_it_did_not() => ui.Run(() =>
+    {
+        using var app = new UiApp();
+        File.WriteAllText(app.Boot.Store.Path + ".corrupt-1", "{\"TelemetryPassphrase\":\"made-up\",");
+        app.Boot.Save();
+        app.Vault.Values["uex-app-token"] = "stored-token";
+        app.Vault.State = SecretOutcome.Locked;
+        app.LoadSecrets();
+        var window = new SettingsWindow(app.Boot, app.Main).Open(400, 720);
+        var notice = window.FindControl<TextBlock>("SecretsNotice")!;
+
+        ActionButton(window, "Unlock and try again").Focus(NavigationMethod.Tab);
+        window.Press(PhysicalKey.Enter);
+        Assert.True(SpinWait.SpinUntil(() => { UiWindowExtensions.Settle(); return notice.Text!.EndsWith("did not help.", StringComparison.Ordinal); },
+            TimeSpan.FromSeconds(30)));
+
+        // Unlocked: what is left is the old copy, which is no failure.
+        app.Vault.UnlocksWhenAsked = true;
+        var button = ActionButton(window, "Unlock and try again");
+        button.Focus(NavigationMethod.Tab);
+        window.Press(PhysicalKey.Enter);
+        Assert.True(SpinWait.SpinUntil(() => { UiWindowExtensions.Settle(); return notice.Text!.Contains("damaged copy", StringComparison.Ordinal); },
+            TimeSpan.FromSeconds(30)));
+        Assert.True(SpinWait.SpinUntil(() => { UiWindowExtensions.Settle(); return button.IsEnabled; }, TimeSpan.FromSeconds(30)));
+        Assert.DoesNotContain("did not help", notice.Text);
+        window.Close();
+    });
+
     private static Button ActionButton(Window window, string content)
         => window.Shown<Button>().Single(b => b is not ToggleButton && content.Equals(b.Content));
 

@@ -105,6 +105,7 @@ begin
   begin
     if MsgBox('Also delete your OrbitOS settings, saved keys, logs and downloaded updates?' + #13#10 + #13#10 +
               ExpandConstant('{localappdata}\OrbitOS') + #13#10 + #13#10 +
+              'This is for the Windows account in that path. If it is not yours, your own settings and keys stay: empty the keys in OrbitOS''s Settings before you uninstall, or delete them in the Windows Credential Manager.' + #13#10 + #13#10 +
               'Choose No to keep them (recommended if you plan to reinstall).',
               mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
     begin

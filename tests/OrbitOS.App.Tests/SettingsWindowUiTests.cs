@@ -136,23 +136,21 @@ public sealed class SettingsWindowUiTests(HeadlessUi ui)
         {
             var window = new SettingsWindow(app.Boot, app.Main).Open(400, 720);
             var (box, line) = (window.FindControl<TextBox>("GameLogBox")!, window.FindControl<TextBlock>("GameLogLine")!);
-            void Type(string text)
+            // It is looked for in the background.
+            void Type(string text, string expected)
             {
                 box.Text = text;
-                UiWindowExtensions.Settle();
+                SpinWait.SpinUntil(() => { UiWindowExtensions.Settle(); return line.Text?.StartsWith(expected, StringComparison.Ordinal) == true; }, TimeSpan.FromSeconds(30));
+                Assert.StartsWith(expected, line.Text, StringComparison.Ordinal);
             }
 
-            Type(Path.Combine(folder.FullName, "no-such"));
-            Assert.Equal("There is no such folder.", line.Text);
-            Type(folder.FullName);
-            Assert.StartsWith("No Game.log in this folder.", line.Text, StringComparison.Ordinal);
+            Type(Path.Combine(folder.FullName, "no-such"), "There is no such folder.");
+            Type(folder.FullName, "No Game.log in this folder.");
             var live = Directory.CreateDirectory(Path.Combine(folder.FullName, "LIVE")).FullName;
-            Type(live);
-            Assert.StartsWith("Not there yet:", line.Text, StringComparison.Ordinal);
+            Type(live, "Not there yet:");
             var log = Path.Combine(live, "Game.log");
             File.WriteAllText(log, "");
-            Type(folder.FullName + " ");
-            Assert.Equal("Will follow: " + log, line.Text);
+            Type(folder.FullName + " ", "Will follow: " + log);
 
             var again = 0;
             app.Boot.GameSourceChanged += () => again++;
@@ -162,6 +160,28 @@ public sealed class SettingsWindowUiTests(HeadlessUi ui)
             Assert.Equal(folder.FullName, app.Boot.Store.Peek().GameLogPath);
         }
         finally { folder.Delete(recursive: true); }
+    });
+
+    [Fact]
+    public Task A_damaged_copy_with_keys_is_pointed_out_and_can_be_deleted() => ui.Run(() =>
+    {
+        using var app = new UiApp();
+        var copy = app.Boot.Store.Path + ".corrupt-1";
+        File.WriteAllText(copy, "{\"TelemetryPassphrase\":\"made-up\",");
+        app.Boot.Save();
+        app.LoadSecrets();
+        var window = new SettingsWindow(app.Boot, app.Main).Open(400, 720);
+        var notice = window.FindControl<TextBlock>("SecretsNotice")!;
+        Assert.Contains("damaged copy", notice.Text);
+        AssertInWidth(notice, window);
+        var delete = ActionButton(window, "Delete the old copy");
+        AssertInWidth(delete, window);
+
+        delete.Focus(NavigationMethod.Tab);
+        window.Press(PhysicalKey.Enter);
+        Assert.True(SpinWait.SpinUntil(() => { UiWindowExtensions.Settle(); return !notice.IsEffectivelyVisible; }, TimeSpan.FromSeconds(30)));
+        Assert.False(File.Exists(copy));
+        window.Close();
     });
 
     private static Button ActionButton(Window window, string content)

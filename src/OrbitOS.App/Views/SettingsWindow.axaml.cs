@@ -25,7 +25,8 @@ public partial class SettingsWindow : Window
 {
     private readonly Bootstrap? _boot;
     private readonly MainWindowViewModel? _main;
-    private bool _saving;
+    private int _saves;
+    private int _gameLogSearch;
 
     /// <summary>For the XAML previewer only.</summary>
     public SettingsWindow() => InitializeComponent();
@@ -125,12 +126,13 @@ public partial class SettingsWindow : Window
 
     private async Task SaveAsync(bool allowUnencrypted)
     {
-        // The desktop may be asking for the keyring's password. The button is not disabled, which would lose the focus.
-        if (_boot is null || _saving) return;
+        // The desktop may be asking for the keyring's password. Saving again meanwhile still stops at once what is turned
+        // off, and the last one tells how it ended.
+        if (_boot is null) return;
+        var thisSave = ++_saves;
         SettingsApplied result;
         try
         {
-            _saving = true;
             result = await _boot.TryApplyAsync(ReadDraft(_boot.Settings), allowUnencrypted);
         }
         catch (Exception ex)
@@ -138,7 +140,7 @@ public partial class SettingsWindow : Window
             Failures.Report("Settings: save", ex);
             result = new(false, SecretOutcome.Failed);
         }
-        finally { _saving = false; }
+        if (thisSave != _saves) return;
 
         SaveUnencryptedButton.IsVisible = result.Secrets == SecretOutcome.WouldBeUnencrypted;
         if (result.Secrets != SecretOutcome.Ok)
@@ -182,6 +184,9 @@ public partial class SettingsWindow : Window
         UnlockButton.IsVisible = secrets.Problem != SecretOutcome.Ok && !secrets.NeedsBackupChoice;
         ResetKeyFileButton.IsVisible = secrets.Problem == SecretOutcome.Failed && !secrets.NeedsBackupChoice;
         UseBackupKeysButton.IsVisible = ForgetBackupKeysButton.IsVisible = secrets.NeedsBackupChoice;
+        UseBackupKeysButton.Content = secrets.FileDiffersFromStore ? "Use the settings file's keys" : "Use the backup's keys";
+        ForgetBackupKeysButton.Content = secrets.FileDiffersFromStore ? "Keep the stored keys" : "Forget them";
+        DeleteOldCopiesButton.IsVisible = secrets.OldCopyMayHoldKeys && secrets.Problem == SecretOutcome.Ok && !secrets.NeedsBackupChoice;
     }
 
     private async void OnUnlockSecrets(object? sender, RoutedEventArgs e) => await RepairSecretsAsync(s => s.UnlockAsync());
@@ -191,6 +196,8 @@ public partial class SettingsWindow : Window
     private async void OnUseBackupKeys(object? sender, RoutedEventArgs e) => await RepairSecretsAsync(s => s.ResolveBackupAsync(use: true));
 
     private async void OnForgetBackupKeys(object? sender, RoutedEventArgs e) => await RepairSecretsAsync(s => s.ResolveBackupAsync(use: false));
+
+    private async void OnDeleteOldCopies(object? sender, RoutedEventArgs e) => await RepairSecretsAsync(s => s.DeleteOldCopiesAsync());
 
     private async Task RepairSecretsAsync(Func<AppSecrets, Task> repair)
     {
@@ -315,7 +322,16 @@ public partial class SettingsWindow : Window
         ShowGameLog();
     }
 
-    private void ShowGameLog() => GameLogLine.Text = GameLogChoice.Describe(GameLogBox.Text);
+    private void ShowGameLog() => ShowGameLogAsync().Forget("Settings: find Game.log");
+
+    /// <summary>Not on the UI thread: a drive that has to wake up, or is on the network, takes seconds to answer.</summary>
+    private async Task ShowGameLogAsync()
+    {
+        var search = ++_gameLogSearch;
+        var choice = GameLogBox.Text;
+        var line = await Task.Run(() => GameLogChoice.Describe(choice));
+        if (search == _gameLogSearch) GameLogLine.Text = line;
+    }
 
     private async void OnChooseGameFolder(object? sender, RoutedEventArgs e)
     {

@@ -237,6 +237,126 @@ public sealed class AppSecretsTests : IDisposable, ISettingsEffects
         Assert.DoesNotContain(Token, File.ReadAllText(SettingsPath + ".bak"));
     }
 
+    /// <summary>Holds the store in a call that asks the player, until the result is disposed.</summary>
+    private sealed class Prompt : IDisposable
+    {
+        private readonly ManualResetEventSlim _answered = new();
+        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Prompt(FakeSecretStore vault) => vault.WhileAsking = () => { _asked.TrySetResult(); _answered.Wait(TimeSpan.FromSeconds(30)); };
+
+        public Task Asked => _asked.Task;
+
+        public void Dispose() => _answered.Set();
+    }
+
+    [Fact]
+    public async Task A_save_while_the_backup_is_being_restored_does_not_destroy_the_keys_in_it()
+    {
+        File.WriteAllText(SettingsPath, "{ damaged");
+        File.WriteAllText(SettingsPath + ".bak", OldFile);
+        await Start();
+
+        using var prompt = new Prompt(_vault);
+        var restore = _secrets.ResolveBackupAsync(use: true);
+        await prompt.Asked;
+        Assert.False(_file.TrySave(_live));
+        prompt.Dispose();
+        await restore;
+
+        Assert.Equal((Phrase, Token, Key), InUse);
+        Assert.Equal(3, _vault.Values.Count);
+    }
+
+    [Theory]
+    [InlineData(true, Token)]
+    [InlineData(false, "newer-token")]
+    public async Task An_older_settings_file_put_back_replaces_a_stored_key_only_when_the_player_says_so(bool useFile, string kept)
+    {
+        _vault.Values["uex-app-token"] = "newer-token";
+        File.WriteAllText(SettingsPath, OldFile);
+        await Start();
+
+        Assert.True(_secrets.FileDiffersFromStore);
+        Assert.Contains("the UEX app token, but others are stored", _secrets.Notice);
+        Assert.Equal("newer-token", _live.UexTradeLog.AppToken);
+        Assert.Equal("newer-token", _vault.Values["uex-app-token"]);
+
+        await _secrets.ResolveBackupAsync(useFile);
+
+        Assert.Equal("", _secrets.Notice);
+        Assert.Equal((Phrase, kept, Key), InUse);
+        Assert.Equal(kept, _vault.Values["uex-app-token"]);
+        AssertNoFileHoldsASecret();
+    }
+
+    [Fact]
+    public async Task Saving_while_the_keyring_is_being_unlocked_does_not_delete_the_keys_the_page_could_not_show()
+    {
+        _vault.Values["uex-app-token"] = Token;
+        _vault.State = SecretOutcome.Locked;
+        await Start();
+        _vault.UnlocksWhenAsked = true;
+
+        using var prompt = new Prompt(_vault);
+        var unlock = _secrets.UnlockAsync();
+        await prompt.Asked;
+        var save = Save(d => d with { UexSecretKey = Key, ShieldAdvice = true });
+        prompt.Dispose();
+        await unlock;
+
+        Assert.True((await save).Saved);
+        Assert.Equal((null, Token, Key), InUse);
+        Assert.Equal(Token, _vault.Values["uex-app-token"]);
+    }
+
+    [Fact]
+    public async Task A_key_the_player_removed_does_not_come_back_when_the_store_is_read_again()
+    {
+        File.WriteAllText(SettingsPath, OldFile);
+        await Start();
+        _vault.State = SecretOutcome.Locked;
+        Assert.False((await Save(d => d with { UexAppToken = null })).Saved);
+
+        _vault.State = SecretOutcome.Ok;
+        await _secrets.UnlockAsync();
+        Assert.Equal((Phrase, null, Key), InUse);
+
+        // The same key again is an answer too.
+        Assert.True((await Save(d => d with { UexAppToken = Token })).Saved);
+        await _secrets.UnlockAsync();
+        Assert.Equal((Phrase, Token, Key), InUse);
+    }
+
+    [Fact]
+    public async Task A_damaged_copy_that_may_hold_keys_is_shown_until_the_player_deletes_it()
+    {
+        File.WriteAllText(SettingsPath, OldFile.TrimEnd('}'));
+        await Start();
+        Assert.True(_secrets.OldCopyMayHoldKeys);
+        Assert.Contains("readable text", _secrets.Notice);
+
+        await _secrets.DeleteOldCopiesAsync();
+
+        Assert.Equal("", _secrets.Notice);
+        AssertNoFileHoldsASecret();
+    }
+
+    [Fact]
+    public async Task A_damaged_copy_goes_once_the_player_entered_or_removed_every_key()
+    {
+        File.WriteAllText(SettingsPath, OldFile.TrimEnd('}'));
+        await Start();
+
+        await Save(d => d with { TelemetryPassphrase = "new-phrase", UexAppToken = "new-token" });
+        Assert.True(_secrets.OldCopyMayHoldKeys);
+        await Save(d => d with { UexAppToken = null });   // given up, so the old one is of no use either
+        await Save(d => d with { UexSecretKey = "new-key" });
+
+        Assert.False(_secrets.OldCopyMayHoldKeys);
+        AssertNoFileHoldsASecret();
+    }
+
     [Fact]
     public async Task The_passphrase_imported_from_EDNexus_goes_to_the_store()
     {

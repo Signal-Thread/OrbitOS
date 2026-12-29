@@ -34,7 +34,7 @@ public sealed partial class StarCitizenViewModel
         ResetLocation();
         ResetPilot();
         ResetContract();
-        ResetTrade();
+        TradeRoutes.Reset();
         TradeLog.Clear();
         _purchases.Clear();
         _places.Clear();

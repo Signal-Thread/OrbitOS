@@ -96,7 +96,7 @@ public sealed class ScSpecsCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "
 
 /// <summary>A trade route from the player's location that ends in a loop, from community prices.</summary>
 public sealed class ScTradeCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.trade", Resources.StarCitizenStrings.CardTrade,
-        s => [s.TradeLoopTitle.Length > 0 ? s.TradeLoopTitle : s.TradeStatus]);
+        s => [s.TradeRoutes.Summary]);
 
 /// <summary>A ship's cargo grids, filled with boxes.</summary>
 public sealed class ScCargoGridCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.cargo", Resources.StarCitizenStrings.CardCargoGrid,

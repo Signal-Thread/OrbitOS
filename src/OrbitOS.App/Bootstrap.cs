@@ -110,7 +110,7 @@ public sealed class Bootstrap : ISettingsEffects
     /// <param name="edits">See <see cref="SettingsCoordinator.TryApplyAsync"/>.</param>
     public async Task<SettingsApplied> TryApplyAsync(SettingsDraft draft, bool allowUnencrypted = false, SecretEdits? edits = null)
     {
-        var result = await _coordinator.TryApplyAsync(draft, countToggles: true, d => Secrets.TryStoreAsync(d, allowUnencrypted), edits);
+        var result = await _coordinator.TryApplyAsync(draft, countToggles: true, d => Secrets.TryStoreAsync(d, allowUnencrypted, edits ?? default), edits);
         if (result.Saved) Secrets.CleanUpOldCopies();
         return result;
     }

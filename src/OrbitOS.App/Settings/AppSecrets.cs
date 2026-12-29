@@ -23,7 +23,7 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
 
     /// <summary>One secret: its name in the store, where an older version kept it, and where it is read from.</summary>
     private sealed record Slot(string Label, LegacySecret<OrbitOSSettings> InFile, Action<OrbitOSSettings, string> PutInFile, Func<OrbitOSSettings, string?> Get,
-        Action<OrbitOSSettings, string?> Set, Action<OrbitOSSettings, bool> SetUnreadable, Func<SettingsDraft, string?> Wanted)
+        Action<OrbitOSSettings, string?> Set, Action<OrbitOSSettings, bool> SetUnreadable, Func<SettingsDraft, string?> Wanted, Func<SecretEdits, bool> Edited)
     {
         public string Name => InFile.Name;
     }
@@ -32,13 +32,13 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
     [
         new("the telemetry passphrase",
             new("telemetry-passphrase", nameof(OrbitOSSettings.TelemetryPassphrase), s => s.PassphraseInFile, s => s.PassphraseInFile = null), (s, v) => s.PassphraseInFile = v,
-            s => s.TelemetryPassphrase, (s, v) => s.TelemetryPassphrase = v, (s, no) => s.PassphraseUnreadable = no, d => d.TelemetryPassphrase),
+            s => s.TelemetryPassphrase, (s, v) => s.TelemetryPassphrase = v, (s, no) => s.PassphraseUnreadable = no, d => d.TelemetryPassphrase, e => e.Passphrase),
         new("the UEX app token",
             new("uex-app-token", "UexTradeLog.AppToken", s => s.UexTradeLog.AppTokenInFile, s => s.UexTradeLog.AppTokenInFile = null), (s, v) => s.UexTradeLog.AppTokenInFile = v,
-            s => s.UexTradeLog.AppToken, (s, v) => s.UexTradeLog.AppToken = v, (s, no) => s.UexTradeLog.AppTokenUnreadable = no, d => d.UexAppToken),
+            s => s.UexTradeLog.AppToken, (s, v) => s.UexTradeLog.AppToken = v, (s, no) => s.UexTradeLog.AppTokenUnreadable = no, d => d.UexAppToken, e => e.UexAppToken),
         new("the UEX secret key",
             new("uex-secret-key", "UexTradeLog.SecretKey", s => s.UexTradeLog.SecretKeyInFile, s => s.UexTradeLog.SecretKeyInFile = null), (s, v) => s.UexTradeLog.SecretKeyInFile = v,
-            s => s.UexTradeLog.SecretKey, (s, v) => s.UexTradeLog.SecretKey = v, (s, no) => s.UexTradeLog.SecretKeyUnreadable = no, d => d.UexSecretKey),
+            s => s.UexTradeLog.SecretKey, (s, v) => s.UexTradeLog.SecretKey = v, (s, no) => s.UexTradeLog.SecretKeyUnreadable = no, d => d.UexSecretKey, e => e.UexSecretKey),
     ];
 
     /// <summary>The names in the store. The Windows uninstaller deletes them, so it has to know every one.</summary>
@@ -169,10 +169,12 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
     /// </summary>
     /// <param name="draft">The settings wanted.</param>
     /// <param name="allowUnencrypted">The player agreed to a plain file, after <see cref="SecretOutcome.WouldBeUnencrypted"/>.</param>
-    public async Task<SecretOutcome> TryStoreAsync(SettingsDraft draft, bool allowUnencrypted)
+    /// <param name="edits">What the player edited. An unreadable key they emptied is removed too, though it can't be seen in <paramref name="draft"/>.</param>
+    public async Task<SecretOutcome> TryStoreAsync(SettingsDraft draft, bool allowUnencrypted, SecretEdits edits = default)
     {
         // Decided now, not when it is this one's turn: a key that is only being unlocked is no key the player removed.
-        var changed = Slots.Where(s => s.Wanted(draft) != _stored.GetValueOrDefault(s.Name)).ToArray();
+        var changed = Slots.Where(s => s.Wanted(draft) != _stored.GetValueOrDefault(s.Name)
+            || s.Edited(edits) && !_stored.ContainsKey(s.Name)).ToArray();
         foreach (var slot in Slots)
         {
             if (slot.Wanted(draft) is not null) _removed.Remove(slot.Name);
@@ -189,7 +191,9 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
                 outcome = await Task.Run(() => wanted is null ? vault.TryDelete(slot.Name, mayPrompt: true)
                     : vault.TryWrite(slot.Name, wanted, mayPrompt: true, allowUnencrypted));
                 if (outcome != SecretOutcome.Ok) return;
-                Settle(slot, wanted);
+                // In use at once, as it will be after the next start, even if a later one fails: a page that showed it as
+                // missing would remove it with the next save.
+                Settle(slot, wanted, apply: true);
                 _removed.Remove(slot.Name);
                 _givenUp.Add(slot.Name);
                 _cleanUp |= OldCopyMayHoldKeys;

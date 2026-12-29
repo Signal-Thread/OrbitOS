@@ -31,7 +31,7 @@ public readonly record struct ScPresencePrivacy(bool ShowLocation, bool ShowHand
 /// <list type="bullet">
 /// <item><see cref="ScPresencePrivacy.ShowLocation"/> off: no location, jurisdiction or quantum destination.</item>
 /// <item><see cref="ScPresencePrivacy.ShowHandle"/> off: no RSI handle (no profile button) and no vehicle name
-/// that may have been chosen by the player (the class-derived name is used instead).</item>
+/// that may have been chosen by the player (the class-derived name is used instead, or no name when there is none).</item>
 /// <item>The aUEC balance is never shown.</item>
 /// </list>
 /// Party members are only ever counted, never named: their handles are other people's.
@@ -55,6 +55,9 @@ public static class ScDiscordPresenceMapper
 
     /// <summary>Details line out of any vehicle.</summary>
     public const string OnFoot = "On foot";
+
+    /// <summary>A vehicle none of whose names is known, or may be shown.</summary>
+    private const string UnnamedVehicle = "a vehicle";
 
     /// <summary>The button every presence carries: where to get OrbitOS.</summary>
     public static readonly DiscordPresenceButton GetOrbitOSButton =
@@ -88,14 +91,15 @@ public static class ScDiscordPresenceMapper
 
         var vehicle = live ? telemetry!.Vehicle : null;
         var ship = ShipName(vehicle, session, privacy.ShowHandle);
-        var flying = ship is not null;
+        var landed = vehicle?.IsLanded == true;
+        var flying = ship is not null && !landed;
 
         var actor = live ? telemetry!.Actor : null;
         string details;
         if (QuantumDestination(vehicle, session) is { } destination)
             details = privacy.ShowLocation ? $"Quantum to {destination}" : HiddenQuantum;
         else if (ship is not null)
-            details = vehicle?.IsLanded == true ? $"Landed in {ship}" : $"Flying {ship}";
+            details = landed ? $"Landed in {ship}" : $"Flying {ship}";
         else
             details = OnFoot;
 
@@ -146,21 +150,15 @@ public static class ScDiscordPresenceMapper
             : Text(session?.QuantumDestination) is { } fromLog ? ScNames.Location(fromLog) : null;
 
     /// <summary>
-    /// The vehicle being flown: telemetry's (live, also as a passenger) first, else the ship the log says
-    /// the player is piloting. Telemetry's display name may be one the player chose, so with
-    /// <paramref name="showHandle"/> off the class-derived name is preferred.
+    /// The vehicle the player is in, or null on foot: telemetry's (live, also as a passenger) first, else the ship the
+    /// log says the player is piloting. Telemetry's display name may be one the player chose, so with
+    /// <paramref name="showHandle"/> off it is never used, whatever else is missing.
     /// </summary>
     private static string? ShipName(ScVehicle? vehicle, StarCitizenSession? session, bool showHandle)
-    {
-        if (vehicle is not null)
-        {
-            var fromClass = Text(ScNames.Ship(vehicle.ClassName));
-            var display = Text(vehicle.Name);
-            var name = showHandle ? display ?? fromClass : fromClass ?? display;
-            if (name is not null) return name;
-        }
-        return Text(ScNames.Ship(session?.CurrentShip));
-    }
+        => (showHandle ? Text(vehicle?.Name) : null)
+           ?? Text(ScNames.Ship(vehicle?.ClassName))
+           ?? Text(ScNames.Ship(session?.CurrentShip))
+           ?? (vehicle is null ? null : UnnamedVehicle);
 
     private static string? Text(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }

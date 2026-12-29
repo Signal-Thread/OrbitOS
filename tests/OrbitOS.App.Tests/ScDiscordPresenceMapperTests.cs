@@ -173,6 +173,49 @@ public class ScDiscordPresenceMapperTests
         Assert.Equal("Flying Drake Cutlass Black", ScDiscordPresenceMapper.Map(snap, null, NoCommander)!.Details);
     }
 
+    /// <summary>#26: a missing class must not bring back the name the player may have chosen.</summary>
+    [Theory]
+    [InlineData("", false, "Flying a vehicle")]
+    [InlineData("  ", false, "Flying a vehicle")]
+    [InlineData("", true, "Landed in a vehicle")]
+    public void Hiding_the_handle_never_shows_the_vehicle_name_even_without_a_class(string cls, bool landed, string expected)
+    {
+        var snap = Snapshot(Vehicle(name: "SensitiveShipName", cls: cls, landed: landed));
+
+        foreach (var session in new[] { null, Session() })
+        {
+            var p = ScDiscordPresenceMapper.Map(snap, session, NoCommander)!;
+            Assert.Equal(expected, p.Details);
+            Assert.DoesNotContain("SensitiveShipName", System.Text.Json.JsonSerializer.Serialize(p));
+        }
+        Assert.Contains("SensitiveShipName", ScDiscordPresenceMapper.Map(snap, null, All)!.Details);
+    }
+
+    [Fact]
+    public void Without_a_class_the_ship_the_log_says_is_flown_is_named()
+    {
+        var s = Session(new ShipControlChanged(T0.AddMinutes(2), "DRAK_Cutlass_Black_123456789", Boarded: true));
+        var snap = Snapshot(Vehicle(name: "SensitiveShipName", cls: "", landed: true));
+
+        Assert.Equal("Landed in Drake Cutlass Black", ScDiscordPresenceMapper.Map(snap, s, NoCommander)!.Details);
+    }
+
+    [Fact]
+    public void A_vehicle_with_no_name_at_all_is_still_a_vehicle()
+    {
+        Assert.Equal("Flying a vehicle", ScDiscordPresenceMapper.Map(Snapshot(Vehicle(name: "", cls: "")), null, All)!.Details);
+    }
+
+    [Fact]
+    public void Only_a_ship_that_is_not_landed_is_marked_in_flight()
+    {
+        Assert.Equal("In flight", ScDiscordPresenceMapper.Map(Snapshot(Vehicle(cls: "")), null, NoCommander)!.SmallImageText);
+
+        var landed = ScDiscordPresenceMapper.Map(Snapshot(Vehicle(cls: "", landed: true)), null, NoCommander)!;
+        Assert.Null(landed.SmallImageKey);
+        Assert.Null(landed.SmallImageText);
+    }
+
     [Fact]
     public void The_balance_is_never_shown()
     {

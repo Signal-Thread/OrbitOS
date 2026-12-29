@@ -169,7 +169,7 @@ shortcut is a toggle, so it is pressed only when replay is known to be off: if `
 - Reading the text file is what every community tool does (StarLogs, all-slain, sc-log-tracker, VerseWatcher).
 
 `src/SignalThread.Orbit/GameLog` has no app dependency. `GameLogTailer` follows the file by
-polling and restarts when the game starts a new log; `GameLogParser` turns lines into typed events;
+polling, in fixed-size chunks, and restarts when the game starts a new log; `GameLogParser` turns lines into typed events;
 `StarCitizenSession` is the one-writer derived state.
 
 | Area | Events |

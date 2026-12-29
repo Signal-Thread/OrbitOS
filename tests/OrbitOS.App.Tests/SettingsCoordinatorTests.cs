@@ -31,10 +31,10 @@ public class SettingsCoordinatorTests
         }
 
         public bool Save(Func<SettingsDraft, SettingsDraft> edit, bool countToggles = true)
-            => _coordinator.TryApply(edit(SettingsDraft.From(Live)), countToggles);
+            => _coordinator.TryApply(edit, countToggles);
 
-        public Task<SettingsApplied> Save(SettingsDraft draft, Func<SettingsDraft, Task<SecretOutcome>> storeSecrets)
-            => _coordinator.TryApplyAsync(draft, true, storeSecrets);
+        public Task<SettingsApplied> Save(SettingsDraft draft, Func<SettingsDraft, Task<SecretOutcome>> storeSecrets, SecretEdits? edits = null)
+            => _coordinator.TryApplyAsync(draft, true, storeSecrets, edits);
 
         private bool TrySave(OrbitOSSettings settings)
         {
@@ -134,7 +134,7 @@ public class SettingsCoordinatorTests
         {
             stored.Add(d.UexAppToken);
             return wait ? keyring.Task : Task.FromResult(SecretOutcome.Ok);
-        });
+        }, new SecretEdits(false, UexAppToken: true, false));
 
         var saves = new[] { Save("first", wait: true), Save("second"), Save(null), Save(null) };
         keyring.SetResult(SecretOutcome.Ok);
@@ -144,6 +144,35 @@ public class SettingsCoordinatorTests
         Assert.Equal(["first", null], stored);
         Assert.Equal([true, false, false, true], results.Select(r => r.Saved));
         Assert.Null(h.Live.UexTradeLog.AppToken);
+    }
+
+    [Fact]
+    public async Task A_switch_on_the_dashboard_while_a_save_waits_keeps_that_save_and_itself()
+    {
+        var h = new Harness();
+        var keyring = new TaskCompletionSource<SecretOutcome>();
+        var save = h.Save(new SettingsDraft { UexEnabled = true, UexAppToken = "typed" }, _ => keyring.Task);
+
+        Assert.True(h.Save(d => d with { SpeakAlerts = true }));
+        keyring.SetResult(SecretOutcome.Ok);
+
+        Assert.True((await save).Saved);
+        Assert.True(h.Live.UexTradeLog.Enabled && h.Live.SpeakAlerts);
+    }
+
+    [Fact]
+    public async Task A_save_that_leaves_an_empty_box_alone_keeps_the_key_an_earlier_one_is_storing()
+    {
+        var h = new Harness();
+        var keyring = new TaskCompletionSource<SecretOutcome>();
+        var first = h.Save(new SettingsDraft { UexAppToken = "typed" }, _ => keyring.Task);
+        // Settings was closed and opened again: the box shows no key yet.
+        var second = h.Save(new SettingsDraft { ShieldAdvice = true }, _ => Task.FromResult(SecretOutcome.Ok));
+        keyring.SetResult(SecretOutcome.Ok);
+
+        Assert.True((await first).Saved && (await second).Saved);
+        Assert.Equal("typed", h.Live.UexTradeLog.AppToken);
+        Assert.True(h.Live.ShieldAdvice);
     }
 
     [Fact]
@@ -415,7 +444,7 @@ public class SettingsCoordinatorTests
             var aside = folder + ".aside";
             Directory.Move(folder, aside);
             File.WriteAllText(folder, "");
-            Assert.False(coordinator.TryApply(wanted, countToggles: true));
+            Assert.False(coordinator.TryApply(_ => wanted, countToggles: true));
             Assert.False(live.UseCommunityData);
             Assert.True(live.ShieldAdvice);
 
@@ -425,7 +454,7 @@ public class SettingsCoordinatorTests
             Assert.True(onDisk.UseCommunityData);
             Assert.True(onDisk.ShieldAdvice);
 
-            Assert.True(coordinator.TryApply(wanted, countToggles: true));
+            Assert.True(coordinator.TryApply(_ => wanted, countToggles: true));
             Assert.Equal(Json(live), Json(new OrbitOSSettingsStore(store.Path).Load()));
             Assert.Equal(Json(wanted), Json(SettingsDraft.From(live)));
         }

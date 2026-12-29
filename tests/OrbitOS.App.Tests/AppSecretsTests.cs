@@ -290,6 +290,89 @@ public sealed class AppSecretsTests : IDisposable, ISettingsEffects
         AssertNoFileHoldsASecret();
     }
 
+    private async Task StartWithAConflict()
+    {
+        _vault.Values["uex-app-token"] = "newer-token";
+        File.WriteAllText(SettingsPath, OldFile);
+        await Start();
+        Assert.True(_secrets.FileDiffersFromStore);
+    }
+
+    [Theory]
+    [InlineData(true, SecretOutcome.Locked)]
+    [InlineData(false, SecretOutcome.Locked)]
+    [InlineData(true, SecretOutcome.Failed)]
+    public async Task A_choice_the_store_could_not_carry_out_is_asked_again(bool useFile, SecretOutcome why)
+    {
+        await StartWithAConflict();
+        if (why == SecretOutcome.Locked) _vault.State = why;
+        else _vault.FailingWrites["uex-app-token"] = why;
+
+        await _secrets.ResolveBackupAsync(useFile);
+
+        Assert.True(_secrets.FileDiffersFromStore);
+        Assert.False(_file.TrySave(_live));
+        Assert.Contains(Token, File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
+    public async Task Another_key_the_store_did_not_take_stays_in_the_file_when_the_choice_is_made()
+    {
+        _vault.FailingWrites["uex-secret-key"] = SecretOutcome.Failed;
+        await StartWithAConflict();
+
+        await _secrets.ResolveBackupAsync(use: false);
+
+        Assert.Equal((Phrase, "newer-token", Key), InUse);
+        Assert.Contains("the UEX secret key stay readable in the settings file", _secrets.Notice);
+        Assert.Contains(Key, File.ReadAllText(SettingsPath));
+        Assert.DoesNotContain(Token, File.ReadAllText(SettingsPath));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Keys_removed_before_the_choice_do_not_come_back_with_it(bool useFile)
+    {
+        await StartWithAConflict();
+        Assert.False((await Save(d => d with { TelemetryPassphrase = null, UexAppToken = null })).Saved);
+
+        await _secrets.ResolveBackupAsync(useFile);
+
+        Assert.Equal((null, null, Key), InUse);
+        Assert.Equal([Key], _vault.Values.Values);
+        AssertNoFileHoldsASecret();
+    }
+
+    [Fact]
+    public async Task A_save_waiting_behind_the_choice_does_not_undo_it()
+    {
+        await StartWithAConflict();
+        using var prompt = new Prompt(_vault);
+        var choice = _secrets.ResolveBackupAsync(use: true);
+        await prompt.Asked;
+        var save = Save(d => d with { UexSecretKey = "typed" });
+        prompt.Dispose();
+        await choice;
+
+        Assert.True((await save).Saved);
+        Assert.Equal((Phrase, Token, "typed"), InUse);
+        Assert.Equal(Token, _vault.Values["uex-app-token"]);
+    }
+
+    [Fact]
+    public async Task A_key_removed_from_the_old_file_stays_out_of_use_when_unlocking_fails()
+    {
+        File.WriteAllText(SettingsPath, OldFile);
+        _vault.State = SecretOutcome.Locked;
+        await Start();
+        Assert.False((await Save(d => d with { UexAppToken = null })).Saved);
+
+        await _secrets.UnlockAsync();
+
+        Assert.Equal((Phrase, null, Key), InUse);
+    }
+
     [Fact]
     public async Task Saving_while_the_keyring_is_being_unlocked_does_not_delete_the_keys_the_page_could_not_show()
     {

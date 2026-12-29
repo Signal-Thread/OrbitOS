@@ -48,26 +48,27 @@ public readonly record struct SettingsApplied(bool Saved, SecretOutcome Secrets)
 internal sealed class SettingsCoordinator(OrbitOSSettings live, Func<OrbitOSSettings, bool> trySave, ISettingsEffects effects, UsageStats usage)
 {
     /// <summary>A draft whose secrets are being stored, or which waits for its turn.</summary>
-    private sealed class Change(SettingsDraft draft, SettingsDraft known)
+    private sealed class Change(SettingsDraft draft, SecretEdits edits)
     {
-        /// <summary>The settings wanted, without what the player took back since.</summary>
+        /// <summary>The settings wanted, without what the player took back since and with what was switched elsewhere.</summary>
         public SettingsDraft Draft { get; set; } = draft;
 
-        /// <summary>The secrets the player could see when making the draft. One that is null in both was not removed: it may just be unreadable.</summary>
-        public SettingsDraft Known { get; } = known;
+        public SecretEdits Edits { get; } = edits;
     }
 
     private readonly List<Change> _changes = [];   // oldest first
     private Task _last = Task.CompletedTask;
 
-    /// <summary>Applies and saves <paramref name="draft"/>. False: it was not saved, and only its opt-outs are in effect.</summary>
-    /// <param name="draft">The settings wanted.</param>
+    /// <summary>Makes a change to the settings and saves it. False: it was not saved, and only its opt-outs are in effect.</summary>
+    /// <param name="edit">The change. Also made to the drafts still on their way, which would undo it otherwise.</param>
     /// <param name="countToggles">Count the features it switches in the usage statistics, as the Settings dialog does.</param>
     /// <remarks>The passphrase and the UEX keys are not in the file: a draft that may change them goes to <see cref="TryApplyAsync"/>.</remarks>
-    public bool TryApply(SettingsDraft draft, bool countToggles)
+    public bool TryApply(Func<SettingsDraft, SettingsDraft> edit, bool countToggles)
     {
         var before = SettingsDraft.From(live);
-        StopWhatIsTakenBack(before, draft, known: before);
+        var draft = edit(before);
+        foreach (var change in _changes) change.Draft = edit(change.Draft);
+        StopWhatIsTakenBack(before, draft);
         return Finish(before, draft, countToggles, mayWrite: true);
     }
 
@@ -83,12 +84,17 @@ internal sealed class SettingsCoordinator(OrbitOSSettings live, Func<OrbitOSSett
     /// <param name="draft">The settings wanted.</param>
     /// <param name="countToggles">As in <see cref="TryApply"/>.</param>
     /// <param name="storeSecrets">Stores the secrets of the draft.</param>
-    public Task<SettingsApplied> TryApplyAsync(SettingsDraft draft, bool countToggles, Func<SettingsDraft, Task<SecretOutcome>> storeSecrets)
+    /// <param name="edits">The secrets the player edited; the others stay what they are. Null: those that differ from the settings in use.</param>
+    public Task<SettingsApplied> TryApplyAsync(SettingsDraft draft, bool countToggles, Func<SettingsDraft, Task<SecretOutcome>> storeSecrets,
+        SecretEdits? edits = null)
     {
         var before = SettingsDraft.From(live);
-        var known = _changes.LastOrDefault() is { } last ? before.WithMissingSecretsFrom(last.Draft).WithMissingSecretsFrom(last.Known) : before;
-        StopWhatIsTakenBack(before, draft, known);
-        var change = new Change(draft, known);
+        var edited = edits ?? SecretEdits.Between(before, draft);
+        // Not undone by a draft that is still on its way either.
+        foreach (var earlier in _changes)
+            earlier.Draft = draft.WithUneditedSecretsFrom(earlier.Draft, edited).OptOutsFrom(earlier.Draft);
+        StopWhatIsTakenBack(before, draft.WithUneditedSecretsFrom(before, edited));
+        var change = new Change(draft, edited);
         _changes.Add(change);
         var apply = ApplyInTurnAsync(_last, before, change, countToggles, storeSecrets);
         _last = apply;
@@ -108,15 +114,11 @@ internal sealed class SettingsCoordinator(OrbitOSSettings live, Func<OrbitOSSett
         }
         finally { _changes.Remove(change); }
 
-        // A secret the player could not see and left empty is whatever it is by now.
-        SettingsDraft Wanted() => change.Draft.WithMissingSecretsFrom(SettingsDraft.From(live), unlessIn: change.Known);
+        SettingsDraft Wanted() => change.Draft.WithUneditedSecretsFrom(SettingsDraft.From(live), change.Edits);
     }
 
-    private void StopWhatIsTakenBack(SettingsDraft before, SettingsDraft draft, SettingsDraft known)
+    private void StopWhatIsTakenBack(SettingsDraft before, SettingsDraft draft)
     {
-        // Not undone by a draft that is still on its way either.
-        foreach (var change in _changes)
-            change.Draft = draft.OptOutsFrom(change.Draft).WithMissingSecretsFrom(change.Draft, unlessIn: known);
         var optOuts = draft.OptOutsFrom(before);
         Commit(before, optOuts);
         if (optOuts != before) effects.OptedOut();

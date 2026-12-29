@@ -128,6 +128,41 @@ public sealed class SettingsWindowUiTests(HeadlessUi ui)
     });
 
     [Fact]
+    public Task Choosing_the_game_folder_says_what_it_finds_and_Save_follows_it() => ui.Run(() =>
+    {
+        using var app = new UiApp();
+        var folder = Directory.CreateTempSubdirectory("orbitos-game-");
+        try
+        {
+            var window = new SettingsWindow(app.Boot, app.Main).Open(400, 720);
+            var (box, line) = (window.FindControl<TextBox>("GameLogBox")!, window.FindControl<TextBlock>("GameLogLine")!);
+            // It is looked for in the background.
+            void Type(string text, string expected)
+            {
+                box.Text = text;
+                SpinWait.SpinUntil(() => { UiWindowExtensions.Settle(); return line.Text?.StartsWith(expected, StringComparison.Ordinal) == true; }, TimeSpan.FromSeconds(30));
+                Assert.StartsWith(expected, line.Text, StringComparison.Ordinal);
+            }
+
+            Type(Path.Combine(folder.FullName, "no-such"), "There is no such folder.");
+            Type(folder.FullName, "No Game.log in this folder.");
+            var live = Directory.CreateDirectory(Path.Combine(folder.FullName, "LIVE")).FullName;
+            Type(live, "Not there yet:");
+            var log = Path.Combine(live, "Game.log");
+            File.WriteAllText(log, "");
+            Type(folder.FullName + " ", "Will follow: " + log);
+
+            var again = 0;
+            app.Boot.GameSourceChanged += () => again++;
+            ActionButton(window, "Save").Focus(NavigationMethod.Tab);
+            window.Press(PhysicalKey.Enter);
+            Assert.Equal(1, again);
+            Assert.Equal(folder.FullName, app.Boot.Store.Peek().GameLogPath);
+        }
+        finally { folder.Delete(recursive: true); }
+    });
+
+    [Fact]
     public Task A_damaged_copy_with_keys_is_pointed_out_and_can_be_deleted() => ui.Run(() =>
     {
         using var app = new UiApp();

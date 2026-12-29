@@ -28,9 +28,11 @@ finish-args:
   - --filesystem=xdg-run/discord-ipc-8
   - --filesystem=xdg-run/discord-ipc-9
   - --filesystem=xdg-run/app/com.discordapp.Discord
-  # No game-folder grant yet: Game.log auto-detection only knows Windows install paths, so on Linux
-  # the user picks the Game.log through the file chooser (portal). Add a read-only grant here once
-  # detection covers Wine/Proton prefixes.
+  # The game's folder, read-only, where the Star Citizen Linux Users Group's installers put it: Game.log, user.cfg and
+  # the telemetry passphrase. Nothing else of the Wine prefix. For any other place the user grants access by choosing
+  # the folder in Settings (the file chooser portal).
+  - '--filesystem=~/Games/star-citizen/drive_c/Program Files/Roberts Space Industries/StarCitizen:ro'
+  - '--filesystem=~/.var/app/io.github.mactan_sc.RSILauncher/data/prefix/drive_c/Program Files/Roberts Space Industries/StarCitizen:ro'
 
 modules:
   - name: orbitos

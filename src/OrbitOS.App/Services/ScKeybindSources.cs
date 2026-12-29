@@ -23,19 +23,22 @@ public static class ScKeybindSources
 
     /// <summary>
     /// Star Citizen channel folders (LIVE, PTU, ...) that exist: those beside <paramref name="configuredGameLog"/>,
-    /// and every channel the Game.log finder knows about (launcher log, common install folders).
+    /// and every channel the Game.log finder knows about (launcher log, common install folders), the install played last
+    /// first: of two installs of a channel, only the first is backed up.
     /// </summary>
-    internal static IEnumerable<string> ChannelFolders(string? configuredGameLog)
+    /// <param name="configuredGameLog">The player's choice of game folder.</param>
+    /// <param name="found">Where a Game.log may be, for tests; null: <see cref="GameLogPaths.Candidates"/>.</param>
+    internal static IEnumerable<string> ChannelFolders(string? configuredGameLog, IEnumerable<string>? found = null)
     {
         var dirs = new List<string>();
-        if (!string.IsNullOrWhiteSpace(configuredGameLog) && Path.GetDirectoryName(configuredGameLog) is { } channel)
+        if (!string.IsNullOrWhiteSpace(configuredGameLog) && Path.GetDirectoryName(GameLogPaths.Resolve(configuredGameLog)) is { } channel)
         {
             // Its siblings too: a Game.log under LIVE means PTU may sit next to it.
             dirs.Add(channel);
             if (Path.GetDirectoryName(channel) is { } root)
                 dirs.AddRange(GameLogPaths.Channels.Select(c => Path.Combine(root, c)));
         }
-        dirs.AddRange(GameLogPaths.Candidates().Select(Path.GetDirectoryName).OfType<string>());
+        dirs.AddRange((found ?? GameLogPaths.Candidates()).OrderByDescending(File.GetLastWriteTimeUtc).Select(Path.GetDirectoryName).OfType<string>());
         return dirs.Distinct(StringComparer.OrdinalIgnoreCase).Where(Directory.Exists);
     }
 
@@ -55,13 +58,11 @@ public static class ScKeybindSources
             var channel = Path.GetFileName(full);
             if (string.IsNullOrEmpty(channel) || !seen.Add(channel) || !Directory.Exists(full)) continue;
 
-            var client = Path.Combine(full, "user", "client", "0");
-            var actionmaps = Path.Combine(client, "Profiles", "default", "actionmaps.xml");
-            if (File.Exists(actionmaps) && Small(actionmaps))
+            var client = ScGameFolder.Find(full, "user", "client", "0");
+            if (ScGameFolder.Find(client, "Profiles", "default", "actionmaps.xml") is { } actionmaps && Small(actionmaps))
                 files.Add(new KeybindFile(actionmaps, $"{channel}/Profiles/default/actionmaps.xml"));
 
-            var mappings = Path.Combine(client, "Controls", "Mappings");
-            if (Directory.Exists(mappings))
+            if (ScGameFolder.Find(client, "Controls", "Mappings") is { } mappings)
                 foreach (var f in SafeFiles(mappings, "*.xml", SearchOption.TopDirectoryOnly))
                     files.Add(new KeybindFile(f, $"{channel}/Mappings/{Path.GetFileName(f)}"));
         }

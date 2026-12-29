@@ -47,6 +47,28 @@ public sealed class ScKeybindSourcesTests : IDisposable
     }
 
     [Fact]
+    public void Folders_in_another_case_are_found_too()
+    {
+        Write("StarCitizen/LIVE/USER/Client/0/Profiles/default/actionmaps.xml", "<ActionMaps/>");
+        Assert.Single(ScKeybindSources.StarCitizenFiles([Path.Combine(Source, "StarCitizen", "LIVE")]));
+    }
+
+    [Fact]
+    public void Of_two_installs_the_one_played_last_is_backed_up()
+    {
+        foreach (var (install, year) in new[] { ("old", 2024), ("new", 2026) })
+        {
+            Write($"{install}/LIVE/Game.log", "");
+            Write($"{install}/LIVE/user/client/0/Profiles/default/actionmaps.xml", "<ActionMaps/>");
+            File.SetLastWriteTimeUtc(Path.Combine(Source, install, "LIVE", "Game.log"), new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        }
+
+        var folders = ScKeybindSources.ChannelFolders(null, new[] { "gone", "old", "new" }.Select(i => Path.Combine(Source, i, "LIVE", "Game.log")));
+
+        Assert.StartsWith(Path.Combine(Source, "new"), Assert.Single(ScKeybindSources.StarCitizenFiles(folders)).FullPath, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Channels_beside_a_configured_Game_log_are_included()
     {
         Write("StarCitizen/LIVE/Game.log", "");

@@ -6,6 +6,7 @@ namespace SignalThread.Orbit.GameLog;
 /// <summary>
 /// Finds Star Citizen's Game.log. Order: the <see cref="OverrideEnvVar"/> variable (a file or a channel folder),
 /// then install folders named in the RSI Launcher's own log, then common install locations on every fixed drive.
+/// On Linux the same places are looked for in the Wine and Proton prefixes of the usual launchers.
 /// When several channels exist (LIVE, PTU, ...) the most recently written Game.log wins.
 /// </summary>
 public static class GameLogPaths
@@ -30,7 +31,7 @@ public static class GameLogPaths
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>The Game.log to follow, or null when none was found.</summary>
-    public static string? Resolve() => Candidates().Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+    public static string? Resolve() => Newest(Candidates());
 
     /// <summary>Every place a Game.log might be, best guesses first. Paths may not exist.</summary>
     public static IEnumerable<string> Candidates()
@@ -38,21 +39,55 @@ public static class GameLogPaths
         var env = Environment.GetEnvironmentVariable(OverrideEnvVar);
         if (!string.IsNullOrWhiteSpace(env))
         {
-            yield return Directory.Exists(env) ? Path.Combine(env, "Game.log") : env;
+            yield return Directory.Exists(env) ? Path.Combine(env, FileName) : env;
             yield break;
         }
 
-        foreach (var root in LauncherInstallRoots().Concat(DriveRoots()).Distinct(StringComparer.OrdinalIgnoreCase))
-            foreach (var ch in Channels)
-                yield return Path.Combine(root, ch, "Game.log");
+        var roots = OperatingSystem.IsWindows() ? LauncherInstallRoots().Concat(DriveRoots())
+            : WinePrefixes.Find(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetEnvironmentVariable("WINEPREFIX")).SelectMany(RootsIn);
+        foreach (var log in roots.Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(LogsIn)) yield return log;
     }
+
+    /// <summary>
+    /// The Game.log to follow for what the player chose: the log itself, the folder of a channel (LIVE), of the game, of the
+    /// launcher's games, or a Wine prefix. The most recently written one wins, so a chosen game folder follows the player from
+    /// LIVE to PTU. A channel folder without a log gives the path where the game will write it. Null when it is none of these.
+    /// </summary>
+    /// <param name="choice">A file or a folder. Blank: detect it, as <see cref="Resolve()"/>.</param>
+    public static string? Resolve(string? choice)
+    {
+        if (string.IsNullOrWhiteSpace(choice)) return Resolve();
+        choice = choice.Trim();
+        if (!Directory.Exists(choice))
+            return File.Exists(choice) || string.Equals(Path.GetExtension(choice), ".log", StringComparison.OrdinalIgnoreCase) ? choice : null;
+
+        var here = Path.Combine(choice, FileName);
+        if (File.Exists(here)) return here;
+        string[] roots = [choice, Path.Combine(choice, "StarCitizen"), .. WinePrefixes.AsPrefix(choice) is { } prefix ? RootsIn(prefix) : []];
+        return Newest(roots.SelectMany(LogsIn))
+            ?? (Channels.Contains(Path.GetFileName(Path.TrimEndingDirectorySeparator(choice)), StringComparer.OrdinalIgnoreCase) ? here : null);
+    }
+
+    private const string FileName = "Game.log";
+
+    private static string? Newest(IEnumerable<string> logs) => logs.Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+
+    private static IEnumerable<string> LogsIn(string root) => Channels.Select(channel => Path.Combine(root, channel, FileName));
+
+    /// <summary>Where the game may be in a Wine prefix.</summary>
+    internal static IEnumerable<string> RootsIn(string prefix)
+        => WinePrefixes.LauncherLogs(prefix).SelectMany(RootsInLauncherLog).Select(path => WinePrefixes.ToLinuxPath(prefix, path)).OfType<string>()
+            .Concat(CommonRoots.Select(r => Path.Combine([prefix, "drive_c", .. r.Split('\\')])));
 
     /// <summary>StarCitizen folders mentioned in <c>%APPDATA%\rsilauncher\logs\log.log</c>.</summary>
     internal static IEnumerable<string> LauncherInstallRoots()
     {
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        if (string.IsNullOrEmpty(appData)) return [];
-        var log = Path.Combine(appData, "rsilauncher", "logs", "log.log");
+        return string.IsNullOrEmpty(appData) ? [] : RootsInLauncherLog(Path.Combine(appData, "rsilauncher", "logs", "log.log"));
+    }
+
+    private static IReadOnlyList<string> RootsInLauncherLog(string log)
+    {
         try
         {
             return File.Exists(log) ? ParseLauncherLog(File.ReadAllText(log)) : [];

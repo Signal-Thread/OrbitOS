@@ -145,6 +145,31 @@
               <TextBlock Classes="hint"
                          Text="Star Citizen 5.0 asks every telemetry client for a passphrase. Turn on Game Telemetry in the game under Options > Comms, FOIP, VR &amp; Head Tracking; the game then saves a passphrase in your profile and OrbitOS reads it from there. If that fails, copy it with the Game Telemetry Passphrase button and paste it above. It stays on this PC." />
               <TextBlock x:Name="PassphraseStorage" Classes="hint" />
+              <WrapPanel ItemSpacing="10" LineSpacing="6">
+                <TextBlock Text="Telemetry port" VerticalAlignment="Center" />
+                <NumericUpDown x:Name="TelemetryPortBox" Minimum="1" Maximum="65535" Increment="1" FormatString="0" MinWidth="140"
+                               AutomationProperties.Name="Telemetry port" />
+              </WrapPanel>
+              <TextBlock Classes="hint"
+                         Text="Leave this at 2942 unless OrbitOS keeps waiting for the game. With 2942, a port set in the game's user.cfg (grpc.client.server.port) is used by itself." />
+              <TextBlock x:Name="TelemetryStatusLine" Classes="hint" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="GAME FOLDER" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="hint"
+                         Text="Trades, contracts, party and other cards read the game's log, Game.log. OrbitOS looks for it by itself. If it does not find it, or finds the wrong one, choose the folder the game is in (LIVE, StarCitizen, or a Wine prefix)." />
+              <TextBox x:Name="GameLogBox" PlaceholderText="Found by itself" TextChanged="OnGameLogChanged"
+                       AutomationProperties.Name="Game folder or Game.log" />
+              <WrapPanel ItemSpacing="10" LineSpacing="6">
+                <Button Content="Choose folder" Click="OnChooseGameFolder" Padding="14,6" />
+                <Button Content="Find by itself" Click="OnDetectGameLog" Padding="14,6" />
+              </WrapPanel>
+              <TextBlock x:Name="GameLogLine" Classes="hint" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
           </Border>
         </StackPanel>

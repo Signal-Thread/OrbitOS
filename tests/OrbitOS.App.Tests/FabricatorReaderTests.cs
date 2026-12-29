@@ -177,6 +177,7 @@ public sealed class FabricatorReaderTests
     private sealed class StopOnOptOut(Action stop) : ISettingsEffects
     {
         public void ReportingChanged() { }
+        public void GameSourceChanged() { }
         public void DiscordChanged() { }
         public void VoiceChanged() { }
         public void OverlayChanged() { }

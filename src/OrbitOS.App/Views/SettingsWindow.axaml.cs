@@ -12,6 +12,7 @@ using OrbitOS.App.Services.Blueprints;
 using OrbitOS.App.Settings;
 using OrbitOS.App.Telemetry;
 using OrbitOS.App.ViewModels;
+using SignalThread.Orbit.Telemetry;
 
 namespace OrbitOS.App.Views;
 
@@ -25,6 +26,7 @@ public partial class SettingsWindow : Window
     private readonly Bootstrap? _boot;
     private readonly MainWindowViewModel? _main;
     private int _saves;
+    private int _gameLogSearch;
     private readonly HashSet<TextBox> _editedSecrets = [];
 
     /// <summary>For the XAML previewer only.</summary>
@@ -39,6 +41,10 @@ public partial class SettingsWindow : Window
         var s = boot.Settings;
 
         ReadScPassphraseToggle.IsChecked = s.ReadPassphraseFromGame;
+        TelemetryPortBox.Value = s.TelemetryPort;
+        TelemetryStatusLine.Text = main.StarCitizen.TelemetryStatus;
+        GameLogBox.Text = s.GameLogPath;
+        ShowGameLog();
         ShieldAdviceToggle.IsChecked = s.ShieldAdvice;
         GameActionsToggle.IsChecked = s.GameActionsEnabled;
         ReplayToggle.IsChecked = s.SaveReplayOnDeath;
@@ -231,6 +237,8 @@ public partial class SettingsWindow : Window
         CommunityDataPrompted = true,
         ReadPassphraseFromGame = ReadScPassphraseToggle.IsChecked == true,
         TelemetryPassphrase = ScPassphraseBox.Text,
+        GameLogPath = GameLogBox.Text,
+        TelemetryPort = (int)(TelemetryPortBox.Value ?? ScTelemetryProbe.DefaultPort),
         ShieldAdvice = ShieldAdviceToggle.IsChecked == true,
         GameActionsEnabled = GameActionsToggle.IsChecked == true,
         SaveReplayOnDeath = ReplayToggle.IsChecked == true,
@@ -316,6 +324,39 @@ public partial class SettingsWindow : Window
         if (MoveOverlayButton.IsChecked == true) _boot?.Overlay.SetArrangeMode(false);
         if (_boot is not null) _boot.Secrets.Changed -= ShowSecrets;
         base.OnClosed(e);
+    }
+
+    private void OnGameLogChanged(object? sender, TextChangedEventArgs e) => ShowGameLog();
+
+    private void OnDetectGameLog(object? sender, RoutedEventArgs e)
+    {
+        GameLogBox.Text = "";
+        ShowGameLog();
+    }
+
+    private void ShowGameLog() => ShowGameLogAsync().Forget("Settings: find Game.log");
+
+    /// <summary>Not on the UI thread: a drive that has to wake up, or is on the network, takes seconds to answer.</summary>
+    private async Task ShowGameLogAsync()
+    {
+        var search = ++_gameLogSearch;
+        var choice = GameLogBox.Text;
+        var line = await Task.Run(() => GameLogChoice.Describe(choice));
+        if (search == _gameLogSearch) GameLogLine.Text = line;
+    }
+
+    private async void OnChooseGameFolder(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Star Citizen's folder (LIVE or StarCitizen)", AllowMultiple = false });
+            if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path) GameLogBox.Text = path;
+        }
+        catch (Exception ex)
+        {
+            Failures.Report("Settings: choose the game folder", ex);
+            GameLogLine.Text = "The folder dialog did not open. Type or paste the path instead.";
+        }
     }
 
     private void ShowKeybindBackupStatus()

@@ -36,6 +36,34 @@ public sealed class ScSessionBoundaryTests
         public void Release() => _go.Set();
     }
 
+    [Fact]
+    public void Another_Game_log_is_followed_without_a_restart()
+    {
+        var folder = Directory.CreateTempSubdirectory("orbitos-game-");
+        try
+        {
+            var log = Path.Combine(folder.CreateSubdirectory("LIVE").FullName, "Game.log");
+            File.WriteAllText(log, "");
+            var settings = new OrbitOSSettings { GameLogPath = Path.Combine(folder.FullName, "old.log"), TelemetryPort = 1 };
+            using var vm = new StarCitizenViewModel(() => settings);
+            settings.GameLogPath = folder.FullName;
+            vm.Reconnect();
+            Assert.False(vm.IsRunning);   // it was not started
+
+            settings.GameLogPath = Path.Combine(folder.FullName, "old.log");
+            vm.Start();
+            Assert.EndsWith("old.log", vm.GameLogStatus, StringComparison.Ordinal);
+            settings.GameLogPath = folder.FullName;
+            vm.Reconnect();
+            Assert.Equal("Game.log: " + log, vm.GameLogStatus);
+
+            settings.GameLogPath = Path.Combine(folder.FullName, "no-such-folder");
+            vm.Reconnect();
+            Assert.Contains("Choose the game folder in Settings", vm.GameLogStatus);
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
     private static string Blueprint(string name)
         => $"<2026-12-29T12:00:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Received Blueprint: {name}: \" [1] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]\n";
 

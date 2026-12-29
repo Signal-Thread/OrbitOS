@@ -1,5 +1,6 @@
 using System.Xml;
 using SignalThread.Internal;
+using SignalThread.Orbit.GameLog;
 
 namespace SignalThread.Orbit.Telemetry;
 
@@ -74,14 +75,14 @@ public static class ScPassphraseLocator
         var files = new List<(DateTime Modified, string Path)>();
         foreach (var root in channelRoots.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var clients = Child(Child(root, "USER"), "Client");
+            var clients = ScGameFolder.Find(root, "USER", "Client");
             if (clients is null) continue;
             IEnumerable<string> clientDirs;
             try { clientDirs = Directory.EnumerateDirectories(clients).ToList(); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { LibraryFaults.Report("Star Citizen: read profile", ex); continue; }
             foreach (var client in clientDirs)
             {
-                var file = Child(Child(Child(client, "Profiles"), "default"), "attributes.xml", file: true);
+                var file = ScGameFolder.Find(client, "Profiles", "default", "attributes.xml");
                 if (file is null) continue;
                 try { files.Add((File.GetLastWriteTimeUtc(file), file)); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { LibraryFaults.Report("Star Citizen: read profile", ex); }
@@ -125,16 +126,5 @@ public static class ScPassphraseLocator
             LibraryFaults.ReportBadData("Star Citizen: read profile", "attributes.xml is not valid XML");
         }
         return null;
-    }
-
-    private static string? Child(string? dir, string name, bool file = false)
-    {
-        if (dir is null) return null;
-        try
-        {
-            var entries = file ? Directory.EnumerateFiles(dir) : Directory.EnumerateDirectories(dir);
-            return entries.FirstOrDefault(p => string.Equals(Path.GetFileName(p), name, StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { LibraryFaults.Report("Star Citizen: read profile", ex); return null; }
     }
 }

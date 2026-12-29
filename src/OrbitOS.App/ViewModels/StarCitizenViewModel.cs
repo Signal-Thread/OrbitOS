@@ -199,7 +199,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         var ct = _cts.Token;
         Task.Run(() => client.RunAsync(ct), CancellationToken.None).Forget("Game telemetry: stream");
 
-        var path = string.IsNullOrWhiteSpace(settings.GameLogPath) ? GameLogPaths.Resolve() : settings.GameLogPath;
+        var path = GameLogPaths.Resolve(settings.GameLogPath);
         if (path is not null)
         {
             _log = new GameLogFeed(OpenGameLog(path));
@@ -208,8 +208,16 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         }
         else
         {
-            GameLogStatus = $"Game.log: not found (set {GameLogPaths.OverrideEnvVar})";
+            GameLogStatus = "Game.log: not found. Choose the game folder in Settings";
         }
+    }
+
+    /// <summary>Connects again, to what the settings say now. Does nothing while stopped or on sample data.</summary>
+    internal void Reconnect()
+    {
+        if (!IsRunning || _runningDev) return;
+        Stop();
+        Start();
     }
 
     /// <summary>Stops both feeds. The last values stay on screen. Idempotent.</summary>
@@ -393,7 +401,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     /// </summary>
     private static string? ActiveChannel(OrbitOSSettings settings)
     {
-        foreach (var log in new[] { settings.GameLogPath, GameLogPaths.Resolve() })
+        foreach (var log in new[] { GameLogPaths.Resolve(settings.GameLogPath), GameLogPaths.Resolve() })
         {
             if (string.IsNullOrWhiteSpace(log)) continue;
             var dir = Directory.Exists(log) ? log : Path.GetDirectoryName(log);
@@ -405,7 +413,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     internal static IEnumerable<string> ChannelRoots(OrbitOSSettings settings)
     {
         var logs = new List<string>();
-        if (!string.IsNullOrWhiteSpace(settings.GameLogPath)) logs.Add(settings.GameLogPath);
+        if (GameLogPaths.Resolve(settings.GameLogPath) is { } chosen) logs.Add(chosen);
         if (GameLogPaths.Resolve() is { } resolved) logs.Add(resolved);
         logs.AddRange(GameLogPaths.Candidates());
         foreach (var log in logs)

@@ -76,6 +76,8 @@
                     ToolTip.Tip="Only deletes the file if it is damaged. You then enter your keys again." />
             <Button x:Name="UseBackupKeysButton" Content="Use the backup's keys" Click="OnUseBackupKeys" Padding="16,8" />
             <Button x:Name="ForgetBackupKeysButton" Content="Forget them" Click="OnForgetBackupKeys" Padding="16,8" />
+            <Button x:Name="DeleteOldCopiesButton" Content="Delete the old copy" Click="OnDeleteOldCopies" Padding="16,8"
+                    ToolTip.Tip="Deletes the damaged copies of the settings file. This can't be undone." />
           </WrapPanel>
         </StackPanel>
         <TextBlock x:Name="SaveProblem" IsVisible="False" TextWrapping="Wrap" FontSize="13"

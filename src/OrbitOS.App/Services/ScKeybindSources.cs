@@ -23,9 +23,12 @@ public static class ScKeybindSources
 
     /// <summary>
     /// Star Citizen channel folders (LIVE, PTU, ...) that exist: those beside <paramref name="configuredGameLog"/>,
-    /// and every channel the Game.log finder knows about (launcher log, common install folders).
+    /// and every channel the Game.log finder knows about (launcher log, common install folders), the install played last
+    /// first: of two installs of a channel, only the first is backed up.
     /// </summary>
-    internal static IEnumerable<string> ChannelFolders(string? configuredGameLog)
+    /// <param name="configuredGameLog">The player's choice of game folder.</param>
+    /// <param name="found">Where a Game.log may be, for tests; null: <see cref="GameLogPaths.Candidates"/>.</param>
+    internal static IEnumerable<string> ChannelFolders(string? configuredGameLog, IEnumerable<string>? found = null)
     {
         var dirs = new List<string>();
         if (!string.IsNullOrWhiteSpace(configuredGameLog) && Path.GetDirectoryName(GameLogPaths.Resolve(configuredGameLog)) is { } channel)
@@ -35,7 +38,7 @@ public static class ScKeybindSources
             if (Path.GetDirectoryName(channel) is { } root)
                 dirs.AddRange(GameLogPaths.Channels.Select(c => Path.Combine(root, c)));
         }
-        dirs.AddRange(GameLogPaths.Candidates().Select(Path.GetDirectoryName).OfType<string>());
+        dirs.AddRange((found ?? GameLogPaths.Candidates()).OrderByDescending(File.GetLastWriteTimeUtc).Select(Path.GetDirectoryName).OfType<string>());
         return dirs.Distinct(StringComparer.OrdinalIgnoreCase).Where(Directory.Exists);
     }
 

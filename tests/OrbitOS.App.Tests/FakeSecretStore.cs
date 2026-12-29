@@ -18,6 +18,9 @@ internal sealed class FakeSecretStore : ISecretStore
 
     public List<string> Calls { get; } = [];
 
+    /// <summary>Runs inside every call that may ask the player, where a real keyring waits for its password.</summary>
+    public Action? WhileAsking { get; set; }
+
     public string Description => "the fake store";
 
     public bool IsEncrypted => true;
@@ -25,6 +28,7 @@ internal sealed class FakeSecretStore : ISecretStore
     private SecretOutcome Open(string call, bool mayPrompt)
     {
         Calls.Add(call);
+        if (mayPrompt) WhileAsking?.Invoke();
         if (mayPrompt && UnlocksWhenAsked) State = SecretOutcome.Ok;
         return State;
     }

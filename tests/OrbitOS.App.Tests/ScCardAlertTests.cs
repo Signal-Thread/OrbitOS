@@ -37,14 +37,14 @@ public class ScCardAlertTests
         Assert.True(vm.HullAlert);
 
         var last = damaged with { IsStale = stale };
-        vm.ShowStatus(status, last);
+        vm.ShowStatus(new(status, last));
         vm.ShowTelemetry(last, live: status == ScTelemetryStatus.Connected);
         // What is left is that no Game.log exists here, and only while telemetry says the game runs.
         Assert.False(vm.IsAlertCritical || vm.HullAlert);
         Assert.Equal(stale ? ["• " + StarCitizenStrings.ProblemNoGameLog] : [], vm.AlertLines);
 
         // Back again: nothing until a new frame says so, as the client still holds the last one from before.
-        vm.ShowStatus(ScTelemetryStatus.Connected, damaged);
+        vm.ShowStatus(new(ScTelemetryStatus.Connected, damaged));
         vm.ShowTelemetry(damaged, live: true);
         Assert.Equal(stale, vm.IsAlertCritical);
 
@@ -88,7 +88,7 @@ public class ScCardAlertTests
     {
         using var vm = NewViewModel();
         var snap = Frame(new(), 1, new VehicleState { Name = "Gladius", Health = 1 });
-        vm.ShowStatus(ScTelemetryStatus.NoPassphraseInGame, snap);
+        vm.ShowStatus(new(ScTelemetryStatus.NoPassphraseInGame, snap));
         vm.ShowTelemetry(snap, live: false);
 
         Assert.Equal(["• " + StarCitizenStrings.ProblemTelemetryOff, "• " + StarCitizenStrings.ProblemNoGameLog], vm.AlertLines);
@@ -96,7 +96,7 @@ public class ScCardAlertTests
         Assert.Equal(StarCitizenStrings.ProblemTelemetryOff.ToUpper(CultureInfo.CurrentCulture), vm.AlertText);
         Assert.All(vm.Cards, card => Assert.Equal(CardAlert.None, card.Alert));
 
-        vm.ShowStatus(ScTelemetryStatus.Connecting, snap);
+        vm.ShowStatus(new(ScTelemetryStatus.Connecting, snap));
         vm.ShowTelemetry(snap, live: false);
         Assert.False(vm.HasAlerts);
         Assert.Empty(vm.AlertText);
@@ -134,9 +134,8 @@ public class ScCardAlertTests
             var snap = Frame(new(), 1, new VehicleState { Name = "Gladius", Health = 1 });
             IReadOnlyList<string> LinesAfterPoll(GameLogFeed feed)
             {
-                vm.FollowGameLog(feed);
                 feed.Read();
-                vm.ShowStatus(ScTelemetryStatus.Connected, snap);
+                vm.ShowStatus(new(ScTelemetryStatus.Connected, snap) { LogExists = feed.Exists, LogFailing = feed.IsFailing });
                 vm.ShowTelemetry(snap, live: true);
                 return [.. vm.AlertLines];
             }

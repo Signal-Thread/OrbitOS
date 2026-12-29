@@ -22,6 +22,9 @@ internal sealed class GameLogFeed(GameLogTailer tailer)
     /// <summary>The Game.log being followed.</summary>
     public string Path => tailer.Path;
 
+    /// <summary>The read that was started last, or null.</summary>
+    internal Task? Reading => _reading;
+
     /// <summary>False when the last read found no file.</summary>
     public bool Exists => _exists;
 

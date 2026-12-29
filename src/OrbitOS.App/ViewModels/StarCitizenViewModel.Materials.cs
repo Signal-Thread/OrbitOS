@@ -51,8 +51,8 @@ public sealed partial class StarCitizenViewModel
     private async Task<ScMarketData?> FetchMarketAsync(string card, CancellationToken ct)
     {
         _usage?.Count(UsageMetrics.MarketPrices, ("card", card));
-        if (_runningDev) return ScSampleMarket.Create(Clock());
-        var uex = Uex.Value;
+        if (OnSample) return ScSampleMarket.Create(Clock());
+        var uex = Community.Uex;
         var refined = uex.GetAllCommodityPricesAsync(ct);
         var raw = uex.GetAllRawCommodityPricesAsync(ct);
         var yields = uex.GetRefineryYieldsAsync(ct);

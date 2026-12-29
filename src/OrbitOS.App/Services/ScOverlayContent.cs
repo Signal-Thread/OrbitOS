@@ -69,7 +69,7 @@ public static class ScOverlayContent
 
         foreach (var row in rows.Where(r => r.IsGauge))
         {
-            if (row.Text == "SHIELDS" && vehicle is not null && ViewModels.StarCitizenViewModel.ShieldsMayBeOff(vehicle)) continue;
+            if (row.Text == "SHIELDS" && vehicle is not null && ScShields.MayBeOff(vehicle)) continue;
             // A red gauge keeps its amber cue, so climbing back from red to amber is not news.
             if (row.Emphasis is OverlayEmphasis.Warning or OverlayEmphasis.Bad) cues.Add(row.Text + ":low");
             if (row.Emphasis is OverlayEmphasis.Bad) cues.Add(row.Text + ":critical");

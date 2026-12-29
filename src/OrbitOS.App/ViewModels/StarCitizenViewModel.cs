@@ -23,30 +23,21 @@ namespace OrbitOS.App.ViewModels;
 public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
 {
     private const string None = "—";
-    private const int TimelineLimit = 200;
     private const int TimelineShown = 30;
-    private const string DiedText = "Died"; // also ScTelemetryEvent.Description
-    private const string KilledByPrefix = "Killed by ";
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private readonly Func<OrbitOSSettings> _settings;
-    private readonly Func<bool> _devMode;
+    private readonly GameFeeds _feeds;
     private readonly Action<ScAlert>? _onAlert;
     private readonly UsageStats? _usage;
     private StarCitizenSession _session = new();
     private ScEarningsTracker _earnings = null!;   // see NewEarnings
     private readonly ScAlertMonitor _alerts = new();
-    private CancellationTokenSource? _cts;
-    private ScTelemetryClient? _telemetry;
-    private int _telemetryPort = ScTelemetryProbe.DefaultPort;
-    private GameLogFeed? _log;
-    private ScSampleFeed? _sample;
-    private bool _runningDev;
     private DateTimeOffset? _lastFrameBeforeDrop;   // reconnected, the client still holds this frame until a new one arrives
     private readonly Func<Func<SettingsDraft, SettingsDraft>, bool> _changeSettings;
-    private readonly List<(DateTimeOffset At, string Text)> _timeline = new();
+    private readonly ScTimeline _timeline = new();
     private long _telemetryEventsSeen = -1;
-    private int _telemetryDeaths, _telemetryDowns;
+    private readonly List<DateTimeOffset> _telemetryDeaths = [], _telemetryDowns = [];   // when
     private string _contractsKey = "", _timelineKey = "", _alertsKey = "", _earningsKey = "", _partyKey = "";
 
     /// <summary>Creates the dashboard; nothing runs until <see cref="Start"/>.</summary>
@@ -62,12 +53,12 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     {
         _changeSettings = changeSettings ?? (_ => false);
         _settings = settings;
-        _devMode = devMode ?? (() => false);
+        _feeds = new GameFeeds(settings, devMode ?? (() => false));
         _onAlert = onAlert;
         _usage = usage;
-        _lookups = new OnlineLookups(() => _runningDev || _settings().UseCommunityData ? null : "Online lookups are off in Settings.");
+        _lookups = new OnlineLookups(() => OnSample || _settings().UseCommunityData ? null : "Online lookups are off in Settings.");
         _lookupsBlocked = _lookups.Blocked;
-        TradeLog = new ScTradeLogViewModel(() => _settings().UexTradeLog, () => Uex.Value, () => Wiki.Value, () => Clock());
+        TradeLog = new ScTradeLogViewModel(() => _settings().UexTradeLog, () => Community.Uex, () => Community.Wiki, () => Clock());
         NewEarnings();
         InitMaterials();
         InitBlueprints(saveSettings);
@@ -78,14 +69,17 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         InitCards(saveSettings);
     }
 
-    /// <summary>Tests: the log to follow instead of the file at this path.</summary>
-    internal Func<string, GameLogTailer> OpenGameLog { get; init; } = path => new GameLogTailer(path);
-
-    /// <summary>Tests: follow this log without starting anything.</summary>
-    internal void FollowGameLog(GameLogFeed feed) => _log = feed;
+    /// <summary>The game's two feeds, or the sample one, for as long as the dashboard runs.</summary>
+    internal GameFeeds Feeds => _feeds;
 
     /// <summary>True between <see cref="Start"/> and <see cref="Stop"/>.</summary>
-    public bool IsRunning => _cts is not null;
+    public bool IsRunning => _feeds.IsRunning;
+
+    /// <summary>Whether the cards show sample data (developer mode); it stays true after a stop, like the cards.</summary>
+    private bool OnSample => _feeds.IsSample;
+
+    /// <summary>The log being followed is of a test server (PTU, EPTU, TECH-PREVIEW), where nothing is the player's to keep.</summary>
+    private bool OnTestServer => _feeds.LogPath is { } log && Services.Blueprints.SavedLogBlueprints.IsTestChannel(log);
 
     // --- status
     [ObservableProperty] private string _telemetryStatus = "Telemetry: off";
@@ -166,56 +160,42 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     /// <summary>Starts following telemetry and Game.log (or the sample feed in developer mode). Idempotent.</summary>
     public void Start()
     {
-        if (_cts is not null) return;
-        _cts = new CancellationTokenSource();
-        if (_devMode() is var dev && dev != _runningDev)
+        if (IsRunning) return;
+        if (_feeds.ModeChanged)
         {
             // Nothing from the sample feed may stay on screen as if it were live, or the other way round.
             ResetState();
             MiningMarket.Clear();
             SalvageMarket.Clear();
         }
-        _runningDev = dev;
+        _feeds.Start();
         _lookupsBlocked = _lookups.Blocked;
         _startedAt = Clock();
         Specs.Clear();
         _places.Interrupt();
-        IsSampleData = _runningDev;
+        IsSampleData = OnSample;
         ShowBlueprints();
         ShowCrafting();
         ShowCargoGrid();
-        if (_runningDev)
+        if (OnSample)
         {
-            _sample = new ScSampleFeed();
             TelemetryStatus = "Telemetry: developer mode (sample data)";
             GameLogStatus = "Game.log: developer mode (sample data)";
             PlaySample();
             return;
         }
-
-        var settings = _settings();
-        _telemetry = new ScTelemetryClient(ScTelemetryProbe.DefaultHost, _telemetryPort = TelemetryPortFor(settings), ResolvePassphrase);
-        var client = _telemetry;
-        var ct = _cts.Token;
-        Task.Run(() => client.RunAsync(ct), CancellationToken.None).Forget("Game telemetry: stream");
-
-        var path = GameLogPaths.Resolve(settings.GameLogPath);
-        if (path is not null)
+        if (_feeds.LogPath is { } path)
         {
-            _log = new GameLogFeed(OpenGameLog(path));
             GameLogStatus = "Game.log: " + path;
-            ReadSavedLogs(path, ct);
+            ReadSavedLogs(path, _feeds.Ended);
         }
-        else
-        {
-            GameLogStatus = "Game.log: not found. Choose the game folder in Settings";
-        }
+        else GameLogStatus = "Game.log: not found. Choose the game folder in Settings";
     }
 
     /// <summary>Connects again, to what the settings say now. Does nothing while stopped or on sample data.</summary>
     internal void Reconnect()
     {
-        if (!IsRunning || _runningDev) return;
+        if (!IsRunning || OnSample) return;
         Stop();
         Start();
     }
@@ -223,15 +203,9 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     /// <summary>Stops both feeds. The last values stay on screen. Idempotent.</summary>
     public void Stop()
     {
-        if (_cts is null) return;
-        _cts.Cancel();
-        _cts.Dispose();
-        _cts = null;
-        _telemetry = null;
-        _log = null;   // a read that is still running keeps what it brings to itself
+        if (!_feeds.Stop()) return;
         _lookups.CancelAll();
         TradeLog.Stop();
-        _sample = null;
         _savedLogs = null;
         Fabricator.Set(false);
         StopActions();
@@ -246,37 +220,32 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Shuffle()
     {
-        if (_sample is not null) PlaySample();
+        if (_feeds.Sample is not null) PlaySample();
     }
 
     /// <summary>UI thread: pull new log lines (tailed off-thread) and the latest telemetry snapshot into the bindings.</summary>
     public void Refresh()
     {
-        if (_cts is null) return;
-        if (_devMode() != _runningDev)
+        if (!IsRunning) return;
+        if (_feeds.ModeChanged || _feeds.GameLogMoved)
         {
-            // Developer mode was switched: Start drops everything the other feed produced.
+            // Another feed: Start drops everything the other one produced. Another Game.log: its beginning does (ApplyLog).
             Stop();
             Start();
         }
         FollowConsent();
 
-        if (_sample is { } sample)
+        // One reading for the whole tick, so that every card shows the same moment.
+        var reading = _feeds.Read();
+        var snap = reading?.Snapshot ?? _feeds.Snapshot;
+        if (reading is not null)
         {
-            ShowTelemetry(sample.Snapshot, live: true);
+            NotePlace(reading.Status, reading.Snapshot);
+            foreach (var e in reading.LogEvents) ApplyLog(e);
+            ShowStatus(reading);
         }
-        else
-        {
-            if (_telemetry is { } feed) NotePlace(feed.Status, feed.Snapshot);
-            foreach (var e in _log?.Take() ?? []) ApplyLog(e);
-            if (_telemetry is { } t)
-            {
-                ShowStatus(t.Status, t.Snapshot);
-                ShowTelemetry(t.Snapshot, t.Status == ScTelemetryStatus.Connected);
-            }
-        }
+        ShowTelemetry(snap!, live: reading?.Status is null or ScTelemetryStatus.Connected);
         ShowSession();
-        var snap = _sample?.Snapshot ?? _telemetry?.Snapshot;
         ShowCombatAndCommunity(snap);
         ShowJourney(snap);
         ShowShip(snap);
@@ -300,14 +269,15 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _feedProblems = [];
         _timeline.Clear();
         _telemetryEventsSeen = -1;
-        _telemetryDeaths = _telemetryDowns = 0;
+        _telemetryDeaths.Clear();
+        _telemetryDowns.Clear();
         ResetPerformance();
         ResetJourney();
     }
 
     private void PlaySample()
     {
-        if (_sample is not { } sample) return;
+        if (_feeds.Sample is not { } sample) return;
         ResetState();
         var now = DateTimeOffset.UtcNow;
         var events = sample.Shuffle(now);
@@ -330,8 +300,9 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     {
         if (e is LogStarted)
         {
-            _timeline.Clear();
-            _telemetryDeaths = _telemetryDowns = 0;
+            _timeline.StartLog(e.Timestamp);
+            _telemetryDeaths.RemoveAll(at => at < e.Timestamp);
+            _telemetryDowns.RemoveAll(at => at < e.Timestamp);
         }
         _session.Apply(e);
         NoteTrade(e);   // both before the earnings, which may confirm it at once
@@ -340,96 +311,16 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         NoteRefinery(e);
         NoteBlueprint(e);
         ReplayOnLog(e);
-        if (Describe(e) is { } text) AddTimelineOnce(TimelineKind(e), e.Timestamp, text, fromTelemetry: false);
+        _timeline.Add(e);
     }
 
-    private void AddTimeline(DateTimeOffset at, string text)
+    internal void ShowStatus(FeedReading reading)
     {
-        // Telemetry and the log can both report one moment (a death, a seat change): keep the first.
-        bool SameMoment((DateTimeOffset At, string Text) x) => (x.At - at).Duration() < TimeSpan.FromSeconds(15);
-        if (_timeline.Any(x => x.Text == text && SameMoment(x))) return;
-        // A death with a known killer stands in for the plain one, whichever arrives first.
-        if (text == DiedText && _timeline.Any(x => x.Text.StartsWith(KilledByPrefix, StringComparison.Ordinal) && SameMoment(x))) return;
-        if (text.StartsWith(KilledByPrefix, StringComparison.Ordinal)) _timeline.RemoveAll(x => x.Text == DiedText && SameMoment(x));
-        var i = _timeline.Count;
-        while (i > 0 && _timeline[i - 1].At > at) i--;
-        _timeline.Insert(i, (at, text));
-        if (_timeline.Count > TimelineLimit) _timeline.RemoveRange(0, _timeline.Count - TimelineLimit);
-    }
-
-    /// <summary>The passphrase last sent to the game, so crash reports can scrub it. Null: none.</summary>
-    internal static volatile string? LastPassphrase;
-
-    /// <summary>
-    /// Asked before every connection attempt (thread pool): the passphrase in the game profile when that is
-    /// on and found, else the one pasted in Settings. Re-reading the profile each time picks up a passphrase
-    /// the player regenerated in game.
-    /// </summary>
-    private ScTelemetryPassphrase? ResolvePassphrase()
-    {
-        var settings = _settings();
-        ScTelemetryPassphrase? found = null;
-        if (settings.ReadPassphraseFromGame)
-        {
-            try { found = ScPassphraseLocator.Find(ChannelRoots(settings)); }
-            catch (Exception ex)
-            {
-                // The type only: the message could quote the file, and the file holds the passphrase.
-                Failures.Report("Star Citizen: read passphrase", new InvalidOperationException(ex.GetType().Name), FailureClassifier.Classify(ex));
-            }
-        }
-        found ??= ScTelemetryPassphrase.Parse(settings.TelemetryPassphrase);
-        LastPassphrase = found?.Value;
-        return found;
-    }
-
-    /// <summary>The channel folders (LIVE, PTU...) whose profiles may hold the passphrase: where Game.log lives.</summary>
-    /// <summary>
-    /// The telemetry port: the one set in Settings when changed from the default, else <c>grpc.client.server.port</c>
-    /// from the game's <c>user.cfg</c>, else 2942.
-    /// </summary>
-    internal static int TelemetryPortFor(OrbitOSSettings settings)
-        => settings.TelemetryPort != ScTelemetryProbe.DefaultPort
-            ? settings.TelemetryPort
-            : ActiveChannel(settings) is { } channel
-                ? ScUserConfig.ReadPort([channel]) ?? ScTelemetryProbe.DefaultPort
-                : ScTelemetryProbe.DefaultPort;
-
-    /// <summary>
-    /// The channel folder being played (the configured or newest Game.log's), or null. Only its <c>user.cfg</c>
-    /// counts: another channel's port (an idle PTU, say) must not move the connection.
-    /// </summary>
-    private static string? ActiveChannel(OrbitOSSettings settings)
-    {
-        foreach (var log in new[] { GameLogPaths.Resolve(settings.GameLogPath), GameLogPaths.Resolve() })
-        {
-            if (string.IsNullOrWhiteSpace(log)) continue;
-            var dir = Directory.Exists(log) ? log : Path.GetDirectoryName(log);
-            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) return dir;
-        }
-        return null;
-    }
-
-    internal static IEnumerable<string> ChannelRoots(OrbitOSSettings settings)
-    {
-        var logs = new List<string>();
-        if (GameLogPaths.Resolve(settings.GameLogPath) is { } chosen) logs.Add(chosen);
-        if (GameLogPaths.Resolve() is { } resolved) logs.Add(resolved);
-        logs.AddRange(GameLogPaths.Candidates());
-        foreach (var log in logs)
-        {
-            var dir = Directory.Exists(log) ? log : Path.GetDirectoryName(log);
-            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) yield return dir;
-        }
-    }
-
-    internal void ShowStatus(ScTelemetryStatus status, ScTelemetrySnapshot snap)
-    {
+        var (status, snap) = (reading.Status, reading.Snapshot);
         // A stale stream (open, but the game has built no new frame for a few seconds) shows its last values greyed.
         TelemetryLive = status == ScTelemetryStatus.Connected && !snap.IsStale;
         if (status != ScTelemetryStatus.Connected) _lastFrameBeforeDrop = snap.ReceivedAt;
-        _feedProblems = FeedProblems(status, hasPassphrase: LastPassphrase is not null,
-            hasLog: _log?.Exists == true, logFailing: _log?.IsFailing == true);
+        _feedProblems = FeedProblems(status, reading.HasPassphrase, hasLog: reading.LogExists, logFailing: reading.LogFailing);
         TelemetryStatus = status switch
         {
             ScTelemetryStatus.Connected when snap.Frames == 0 => "Telemetry: connected, waiting for you to spawn",
@@ -437,20 +328,20 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             ScTelemetryStatus.Connected when !snap.IsStale && snap.Game is { State: ScGameState.FrontEnd } => "Telemetry: live, in the main menu (alerts paused)",
             ScTelemetryStatus.Connected when snap.IsStale => "Telemetry: stale, the game has stopped sending new frames (last values shown)",
             ScTelemetryStatus.Connected => $"Telemetry: live ({snap.Frames.ToString("N0", Inv)} frames)" + (snap.Game is { MenuOpen: true } ? ", menu open" : ""),
-            ScTelemetryStatus.Connecting => $"Telemetry: waiting for the game on port {_telemetryPort}",
-            ScTelemetryStatus.Unauthenticated when LastPassphrase is null && _settings().PassphraseUnreadable =>
+            ScTelemetryStatus.Connecting => $"Telemetry: waiting for the game on port {reading.Port}",
+            ScTelemetryStatus.Unauthenticated when !reading.HasPassphrase && _settings().PassphraseUnreadable =>
                 "Telemetry: the game wants its passphrase, and the one you saved can't be read. Open Settings to unlock your keyring",
-            ScTelemetryStatus.Unauthenticated when LastPassphrase is null =>
+            ScTelemetryStatus.Unauthenticated when !reading.HasPassphrase =>
                 "Telemetry: the game wants its passphrase. Turn on Game Telemetry in the game, or paste the passphrase in Settings",
-            ScTelemetryStatus.Unauthenticated => "Telemetry: " + (_telemetry?.LastError ?? ScTelemetryPassphrase.Hint) + " Paste it in Settings",
-            ScTelemetryStatus.NoPassphraseInGame => "Telemetry: " + (_telemetry?.LastError ?? "the game has no passphrase yet"),
+            ScTelemetryStatus.Unauthenticated => "Telemetry: " + (reading.Error ?? ScTelemetryPassphrase.Hint) + " Paste it in Settings",
+            ScTelemetryStatus.NoPassphraseInGame => "Telemetry: " + (reading.Error ?? "the game has no passphrase yet"),
             _ => "Telemetry: off",
         };
     }
 
     internal void ShowTelemetry(ScTelemetrySnapshot snap, bool live)
     {
-        if (_runningDev) TelemetryLive = true;
+        if (OnSample) TelemetryLive = true;
 
         // Game events (seat changes, downed, death): into the timeline and the death/down counts.
         if (snap.EventCount < _telemetryEventsSeen) _telemetryEventsSeen = 0; // a new connection starts counting again
@@ -458,9 +349,9 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         {
             foreach (var e in snap.EventsSince(_telemetryEventsSeen))
             {
-                if (e.Kind == ScTelemetryEventKind.Died) _telemetryDeaths++;
-                if (e.Kind == ScTelemetryEventKind.Downed) _telemetryDowns++;
-                if (e.Kind != ScTelemetryEventKind.Other) AddTimeline(e.At, e.Description);
+                if (e.Kind == ScTelemetryEventKind.Died) _telemetryDeaths.Add(e.At);
+                if (e.Kind == ScTelemetryEventKind.Downed) _telemetryDowns.Add(e.At);
+                if (e.Kind != ScTelemetryEventKind.Other) _timeline.Add(e.At, e.Description);
                 ReplayOnTelemetry(e);
             }
         }
@@ -472,7 +363,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         {
             foreach (var alert in _alerts.Update(snap, _session.QuantumDestination))
             {
-                AddAlertTimeline(snap.ReceivedAt, alert);
+                _timeline.Add(snap.ReceivedAt, alert);
                 try { _onAlert?.Invoke(alert); }
                 catch (Exception ex) { Failures.Report("Voice: speak an alert", ex); }
             }
@@ -482,7 +373,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         if (snap.Actor is { } a)
         {
             // An unknown balance reads as 0; counting it would book the whole wallet as earned under Other.
-            if (snap.Frames > 0 && !_runningDev && a.KnownBalance is { } known) _earnings.ObserveBalance(known, snap.ReceivedAt);
+            if (snap.Frames > 0 && !OnSample && a.KnownBalance is { } known) _earnings.ObserveBalance(known, snap.ReceivedAt);
             Balance = snap.Frames > 0 ? a.Balance.ToString("N0", Inv) + " aUEC" : None;
             Health = Pct(a.Health?.Fraction);
             Oxygen = Pct(a.Oxygen?.Fraction);
@@ -539,7 +430,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             .Concat(_feedProblems.Select(x => "• " + x)).ToList();
         HasAlerts = lines.Count > 0;
         SyncLines(AlertLines, lines, ref _alertsKey);
-        LightFrames(active, ShieldsMayBeOff(snap.Vehicle));
+        LightFrames(active, ScShields.MayBeOff(snap.Vehicle));
     }
 
     private void ShowSession()
@@ -555,7 +446,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         Zones = zones.Count == 0 ? None : string.Join(" · ", zones);
         Shard = s.Shard is null ? None : $"{ScNames.ShardRegion(s.Shard)} · {s.GameVersion ?? "?"} {s.Channel}".Trim();
         Quantum = s.QuantumDestination is { } dest ? $"Heading to {ScNames.Location(dest)}" : $"{s.QuantumJumps} jumps this session";
-        if (_telemetry?.Snapshot.Vehicle is null && _sample is null && s.CurrentShip is { } piloting)
+        if (_feeds is { Sample: null, LiveSnapshot: null or { Vehicle: null } } && s.CurrentShip is { } piloting)
         {
             // No telemetry: the log still knows which ship the player is flying.
             HasShip = true;
@@ -575,9 +466,9 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         Crime = s.Crimes.Count == 0 && s.CrimeStatDelta == 0 ? "Clean" :
             $"{string.Join(", ", s.Crimes.Distinct())} (CrimeStat {s.CrimeStatDelta.ToString("+0;-0;0", Inv)})".TrimStart(' ');
         Injuries = s.Injuries.Count == 0 ? "None" : string.Join(", ", s.Injuries.Select(kv => $"{kv.Key} {kv.Value}"));
-        var deaths = Math.Max(s.Deaths, _telemetryDeaths);
+        var deaths = Math.Max(s.Deaths, _telemetryDeaths.Count);
         var parts = new List<string> { $"{deaths} deaths" };
-        if (_telemetryDowns > 0) parts.Add($"{_telemetryDowns} downed");
+        if (_telemetryDowns.Count > 0) parts.Add($"{_telemetryDowns.Count} downed");
         Deaths = string.Join(" · ", parts);
         Money = $"+{s.FundsReceived.ToString("N0", Inv)} received · −{s.ShopSpend.ToString("N0", Inv)} shops";
 
@@ -591,7 +482,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
 
         ShowEarnings();
 
-        var feed = _timeline.AsEnumerable().Reverse().Take(TimelineShown)
+        var feed = _timeline.Newest(TimelineShown)
             .Select(x => $"{x.At.ToLocalTime().ToString("HH:mm", Inv)}  {x.Text}").ToList();
         SyncLines(EventLines, feed, ref _timelineKey);
     }
@@ -603,7 +494,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         {
             EarningsNet = None;
             EarningsRate = None;
-            EarningsDetail = _telemetry is null && _sample is null ? "Needs telemetry (the log has no balance)" : "Waiting for the first balance from telemetry";
+            EarningsDetail = !IsRunning ? "Needs telemetry (the log has no balance)" : "Waiting for the first balance from telemetry";
             SyncLines(EarningsLines, [], ref _earningsKey);
             return;
         }
@@ -636,48 +527,6 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         target.Clear();
         foreach (var l in lines) target.Add(l);
     }
-
-    private static string? Describe(GameLogEvent e) => e switch
-    {
-        LocationChanged l => "Arrived at " + ScNames.Location(l.Location),
-        JurisdictionEntered j => "Entered " + j.Jurisdiction + " jurisdiction",
-        ArmisticeChanged a => a.Inside ? "Entered armistice zone" : "Left armistice zone",
-        QuantumTargetSelected q => "Quantum target " + ScNames.Location(q.Destination),
-        QuantumArrived => "Quantum arrival",
-        ShipControlChanged c => (c.Boarded ? "Took the controls of " : "Left the pilot seat of ") + ScNames.Ship(c.Ship),
-        ContractUpdated c => $"Contract {c.Change.ToString().ToLowerInvariant()}: {c.Title}",
-        ObjectiveUpdated o => (o.Completed ? "Objective done: " : "New objective: ") + o.Objective,
-        BlueprintReceived b => "Blueprint: " + b.Blueprint,
-        FundsReceived f => $"{f.From} sent {f.Amount.ToString("N0", Inv)} aUEC",
-        ShopResult { Success: true } r => $"{r.Kind} at {r.Shop}",
-        CrimeCommitted c => "Crime: " + c.Crime,
-        CrimeAgainstPlayer { IsKilling: true } c => KilledByPrefix + c.Attacker,
-        CrimeAgainstPlayer c => $"{c.Attacker} committed {c.Crime} against you",
-        CrimeStatChanged cs => cs.Direction switch { > 0 => "CrimeStat increased", < 0 => "CrimeStat decreased", _ => "CrimeStat cleared" },
-        InjuryDetected i => $"{i.Severity} injury: {i.BodyPart}",
-        MedBedHealed => "Treated in a med bed",
-        PlayerDied { Killer: { } killer } d => KilledByPrefix + (d.KilledByPlayer ? killer : ScNames.Weapon(killer)),
-        PlayerDied => DiedText,
-        PlayerSpawned => "Spawned",
-        PartyMemberChanged p => $"{p.Member} {(p.Connected ? "joined" : "left")} the party",
-        PartyChanged p => p.Change switch
-        {
-            PartyChange.Created => "Created a party",
-            PartyChange.Joined => "Joined a party",
-            PartyChange.Left => "Left the party",
-            _ => "Party disbanded",
-        },
-        PartyInviteReceived p => p.From + " invited you to a party",
-        JoinedShard s => "Joined shard " + ScNames.ShardRegion(s.Shard),
-        EnteredUniverse => "Entered the universe",
-        Disconnected d => "Disconnected: " + d.Reason,
-        GameQuit => "Game closed",
-        // Game.log: "Medical Bed: The bed has restored your health and reset your BDL. Use the Treatment tab..." (injuries stay).
-        HudNotification n when n.Text.StartsWith("Medical Bed:", StringComparison.Ordinal) && n.Text.Contains("restored your health", StringComparison.Ordinal)
-            => "Medical bed restored your health",
-        HudNotification n => n.Text.Replace('\n', ' '),
-        _ => null,
-    };
 
     private static string Elapsed(TimeSpan t)
     {

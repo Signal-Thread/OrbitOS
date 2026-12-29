@@ -59,9 +59,9 @@ public sealed partial class StarCitizenViewModel
         var jurisdiction = loc.Jurisdiction;
         if (_locationSeen)
         {
-            if (local.Id != _localId) AddTimelineOnce("location", at, "Arrived at " + local.Name, fromTelemetry: true);
+            if (local.Id != _localId) _timeline.AddOnce("location", at, "Arrived at " + local.Name, fromTelemetry: true);
             if (jurisdiction is not null && jurisdiction.Id != _jurisdictionId)
-                AddTimelineOnce("jurisdiction", at, "Entered " + jurisdiction.Name + " jurisdiction", fromTelemetry: true);
+                _timeline.AddOnce("jurisdiction", at, "Entered " + jurisdiction.Name + " jurisdiction", fromTelemetry: true);
         }
         _locationSeen = true;
         _localId = local.Id;

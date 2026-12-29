@@ -18,16 +18,16 @@ public sealed partial class StarCitizenViewModel
     {
         Crafting = new ScCraftingViewModel(
             new ScCraftingLookups(
-                (text, ct) => _runningDev ? ScSampleCrafting.Search(text) : Wiki.Value.SearchBlueprintsAsync(text, ct),
-                (id, ct) => _runningDev ? ScSampleCrafting.Recipe(id) : Wiki.Value.GetRecipeAsync(id, ct),
-                (key, ct) => _runningDev ? ScSampleCrafting.Source(key) : Wiki.Value.GetMaterialSourceAsync(key, ct),
-                (id, ct) => _runningDev ? ScSampleCrafting.Offers() : Wiki.Value.GetShopOffersAsync(id, ct),
-                ct => _runningDev ? ScSampleCrafting.TerminalPrices() : Uex.Value.GetAllCommodityPricesAsync(ct),
-                ct => _runningDev ? ScSampleCrafting.MarketPrices() : Uex.Value.GetMarketPricesAsync(ct)),
+                (text, ct) => OnSample ? ScSampleCrafting.Search(text) : Community.Wiki.SearchBlueprintsAsync(text, ct),
+                (id, ct) => OnSample ? ScSampleCrafting.Recipe(id) : Community.Wiki.GetRecipeAsync(id, ct),
+                (key, ct) => OnSample ? ScSampleCrafting.Source(key) : Community.Wiki.GetMaterialSourceAsync(key, ct),
+                (id, ct) => OnSample ? ScSampleCrafting.Offers() : Community.Wiki.GetShopOffersAsync(id, ct),
+                ct => OnSample ? ScSampleCrafting.TerminalPrices() : Community.Uex.GetAllCommodityPricesAsync(ct),
+                ct => OnSample ? ScSampleCrafting.MarketPrices() : Community.Uex.GetMarketPricesAsync(ct)),
             _lookups,
             choice =>
             {
-                if (_runningDev) return;
+                if (OnSample) return;
                 _settings().Crafting = choice;
                 saveSettings?.Invoke();
             },
@@ -40,7 +40,7 @@ public sealed partial class StarCitizenViewModel
     /// <summary>On start: the player's blueprint, or the sample one, with its materials.</summary>
     private void ShowCrafting()
     {
-        Crafting.Load(_runningDev ? ScSampleCrafting.Choice : _settings().Crafting);
+        Crafting.Load(OnSample ? ScSampleCrafting.Choice : _settings().Crafting);
         Crafting.LookUpAsync().Forget("Star Citizen: crafting");
     }
 

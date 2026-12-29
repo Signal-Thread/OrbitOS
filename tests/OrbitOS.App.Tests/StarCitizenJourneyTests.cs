@@ -507,6 +507,47 @@ public sealed class StarCitizenJourneyTests
         Assert.Contains("On foot  0 min  +50,000", h.Vm.ActivityEarningsLines);
     }
 
+    [Fact]
+    public void What_telemetry_reported_since_the_log_began_stays_when_that_log_is_read()
+    {
+        using var h = new Harness();
+        h.Send(OnFoot());
+        h.Send(OnFoot(), null, GameEvent.Types.GameEventType.ActorDead);
+        h.Now = T0.AddMinutes(10);
+        h.Send(OnFoot(), null, GameEvent.Types.GameEventType.ActorDead);
+        h.Vm.ApplyLogEvent(new LogStarted(T0.AddMinutes(5)));
+        h.Send(OnFoot());
+
+        Assert.StartsWith("1 deaths", h.Vm.Deaths, StringComparison.Ordinal);
+        Assert.Single(h.Vm.EventLines, l => l.EndsWith("Died", StringComparison.Ordinal));
+    }
+
+    private sealed class FakeStream(ScTelemetrySnapshot snapshot) : OrbitOS.App.Services.ITelemetryStream
+    {
+        public ScTelemetryStatus Status { get; set; } = ScTelemetryStatus.Connected;
+        public ScTelemetrySnapshot Snapshot => snapshot;
+        public string? LastError => null;
+        public Task RunAsync(CancellationToken ct) => Task.CompletedTask;
+    }
+
+    [Fact]
+    public void Every_tick_shows_how_the_feeds_are()
+    {
+        var settings = new OrbitOSSettings { UseCommunityData = false, GameLogPath = Path.Combine(Path.GetTempPath(), "no-such-Game.log") };
+        using var vm = new StarCitizenViewModel(() => settings);
+        var stream = new FakeStream(ScTelemetrySnapshot.Empty);
+        vm.Feeds.OpenTelemetry = _ => stream;
+        vm.Start();
+        vm.Refresh();
+        Assert.True(vm.TelemetryLive);
+        Assert.Equal("Telemetry: connected, waiting for you to spawn", vm.TelemetryStatus);
+
+        stream.Status = ScTelemetryStatus.NoPassphraseInGame;
+        vm.Refresh();
+        Assert.False(vm.TelemetryLive);
+        Assert.Contains("• " + OrbitOS.App.Resources.StarCitizenStrings.ProblemTelemetryOff, vm.AlertLines);
+    }
+
     private static readonly Guid Gold = Guid.NewGuid();
 
     private static CommodityTradeRequested Buy(DateTimeOffset at)
@@ -545,7 +586,7 @@ public sealed class StarCitizenJourneyTests
         using var h = new Harness();
         var last = h.Send(OnFoot("Lorville"));
         h.Vm.NotePlace(ScTelemetryStatus.Connecting, last);
-        h.Vm.ShowStatus(ScTelemetryStatus.Connecting, last);
+        h.Vm.ShowStatus(new(ScTelemetryStatus.Connecting, last));
         h.Now += TimeSpan.FromSeconds(1);
         // Connected again, but the client still holds the frame from before.
         h.Vm.NotePlace(ScTelemetryStatus.Connected, last);

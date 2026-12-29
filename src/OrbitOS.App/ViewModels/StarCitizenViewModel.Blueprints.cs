@@ -23,12 +23,12 @@ public sealed partial class StarCitizenViewModel
     {
         _saveSettings = saveSettings;
         Blueprints = new ScBlueprintsViewModel(
-            (text, ct) => _runningDev ? Task.FromResult<IReadOnlyList<ScBlueprint>?>(ScSampleBlueprints.Search(text)) : Wiki.Value.SearchBlueprintsAsync(text, ct),
-            (name, ct) => _runningDev ? Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(ScSampleBlueprints.MissionsFor(name)) : Wiki.Value.GetBlueprintMissionsAsync(name, ct),
+            (text, ct) => OnSample ? Task.FromResult<IReadOnlyList<ScBlueprint>?>(ScSampleBlueprints.Search(text)) : Community.Wiki.SearchBlueprintsAsync(text, ct),
+            (name, ct) => OnSample ? Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(ScSampleBlueprints.MissionsFor(name)) : Community.Wiki.GetBlueprintMissionsAsync(name, ct),
             _lookups,
             wanted =>
             {
-                if (_runningDev) return;
+                if (OnSample) return;
                 _settings().WantedBlueprints = [.. wanted];
                 saveSettings?.Invoke();
             },
@@ -38,24 +38,24 @@ public sealed partial class StarCitizenViewModel
 
     private void LoadBlueprints()
     {
-        _owned = _runningDev ? new OwnedBlueprints(ScSampleBlueprints.Owned(), () => { })
+        _owned = OnSample ? new OwnedBlueprints(ScSampleBlueprints.Owned(), () => { })
             : new OwnedBlueprints(_settings().OwnedBlueprints, () => _saveSettings?.Invoke());
         _owned.Changed += () => Crafting?.ShowHits();   // null while the cards are being made
-        Blueprints.Load(_runningDev ? ScSampleBlueprints.Wanted() : _settings().WantedBlueprints, _owned);
+        Blueprints.Load(OnSample ? ScSampleBlueprints.Wanted() : _settings().WantedBlueprints, _owned);
     }
 
     /// <summary>On start: the player's choice, or the sample one, with its missions.</summary>
     private void ShowBlueprints()
     {
         LoadBlueprints();
-        if (_runningDev)
+        if (OnSample)
             foreach (var name in ScSampleBlueprints.Seen()) Blueprints.NoteSeen(name);
         Blueprints.LoadMissionsAsync().Forget("Star Citizen: blueprint missions");
     }
 
     private void NoteBlueprint(GameLogEvent e)
     {
-        if (e is BlueprintReceived b && !(_log is { } log && SavedLogBlueprints.IsTestChannel(log.Path)))
+        if (e is BlueprintReceived b && !OnTestServer)
             _owned.Received([(b.Blueprint, b.Timestamp)]);
     }
 
@@ -81,11 +81,11 @@ public sealed partial class StarCitizenViewModel
             }
         }
 
-        var on = !_runningDev && _settings().WatchFabricatorScreen;
+        var on = !OnSample && _settings().WatchFabricatorScreen;
         if (!on && Fabricator.State != FabricatorWatch.Off) Blueprints.ClearSeen();
         Fabricator.Set(on);
         while (Fabricator.TryTake(out var name)) Blueprints.NoteSeen(name);
-        Blueprints.CanTurnOnReader = !_runningDev && !on && Fabricator.IsSupported;
+        Blueprints.CanTurnOnReader = !OnSample && !on && Fabricator.IsSupported;
         Blueprints.ReaderStatus = Fabricator.State switch
         {
             FabricatorWatch.Waiting => "Watching the screen for the fabricator",

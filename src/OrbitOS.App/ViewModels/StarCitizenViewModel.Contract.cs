@@ -88,10 +88,9 @@ public sealed partial class StarCitizenViewModel
     {
         var title = d.Title ?? "Tracked contract";
         var completed = new ContractUpdated(at, ContractChange.Completed, title, d.ContractId);
-        var kind = TimelineKind(completed);
-        var logHadIt = _timelineKinds.Any(k => k.Kind == kind && !k.FromTelemetry && (k.At - at).Duration() < SameMomentWindow);
-        if (!logHadIt) _earnings.Apply(completed); // the log line already gave the tracker this cause
-        AddTimelineOnce(kind, at, "Contract completed: " + title, fromTelemetry: true);
+        var kind = ScTimeline.KindOf(completed)!;
+        if (!_timeline.LogReported(kind, at)) _earnings.Apply(completed); // the log line already gave the tracker this cause
+        _timeline.AddOnce(kind, at, "Contract completed: " + title, fromTelemetry: true);
         _payoutTitle = title;
         _payoutNotedAt = at;
     }

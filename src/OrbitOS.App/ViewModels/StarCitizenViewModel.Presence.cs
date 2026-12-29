@@ -11,5 +11,5 @@ public sealed partial class StarCitizenViewModel
     internal StarCitizenSession PresenceSession => _session;
 
     /// <summary>The latest telemetry snapshot while the stream is live (as of the last <see cref="Refresh"/>), else null.</summary>
-    internal ScTelemetrySnapshot? PresenceTelemetry => TelemetryLive && _telemetry is { } t ? t.Snapshot : null;
+    internal ScTelemetrySnapshot? PresenceTelemetry => TelemetryLive ? _feeds.LiveSnapshot : null;
 }

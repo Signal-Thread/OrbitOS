@@ -127,6 +127,28 @@ public sealed class SettingsWindowUiTests(HeadlessUi ui)
         Assert.Equal("stored-token", app.Vault.Values["uex-app-token"]);
     });
 
+    [Fact]
+    public Task A_damaged_copy_with_keys_is_pointed_out_and_can_be_deleted() => ui.Run(() =>
+    {
+        using var app = new UiApp();
+        var copy = app.Boot.Store.Path + ".corrupt-1";
+        File.WriteAllText(copy, "{\"TelemetryPassphrase\":\"made-up\",");
+        app.Boot.Save();
+        app.LoadSecrets();
+        var window = new SettingsWindow(app.Boot, app.Main).Open(400, 720);
+        var notice = window.FindControl<TextBlock>("SecretsNotice")!;
+        Assert.Contains("damaged copy", notice.Text);
+        AssertInWidth(notice, window);
+        var delete = ActionButton(window, "Delete the old copy");
+        AssertInWidth(delete, window);
+
+        delete.Focus(NavigationMethod.Tab);
+        window.Press(PhysicalKey.Enter);
+        Assert.True(SpinWait.SpinUntil(() => { UiWindowExtensions.Settle(); return !notice.IsEffectivelyVisible; }, TimeSpan.FromSeconds(30)));
+        Assert.False(File.Exists(copy));
+        window.Close();
+    });
+
     private static Button ActionButton(Window window, string content)
         => window.Shown<Button>().Single(b => b is not ToggleButton && content.Equals(b.Content));
 

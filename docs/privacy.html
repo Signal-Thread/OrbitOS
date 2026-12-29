@@ -44,7 +44,7 @@
   <p>A telemetry passphrase or UEX keys you paste in are kept in your computer's own credential store: the Windows Credential
   Manager, or the keyring on Linux. On a computer without one they are in an unencrypted file, <code>secrets.json</code>, that
   only your user account can read. Settings says which it is. Emptying a box in Settings and saving deletes that key. Keys that
-  an older version of OrbitOS kept in the settings file are moved, and removed from its backup. Copies that other programs made
+  an older version of OrbitOS kept in the settings file are moved, and removed from its backup. A damaged copy that may hold a key stays until you enter the key again, remove it or delete the copy in Settings, which tells you about it. Copies that other programs made
   of that file, such as a computer backup, are out of OrbitOS's reach: if one worries you, replace the key on UEX.</p>
   <p>Settings (including your list of owned blueprints), logs and downloaded updates are kept in OrbitOS's own folder:
   <code>%LOCALAPPDATA%\OrbitOS</code> on Windows, or the standard per-user data folders on Linux. The Windows uninstaller offers

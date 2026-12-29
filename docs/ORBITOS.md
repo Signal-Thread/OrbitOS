@@ -92,7 +92,8 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
 - A pasted passphrase and your UEX keys are kept in the Windows Credential Manager or your Linux keyring. Without
   one, they are in an unencrypted file (`secrets.json`) that only your user account can read; Settings says which.
   Emptying a box in Settings and saving deletes that key. Keys an older version kept in `settings.json` are moved at the
-  next start, and removed from the copies OrbitOS made of that file. Backups made by other programs are out of its
+  next start, and removed from the copies OrbitOS made of that file. A damaged copy may hold the only readable key, so it
+  stays until you enter or remove that key, or press **Delete the old copy** in Settings, which tells you about it. Backups made by other programs are out of its
   reach: replace the key on UEX if one worries you. An older OrbitOS does not find the moved keys.
 - Settings stay in your settings file on this PC. OrbitOS keeps no
   telemetry history on disk (its own log records errors only) and runs no server that receives game data, so

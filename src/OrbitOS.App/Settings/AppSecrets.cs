@@ -50,8 +50,17 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
     // and a removal that failed has to be tried again.
     private readonly Dictionary<string, string?> _stored = [];
     private readonly Dictionary<string, SecretOutcome> _problems = [];
+    // The player removed or replaced these since the start, so an old copy of them is of no use.
+    private readonly HashSet<string> _givenUp = [];
+    // Removed by the player, though the store may still have them: reading the store again must not bring them back.
+    private readonly HashSet<string> _removed = [];
     private string[] _backupChoice = [];
+    private bool _conflict;
     private bool _cleanUp;
+    private StaleCopyCleanup _oldCopies = StaleCopyCleanup.Clean;
+
+    // The store is asked for one thing at a time: each step relies on what the one before it found.
+    private readonly SemaphoreSlim _turn = new(1, 1);
 
     /// <summary>The store was asked at least once. Until then the live settings hold no secret.</summary>
     public bool IsLoaded { get; private set; }
@@ -63,10 +72,17 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
     public bool IsEncrypted { get; private set; } = true;
 
     /// <summary>
-    /// The settings file was damaged and its backup still held keys, which may be old ones. The player has to say whether
-    /// to use them (<see cref="ResolveBackupAsync"/>); until then no setting can be saved.
+    /// The settings file was damaged and its backup still held keys, which may be old ones, or the file holds other keys
+    /// than the store (<see cref="FileDiffersFromStore"/>). The player has to say whether to use them
+    /// (<see cref="ResolveBackupAsync"/>); until then no setting can be saved.
     /// </summary>
     public bool NeedsBackupChoice => _backupChoice.Length > 0;
+
+    /// <summary>The choice is between the keys in the settings file and the stored ones, not about a backup.</summary>
+    public bool FileDiffersFromStore => NeedsBackupChoice && _conflict;
+
+    /// <summary>A damaged copy of the settings file is still there and may hold a key nobody stored since (<see cref="DeleteOldCopiesAsync"/>).</summary>
+    public bool OldCopyMayHoldKeys => _oldCopies == StaleCopyCleanup.Incomplete;
 
     /// <summary>Why some secret can't be read or moved out of the settings file; <see cref="SecretOutcome.Ok"/> when all is well.</summary>
     public SecretOutcome Problem => _problems.Values.FirstOrDefault();
@@ -76,11 +92,17 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
     {
         get
         {
+            if (FileDiffersFromStore)
+                return $"The settings file holds {Labels(_backupChoice)}, but others are stored in {Storage}. An older settings file was put back, or an older version of OrbitOS saved newer keys. "
+                    + "Use the ones in the settings file, or keep the stored ones? Until you choose, no setting can be saved.";
             if (NeedsBackupChoice)
                 return $"The settings file was damaged, so OrbitOS uses its backup. That still holds {Labels(_backupChoice)}, maybe not the latest. "
                     + "Use them, or forget them and enter them again? Until you choose, no setting can be saved."
                     + (Problem is SecretOutcome.Ok or SecretOutcome.Failed ? "" : " " + Explain(Problem));
-            if (Problem == SecretOutcome.Ok) return "";
+            if (Problem == SecretOutcome.Ok)
+                return OldCopyMayHoldKeys
+                    ? "An old, damaged copy of the settings file may still hold your passphrase or keys as readable text. OrbitOS kept it in case you need them. It is next to the settings file, with \"corrupt\" in its name."
+                    : "";
             var inFile = Slots.Where(s => _problems.ContainsKey(s.Name) && _stored.ContainsKey(s.Name)).Select(s => s.Name).ToArray();
             return Explain(Problem) + (inFile.Length > 0
                 ? $" For now {Labels(inFile)} stay readable in the settings file."
@@ -100,21 +122,33 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
     /// <summary>Deletes a damaged key file, which the player agreed to, and reads again. False: it is not damaged, or could not be deleted.</summary>
     public async Task<bool> ResetDamagedFileAsync()
     {
-        var done = await Task.Run(vault.ResetDamagedFile) == SecretOutcome.Ok;
+        var done = false;
+        await InTurnAsync(async () => done = await Task.Run(vault.ResetDamagedFile) == SecretOutcome.Ok);
         await LoadAsync();
         return done;
     }
 
     /// <summary>The player's answer to <see cref="NeedsBackupChoice"/>.</summary>
-    /// <param name="use">Use the keys in the backup, unless the store has others. False: forget them.</param>
-    public async Task ResolveBackupAsync(bool use)
+    /// <param name="use">
+    /// Use the keys in the file: from a backup unless the store has others, and instead of the stored ones when
+    /// <see cref="FileDiffersFromStore"/>. False: forget them.
+    /// </param>
+    public Task ResolveBackupAsync(bool use) => InTurnAsync(async () =>
     {
         if (!NeedsBackupChoice) return;
         // From the disk again: the live settings no longer hold what the choice is about.
-        await FetchAsync(file.Load, use ? BackupSecretRecovery.RestoreWhenAbsent : BackupSecretRecovery.DiscardWhenAbsent, mayPrompt: true);
+        await FetchAsync(file.Load, mayPrompt: true, use ? BackupSecretRecovery.RestoreWhenAbsent : BackupSecretRecovery.DiscardWhenAbsent,
+            use ? SecretConflictChoice.UseFile : SecretConflictChoice.KeepStored);
         // Nothing could be saved until now, so what changed since the start is only in memory.
         if (!NeedsBackupChoice) file.Save(live);
-    }
+    });
+
+    /// <summary>Deletes the damaged copies of the settings file, which the player agreed to (<see cref="OldCopyMayHoldKeys"/>).</summary>
+    public Task DeleteOldCopiesAsync() => InTurnAsync(async () =>
+    {
+        _oldCopies = await Task.Run(() => file.ScrubStaleCopies(Paths, Paths));
+        Changed?.Invoke();
+    });
 
     /// <summary>
     /// Stores the secrets <paramref name="draft"/> changes and removes the ones it empties. Only for something the
@@ -125,45 +159,73 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
     /// <param name="allowUnencrypted">The player agreed to a plain file, after <see cref="SecretOutcome.WouldBeUnencrypted"/>.</param>
     public async Task<SecretOutcome> TryStoreAsync(SettingsDraft draft, bool allowUnencrypted)
     {
+        // Decided now, not when it is this one's turn: a key that is only being unlocked is no key the player removed.
         var changed = Slots.Where(s => s.Wanted(draft) != _stored.GetValueOrDefault(s.Name)).ToArray();
-        foreach (var slot in changed)
+        foreach (var slot in Slots)
         {
-            var wanted = slot.Wanted(draft);
-            var outcome = await Task.Run(() => wanted is null ? vault.TryDelete(slot.Name, mayPrompt: true)
-                : vault.TryWrite(slot.Name, wanted, mayPrompt: true, allowUnencrypted));
-            if (outcome != SecretOutcome.Ok) return outcome;
-            Settle(slot, wanted);
+            if (slot.Wanted(draft) is not null) _removed.Remove(slot.Name);
+            else if (changed.Contains(slot)) _removed.Add(slot.Name);
         }
-        if (changed.Length > 0) await DescribeAsync();
-        return SecretOutcome.Ok;
+        if (changed.Length == 0) return SecretOutcome.Ok;
+
+        var outcome = SecretOutcome.Ok;
+        await InTurnAsync(async () =>
+        {
+            foreach (var slot in changed)
+            {
+                var wanted = slot.Wanted(draft);
+                outcome = await Task.Run(() => wanted is null ? vault.TryDelete(slot.Name, mayPrompt: true)
+                    : vault.TryWrite(slot.Name, wanted, mayPrompt: true, allowUnencrypted));
+                if (outcome != SecretOutcome.Ok) return;
+                Settle(slot, wanted);
+                _removed.Remove(slot.Name);
+                _givenUp.Add(slot.Name);
+                _cleanUp |= OldCopyMayHoldKeys;
+            }
+            await DescribeAsync();
+        });
+        return outcome;
     }
 
     /// <summary>Call after the settings file was written: removes what <see cref="TryStoreAsync"/> replaced from the old copies beside it.</summary>
     public void CleanUpOldCopies()
     {
         if (!_cleanUp) return;
-        _cleanUp = file.ScrubStaleCopies([.. InFile.Select(s => s.JsonPath)]) != StaleCopyCleanup.Clean;
+        _oldCopies = file.ScrubStaleCopies(Paths,
+            [.. Slots.Where(s => _givenUp.Contains(s.Name) || _stored.GetValueOrDefault(s.Name) is not null).Select(s => s.InFile.JsonPath)]);
+        _cleanUp = _oldCopies == StaleCopyCleanup.NotMigrated;
     }
 
-    private Task LoadAsync(bool mayPrompt) => NeedsBackupChoice && !mayPrompt ? Task.CompletedTask
-        : FetchAsync(Copy, BackupSecretRecovery.RequireDecision, mayPrompt);
+    private static string[] Paths => [.. InFile.Select(s => s.JsonPath)];
+
+    private async Task InTurnAsync(Func<Task> step)
+    {
+        await _turn.WaitAsync();
+        try { await step(); }
+        finally { _turn.Release(); }
+    }
+
+    private Task LoadAsync(bool mayPrompt) => InTurnAsync(() => NeedsBackupChoice && !mayPrompt ? Task.CompletedTask : FetchAsync(Copy, mayPrompt));
 
     private OrbitOSSettings Copy() => JsonSerializer.Deserialize<OrbitOSSettings>(JsonSerializer.SerializeToUtf8Bytes(live))!;
 
     /// <param name="source">The settings to move the secrets out of; called on the UI thread.</param>
-    private async Task FetchAsync(Func<OrbitOSSettings> source, BackupSecretRecovery recovery, bool mayPrompt)
+    private async Task FetchAsync(Func<OrbitOSSettings> source, bool mayPrompt,
+        BackupSecretRecovery recovery = BackupSecretRecovery.RequireDecision, SecretConflictChoice conflicts = SecretConflictChoice.RequireDecision)
     {
         var from = source();
         var (migration, read) = await Task.Run(() =>
         {
-            // Unlock first, on its own: the migration holds up every save while it runs. One refusal is enough.
+            // Unlock first, on its own: one refusal is enough.
             foreach (var slot in mayPrompt ? Slots : [])
                 if (vault.Read(slot.Name, mayPrompt: true).Status == SecretReadStatus.Unavailable) break;
-            var moved = file.MigrateSecrets(from, vault, InFile, backupRecovery: recovery);
+            var moved = file.MigrateSecrets(from, vault, InFile, backupRecovery: recovery, conflicts: conflicts);
             return (moved, Slots.ToDictionary(s => s.Name, s => vault.Read(s.Name)));
         });
 
         _backupChoice = [.. migration.RecoveryRequired];
+        _conflict = migration.Conflicts.Count > 0;
+        _oldCopies = migration.StaleCopies;
         var rewrite = false;
         foreach (var slot in Slots)
         {
@@ -185,7 +247,8 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
             }
         }
         if (NeedsBackupChoice)
-            Failures.Prompt(BackupArea, "The settings file was damaged and its backup holds older keys. Open Settings to say whether to use them. Until then no setting can be saved.");
+            Failures.Prompt(BackupArea, (_conflict ? "The settings file holds other keys than the ones stored on this computer. " : "The settings file was damaged and its backup holds older keys. ")
+                + "Open Settings to say whether to use them. Until then no setting can be saved.");
         else
         {
             UserPrompts.Clear(BackupArea);
@@ -207,7 +270,7 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
             _cleanUp = true;
         }
         slot.SetUnreadable(live, false);
-        if (apply) slot.Set(live, value);
+        if (apply) slot.Set(live, _removed.Contains(slot.Name) ? null : value);
     }
 
     private void Fail(Slot slot, SecretOutcome why)

@@ -234,6 +234,17 @@ public sealed record SettingsDraft
     };
 
     /// <summary>
+    /// This draft with the passphrase and the UEX keys it lacks taken from <paramref name="other"/>, except those that
+    /// <paramref name="unlessIn"/> has: they were there to be seen, so the player removed them.
+    /// </summary>
+    public SettingsDraft WithMissingSecretsFrom(SettingsDraft other, SettingsDraft? unlessIn = null) => this with
+    {
+        TelemetryPassphrase = TelemetryPassphrase ?? (unlessIn?.TelemetryPassphrase is null ? other.TelemetryPassphrase : null),
+        UexAppToken = UexAppToken ?? (unlessIn?.UexAppToken is null ? other.UexAppToken : null),
+        UexSecretKey = UexSecretKey ?? (unlessIn?.UexSecretKey is null ? other.UexSecretKey : null),
+    };
+
+    /// <summary>
     /// The answer an unticked or ticked consent box gives. Left unticked by a player who was never asked
     /// (<paramref name="saved"/> is null), it is not a refusal: they are still to be asked.
     /// </summary>

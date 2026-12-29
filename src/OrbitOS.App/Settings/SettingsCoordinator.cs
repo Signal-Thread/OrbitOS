@@ -47,14 +47,28 @@ public readonly record struct SettingsApplied(bool Saved, SecretOutcome Secrets)
 /// <param name="usage">Counts the features switched on or off.</param>
 internal sealed class SettingsCoordinator(OrbitOSSettings live, Func<OrbitOSSettings, bool> trySave, ISettingsEffects effects, UsageStats usage)
 {
+    /// <summary>A draft whose secrets are being stored, or which waits for its turn.</summary>
+    private sealed class Change(SettingsDraft draft, SettingsDraft known)
+    {
+        /// <summary>The settings wanted, without what the player took back since.</summary>
+        public SettingsDraft Draft { get; set; } = draft;
+
+        /// <summary>The secrets the player could see when making the draft. One that is null in both was not removed: it may just be unreadable.</summary>
+        public SettingsDraft Known { get; } = known;
+    }
+
+    private readonly List<Change> _changes = [];   // oldest first
+    private Task _last = Task.CompletedTask;
+
     /// <summary>Applies and saves <paramref name="draft"/>. False: it was not saved, and only its opt-outs are in effect.</summary>
     /// <param name="draft">The settings wanted.</param>
     /// <param name="countToggles">Count the features it switches in the usage statistics, as the Settings dialog does.</param>
     /// <remarks>The passphrase and the UEX keys are not in the file: a draft that may change them goes to <see cref="TryApplyAsync"/>.</remarks>
     public bool TryApply(SettingsDraft draft, bool countToggles)
     {
-        var (before, optOuts) = StopWhatIsTakenBack(draft);
-        return Finish(before, optOuts, draft, countToggles, mayWrite: true);
+        var before = SettingsDraft.From(live);
+        StopWhatIsTakenBack(before, draft, known: before);
+        return Finish(before, draft, countToggles, mayWrite: true);
     }
 
     /// <summary>
@@ -62,29 +76,56 @@ internal sealed class SettingsCoordinator(OrbitOSSettings live, Func<OrbitOSSett
     /// secrets are stored, and the file is only written once they all are. A secret that was stored stays stored when a
     /// later step fails; applying the draft again does the rest.
     /// </summary>
+    /// <remarks>
+    /// Storing can take as long as the player needs to unlock a keyring. A draft given meanwhile stops what it takes back
+    /// at once, also in the drafts before it, and has its turn after them. Only the newest of those waiting is stored.
+    /// </remarks>
     /// <param name="draft">The settings wanted.</param>
     /// <param name="countToggles">As in <see cref="TryApply"/>.</param>
     /// <param name="storeSecrets">Stores the secrets of the draft.</param>
-    public async Task<SettingsApplied> TryApplyAsync(SettingsDraft draft, bool countToggles, Func<SettingsDraft, Task<SecretOutcome>> storeSecrets)
-    {
-        var (before, optOuts) = StopWhatIsTakenBack(draft);
-        var secrets = await storeSecrets(draft);
-        return new(Finish(before, optOuts, draft, countToggles, mayWrite: secrets == SecretOutcome.Ok), secrets);
-    }
-
-    private (SettingsDraft Before, SettingsDraft OptOuts) StopWhatIsTakenBack(SettingsDraft draft)
+    public Task<SettingsApplied> TryApplyAsync(SettingsDraft draft, bool countToggles, Func<SettingsDraft, Task<SecretOutcome>> storeSecrets)
     {
         var before = SettingsDraft.From(live);
+        var known = _changes.LastOrDefault() is { } last ? before.WithMissingSecretsFrom(last.Draft).WithMissingSecretsFrom(last.Known) : before;
+        StopWhatIsTakenBack(before, draft, known);
+        var change = new Change(draft, known);
+        _changes.Add(change);
+        var apply = ApplyInTurnAsync(_last, before, change, countToggles, storeSecrets);
+        _last = apply;
+        return apply;
+    }
+
+    private async Task<SettingsApplied> ApplyInTurnAsync(Task previous, SettingsDraft before, Change change, bool countToggles,
+        Func<SettingsDraft, Task<SecretOutcome>> storeSecrets)
+    {
+        try
+        {
+            // Whoever gave the previous draft hears how it ended.
+            await previous.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            if (change != _changes[^1]) return new(Finish(before, change.Draft, countToggles, mayWrite: false), SecretOutcome.Ok);
+            var secrets = await storeSecrets(Wanted());
+            return new(Finish(before, Wanted(), countToggles, mayWrite: secrets == SecretOutcome.Ok), secrets);
+        }
+        finally { _changes.Remove(change); }
+
+        // A secret the player could not see and left empty is whatever it is by now.
+        SettingsDraft Wanted() => change.Draft.WithMissingSecretsFrom(SettingsDraft.From(live), unlessIn: change.Known);
+    }
+
+    private void StopWhatIsTakenBack(SettingsDraft before, SettingsDraft draft, SettingsDraft known)
+    {
+        // Not undone by a draft that is still on its way either.
+        foreach (var change in _changes)
+            change.Draft = draft.OptOutsFrom(change.Draft).WithMissingSecretsFrom(change.Draft, unlessIn: known);
         var optOuts = draft.OptOutsFrom(before);
         Commit(before, optOuts);
         if (optOuts != before) effects.OptedOut();
-        return (before, optOuts);
     }
 
-    private bool Finish(SettingsDraft before, SettingsDraft optOuts, SettingsDraft draft, bool countToggles, bool mayWrite)
+    private bool Finish(SettingsDraft before, SettingsDraft draft, bool countToggles, bool mayWrite)
     {
         var saved = mayWrite && TrySaveWith(draft);
-        if (saved) Commit(optOuts, draft);
+        if (saved) Commit(SettingsDraft.From(live), draft);
         CountFeatures(before, countToggles);
         return saved;
     }

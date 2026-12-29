@@ -125,6 +125,7 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
             SearchStatus = found is null ? "The Star Citizen Wiki did not answer; try again later."
                 : found.Count == 0 ? $"No blueprint is called “{text}”."
                 : Hits.Count == 0 ? "You already chose every match."
+                : found.Count >= ScWikiClient.MaxBlueprints ? $"Only the first {ScWikiClient.MaxBlueprints} matches are shown. Type more of the name to narrow it down."
                 : "";
         }
         finally { if (generation == _generation) Searching = false; }
@@ -221,7 +222,7 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
     private void Show()
     {
         OnPropertyChanged(nameof(Summary));
-        foreach (var w in Wanted) w.Note = _missions.TryGetValue(w.Name, out var known) && known.Count == 0 ? "The Wiki knows no mission for it." : "";
+        foreach (var w in Wanted) w.Note = _missions.TryGetValue(w.Name, out var known) && known.Count == 0 ? "The Wiki knows no released mission for it." : "";
 
         var open = Wanted.Where(w => !w.Have).Select(w => w.Name).ToList();
         var notLoaded = Wanted.Any(w => !_missions.ContainsKey(w.Name));
@@ -235,7 +236,7 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
             : _loading > 0 ? "Looking up missions…"
             : notLoaded ? _blocked() ?? "The Star Citizen Wiki did not answer for every blueprint."
             : open.Count == 0 ? "You have every blueprint you chose."
-            : Givers.Count == 0 ? "The Wiki knows no mission for these."
+            : Givers.Count == 0 ? "The Wiki knows no released mission for these."
             : "";
     }
 

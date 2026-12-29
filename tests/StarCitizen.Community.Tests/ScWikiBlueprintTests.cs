@@ -28,13 +28,15 @@ public class ScWikiBlueprintTests
             {"data":[
               {"uuid":"2","output_name":"Parallax Rifle Battery (80 Cap)","unlocking_missions_count":46,"is_available_by_default":false,"output":{"type_label":"Magazine"}},
               {"uuid":"1","output_name":"Parallax Energy Assault Rifle","unlocking_missions_count":10,"is_available_by_default":false,"output":null},
+              {"uuid":"4","output_name":"A Parallax without missions","unlocking_missions_count":0},
               {"uuid":"3","output_name":null}, 7]}
             """));
 
         var found = await client.SearchBlueprintsAsync(" Para & llax ", TestContext.Current.CancellationToken);
 
-        Assert.Equal([new("1", "Parallax Energy Assault Rifle", null, 10, false), new("2", "Parallax Rifle Battery (80 Cap)", "Magazine", 46, false)], found);
-        Assert.Equal("https://api.star-citizen.wiki/api/blueprints?filter%5Bquery%5D=Para%20%26%20llax&page%5Bsize%5D=50", handler.Requests.Single().RequestUri!.AbsoluteUri);
+        Assert.Equal([new("1", "Parallax Energy Assault Rifle", null, 10, false), new("2", "Parallax Rifle Battery (80 Cap)", "Magazine", 46, false),
+            new("4", "A Parallax without missions", null, 0, false)], found);
+        Assert.Equal("https://api.star-citizen.wiki/api/blueprints?filter%5Bquery%5D=Para%20%26%20llax&page%5Bsize%5D=50&sort=-unlocking_missions_count", handler.Requests.Single().RequestUri!.AbsoluteUri);
         await client.SearchBlueprintsAsync("Para & llax", TestContext.Current.CancellationToken);
         Assert.Single(handler.Requests);   // cached
     }

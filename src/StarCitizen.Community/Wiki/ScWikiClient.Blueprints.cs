@@ -9,11 +9,14 @@ namespace StarCitizen.Community.Wiki;
 // GET /api/missions?filter[blueprint_name]= (exact name match).
 public sealed partial class ScWikiClient
 {
+    /// <summary>The most blueprints one search returns.</summary>
+    public const int MaxBlueprints = 50;
+
     private const int MissionPageSize = 200, MaxMissionPages = 5;
 
     /// <summary>
-    /// Blueprints whose crafted item's name contains <paramref name="text"/>, at most 50, by name. Null when the service
-    /// could not be reached.
+    /// Blueprints whose crafted item's name contains <paramref name="text"/>: those a mission rewards first, then by
+    /// name. At most <see cref="MaxBlueprints"/>, the ones with most missions. Null when the service could not be reached.
     /// </summary>
     /// <exception cref="OperationCanceledException">Only when <paramref name="ct"/> itself is cancelled.</exception>
     public async Task<IReadOnlyList<ScBlueprint>?> SearchBlueprintsAsync(string text, CancellationToken ct = default)
@@ -21,9 +24,9 @@ public sealed partial class ScWikiClient
         var query = text?.Trim();
         if (string.IsNullOrEmpty(query) || query.Length > 100) return [];
         if (_blueprints.TryGet(query, out var cached)) return cached;
-        if (await GetDataAsync($"api/blueprints?{Param("filter[query]", query)}&{Param("page[size]", "50")}", ct).ConfigureAwait(false) is not { } page) return null;
+        if (await GetDataAsync($"api/blueprints?{Param("filter[query]", query)}&{Param("page[size]", $"{MaxBlueprints}")}&sort=-unlocking_missions_count", ct).ConfigureAwait(false) is not { } page) return null;
         IReadOnlyList<ScBlueprint> found = page.Items.Select(ParseBlueprint).OfType<ScBlueprint>()
-            .OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            .OrderBy(b => b.MissionCount == 0).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
         _blueprints.Set(query, found);
         return found;
     }

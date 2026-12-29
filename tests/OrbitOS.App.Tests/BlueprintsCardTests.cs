@@ -142,6 +142,16 @@ public sealed class BlueprintsCardTests
     }
 
     [Fact]
+    public async Task A_search_that_was_cut_off_says_so()
+    {
+        var found = Enumerable.Range(0, ScWikiClient.MaxBlueprints).Select(i => new ScBlueprint("" + i, "B" + i, null, 1, false)).ToList();
+        var vm = new ScBlueprintsViewModel(_ => Task.FromResult<IReadOnlyList<ScBlueprint>?>(found), _ => Task.FromResult<IReadOnlyList<ScBlueprintMission>?>([]),
+            () => null, _ => { }, _ => false) { Query = "arms" };
+        await vm.SearchCommand.ExecuteAsync(null);
+        Assert.StartsWith("Only the first 50 matches", vm.SearchStatus);
+    }
+
+    [Fact]
     public async Task Long_lists_are_short_until_asked_for()
     {
         var many = Enumerable.Range(0, 8).Select(i => Mission("M" + i, "Foxwell", "Stanton", i, 5, "Arms")).ToList();

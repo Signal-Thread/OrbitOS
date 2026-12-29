@@ -28,7 +28,7 @@ and `app/Http/Resources/Game/Vehicle/VehicleResource.php`, read December 2026):
   `{"data": [...], "links": ..., "meta": ...}`. Used when the show route returns 404. If the input looks like a
   class name, a display-name guess (`DRAK_Cutlass_Black` → `Cutlass Black`) is searched too.
 
-- `GET /api/blueprints?filter[query]=...&page[size]=50`: partial match on the crafted item's name.
+- `GET /api/blueprints?filter[query]=...&page[size]=50&sort=-unlocking_missions_count`: partial match on the crafted item's name.
 - `GET /api/missions?filter[blueprint_name]=...&page[size]=200`: exact match on the crafted item's name. In a mission's
   `blueprints[]`, `uuid` is the item's, not the blueprint's, so blueprints are matched by name. The Wiki also gives a
   `chance` per blueprint, but it is 1 for every item of a pool of several, so it is not read.

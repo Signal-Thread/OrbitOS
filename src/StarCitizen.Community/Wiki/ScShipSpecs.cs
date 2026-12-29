@@ -67,4 +67,8 @@ public sealed record ScShipSpecs(
     public int? GunCount { get; init; }
     /// <summary>Stock missiles carried (<c>weapon_snapshot.missile_count</c>, else <c>missiles.count</c>).</summary>
     public int? MissileCount { get; init; }
+    /// <summary>The cargo grids (<c>cargo_grids</c>); empty when the vehicle has none.</summary>
+    public IReadOnlyList<ScCargoGrid> CargoGrids { get; init; } = [];
+    /// <summary>Whether every grid's size comes to the SCU the API gives for it. When false, <see cref="CargoGrids"/> may hold more or less than the game allows.</summary>
+    public bool CargoGridsAgree { get; init; } = true;
 }

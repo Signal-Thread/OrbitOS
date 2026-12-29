@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:OrbitOS.App.ViewModels"
+             x:Class="OrbitOS.App.Views.Cards.PerformanceCardView"
+             x:DataType="vm:ScPerformanceCard">
+  <StackPanel>
+    <TextBlock Classes="label" Text="{Binding Sc.DebugHint}" TextWrapping="Wrap" Margin="0,0,0,8"
+               IsVisible="{Binding Sc.DebugHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+      <TextBlock Grid.Row="0" Classes="label" Text="Shard" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="0" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.SessionShard}" />
+      <TextBlock Grid.Row="1" Classes="label" Text="Ping" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="1" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.Ping}" />
+      <TextBlock Grid.Row="2" Classes="label" Text="Packet loss" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="2" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.PacketLoss}" />
+      <TextBlock Grid.Row="3" Classes="label" Text="Server" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="3" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.ServerFps}" />
+    </Grid>
+    <TextBlock Classes="scvalue" Text="{Binding Sc.ServerHint}" Foreground="{StaticResource Warning}" Margin="0,4,0,0"
+               IsVisible="{Binding Sc.ServerHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6" Margin="0,8,0,0"
+          IsVisible="{Binding Sc.HasDebugInfo}">
+      <TextBlock Grid.Row="0" Classes="label" Text="Client" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="0" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.ClientFps}" />
+      <TextBlock Grid.Row="1" Classes="label" Text="Frame time" VerticalAlignment="Center" />
+      <StackPanel Grid.Row="1" Grid.Column="1">
+        <TextBlock Classes="scvalue" Text="{Binding Sc.FrameTime}" />
+        <TextBlock Classes="label" Text="{Binding Sc.FrameTimeSparkline}" AutomationProperties.Name="Frame time, last minute" />
+      </StackPanel>
+      <TextBlock Grid.Row="2" Classes="label" Text="GPU" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="2" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.GpuTime}" />
+      <TextBlock Grid.Row="3" Classes="label" Text="VRAM" VerticalAlignment="Center" />
+      <StackPanel Grid.Row="3" Grid.Column="1" Spacing="2">
+        <TextBlock Classes="scvalue" Text="{Binding Sc.Vram}" />
+        <ProgressBar Classes="scBar" Minimum="0" Maximum="1" Value="{Binding Sc.VramFraction}"
+                     IsVisible="{Binding Sc.HasVram}" AutomationProperties.Name="Video memory used" />
+      </StackPanel>
+    </Grid>
+    <CheckBox Content="Show ping and server FPS on the overlay" Margin="0,10,0,0"
+              IsChecked="{Binding Sc.OverlayShowsNetwork}" />
+  </StackPanel>
+</UserControl>

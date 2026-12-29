@@ -15,7 +15,7 @@ public static class FeatureStates
         ["online_lookups"] = s.UseCommunityData,
         ["uex_trade_log"] = s.UexTradeLog.Enabled,
         ["discord_presence"] = s.Discord.Enabled,
-        ["discord_show_location"] = s.Discord.ShowLocation,
+        ["discord_show_location"] = s.Discord.LocationDetail != DiscordLocationDetail.Off, // any place at all; not which level was picked
         ["discord_show_handle"] = s.Discord.ShowHandle,
         ["overlay"] = s.Overlay.Enabled,
         ["overlay_only_when_game_focused"] = s.Overlay.OnlyWhenGameFocused,

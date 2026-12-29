@@ -68,7 +68,7 @@ public partial class SettingsWindow : Window
         UexKeyBox.Text = s.UexTradeLog.SecretKey;
 
         DiscordToggle.IsChecked = s.Discord.Enabled;
-        DiscordLocationToggle.IsChecked = s.Discord.ShowLocation;
+        DiscordLocationBox.SelectedIndex = (int)s.Discord.LocationDetail;
         DiscordHandleToggle.IsChecked = s.Discord.ShowHandle;
         UpdateDiscordPrivacyEnabled();
 
@@ -155,7 +155,7 @@ public partial class SettingsWindow : Window
         // An opt-in to send data is never kept alive behind a disabled checkbox: the privacy choices only
         // matter while Discord is on, and are saved as they are shown.
         DiscordEnabled = DiscordToggle.IsChecked == true,
-        DiscordShowLocation = DiscordLocationToggle.IsChecked == true,
+        DiscordLocationDetail = (DiscordLocationDetail)DiscordLocationBox.SelectedIndex,
         DiscordShowHandle = DiscordHandleToggle.IsChecked == true,
         OverlayEnabled = OverlayToggle.IsChecked == true,
         OverlayOnlyWhenGameFocused = OverlayGameOnlyToggle.IsChecked == true,
@@ -200,7 +200,7 @@ public partial class SettingsWindow : Window
     private void UpdateDiscordPrivacyEnabled()
     {
         var enabled = DiscordToggle.IsChecked == true;
-        DiscordLocationToggle.IsEnabled = enabled;
+        DiscordLocationBox.IsEnabled = enabled;
         DiscordHandleToggle.IsEnabled = enabled;
     }
 

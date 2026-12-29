@@ -52,10 +52,21 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   not sure about is sent only when you press Send to UEX.
 - **Phonon voices**: downloaded once from GitHub and Hugging Face when you ask, then they run on your PC and send
   nothing.
-- **Discord presence** (opt-in, default off): the ship, flying / landed / on foot / in quantum, party size and
-  session start; the location, jurisdiction and quantum destination only with *Include location,
-  jurisdiction and quantum destination*; your RSI handle (as a profile link) and vehicle name only with
-  *Include your RSI handle*. Never your aUEC balance.
+- **Discord presence** (opt-in, default off): the ship, flying / docked / landed / on foot / in quantum / in the menu,
+  party size and session start. You choose how exactly it says where you are with *Location detail*:
+
+  | Location detail | Docked | Flying |
+  |---|---|---|
+  | Off (default) | Docked | Flying around |
+  | Star system | Docked in Nyx | Flying around in Pyro |
+  | Planet | Docked at Delamar | Flying around Pyro V |
+  | Exact place | Docked in Levski | The most specific place the game names |
+
+  It is never more exact than you choose, and less when the game names no such place. The jurisdiction (when no place is
+  named) and the quantum destination are shown only at *Exact place*. "Docked" means landed in an armistice zone; anywhere
+  else it says "Landed". Your RSI handle (as a profile link) and vehicle name are shown only with
+  *Include your RSI handle* (off by default). Never your aUEC balance.
+  If you already showed your location on Discord before this choice existed, you keep it as *Exact place*.
   OrbitOS hands it to the Discord app on your PC; Discord shows it to your friends.
 - **Crash reports** (opt-in, default off, to Sentry): the app version, operating system, basic details of the PC
   (memory, language, time zone), the type of error, where in
@@ -66,7 +77,7 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   what you do in OrbitOS itself is counted, never anything the game reports, and nothing in developer mode. Everything
   sent is defined in `src/OrbitOS.App/Telemetry/UsageMetrics.cs`:
   - `app.launch`: once per launch, with the on/off state of each feature in `FeatureStates` (online lookups, UEX trade
-    log, Discord presence and its privacy options, overlay options, voice callouts, spoken alerts, shield hint, Action
+    log, Discord presence, whether it shows any location (not how exactly) and your handle, overlay options, voice callouts, spoken alerts, shield hint, Action
     pad, replay after a death, a ship kill or a CrimeStat, keybind backup, automatic updates, crash reports)
   - `settings.feature_toggled`: when one of those is switched on or off (`feature`, `enabled`)
   - `settings.opened`
@@ -97,7 +108,8 @@ The full table (purpose, recipient, default, retention) is in [STAR_CITIZEN.md](
 On its first run OrbitOS copies the setup you had in EDNexus's Star Citizen mode: the telemetry port and
 passphrase choice, the Game.log path, online lookups, tab follow, shield advice, the Action pad, the dashboard's
 tabs and card layout, the overlay and voice choices (but not the voice engine), keybind backup (on/off, a folder you chose, snapshots kept)
-and Discord (on only if you had both Discord and its Star Citizen option on). It only reads EDNexus's
+and Discord (on only if you had both Discord and its Star Citizen option on, and only then with the location, as *Exact place*, and
+handle if you showed them). It only reads EDNexus's
 `settings.json` and never changes it. Crash-report and usage-statistics consent are not copied: OrbitOS asks
 its own. The import runs once.
 

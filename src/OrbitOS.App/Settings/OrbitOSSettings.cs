@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Nexus.Core.Dashboard;
 using Nexus.Core.Settings;
@@ -205,22 +206,82 @@ public sealed class OwnedBlueprint
 /// stays on the player's device unless the player enables a transfer); see <c>ScDiscordPresenceMapper</c> for what
 /// each choice shares.
 /// </summary>
-public sealed class OrbitOSDiscordSettings
+public sealed class OrbitOSDiscordSettings : IJsonOnDeserialized
 {
     /// <summary>Show Star Citizen activity on Discord. Off by default.</summary>
     public bool Enabled { get; set; }
 
-    /// <summary>Include the location, jurisdiction and quantum destination. On by default (once Discord is on).</summary>
-    public bool ShowLocation { get; set; } = true;
+    /// <summary>How exactly to say where the player is. <see cref="DiscordLocationDetail.Off"/> by default.</summary>
+    public DiscordLocationDetail LocationDetail { get => _locationDetail ?? DiscordLocationDetail.Off; set => _locationDetail = value; }
+    private DiscordLocationDetail? _locationDetail;
 
-    /// <summary>Include the RSI handle (as a profile link) and the vehicle's own name. On by default (once Discord is on).</summary>
-    public bool ShowHandle { get; set; } = true;
+    /// <summary>Include the RSI handle (as a profile link) and the vehicle's own name. Off by default.</summary>
+    public bool ShowHandle { get; set; }
 
     /// <summary>
     /// A Discord application (Client) ID to register the presence under instead of the built-in one, e.g. for local
     /// testing. Null or blank: the built-in one.
     /// </summary>
     public string? ApplicationId { get; set; }
+
+    /// <summary>The all-or-nothing choice <see cref="LocationDetail"/> replaced (#42). Read from an older file, never written.</summary>
+    [JsonInclude, JsonPropertyName("ShowLocation"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal bool? LegacyShowLocation { get; private set; }
+
+    /// <summary>
+    /// A file without a <see cref="LocationDetail"/> is from before #42. Both choices started ticked then, so they say
+    /// what the player wants only if Discord was on: those players keep what they show, everyone else starts with neither.
+    /// </summary>
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (_locationDetail is null)
+        {
+            LocationDetail = Enabled && LegacyShowLocation == true ? DiscordLocationDetail.ExactPlace : DiscordLocationDetail.Off;
+            ShowHandle = Enabled && ShowHandle;
+        }
+        LegacyShowLocation = null;
+    }
+}
+
+/// <summary>
+/// How exactly the Discord presence says where the player is, from least to most: a lower one never shows anything a
+/// higher one hides. Saved in the settings file as its number: don't renumber.
+/// </summary>
+[JsonConverter(typeof(DiscordLocationDetailConverter))]
+public enum DiscordLocationDetail
+{
+    /// <summary>No place at all: "Docked", "Flying around".</summary>
+    Off = 0,
+
+    /// <summary>The star system: "Docked in Nyx".</summary>
+    StarSystem = 1,
+
+    /// <summary>The planet, or whatever else the game puts directly under the star system: "Docked at Delamar".</summary>
+    Planet = 2,
+
+    /// <summary>The most specific place the game names, the jurisdiction and the quantum destination: "Docked in Levski".</summary>
+    ExactPlace = 3,
+}
+
+/// <summary>Reads anything that is not one of the saved numbers as <see cref="DiscordLocationDetail.Off"/>, so a damaged value neither shares a place nor costs the player the rest of the file.</summary>
+internal sealed class DiscordLocationDetailConverter : JsonConverter<DiscordLocationDetail>
+{
+    /// <inheritdoc />
+    public override bool HandleNull => true;
+
+    /// <inheritdoc />
+    public override DiscordLocationDetail Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var json = JsonDocument.ParseValue(ref reader);
+        return json.RootElement.ValueKind == JsonValueKind.Number && json.RootElement.TryGetInt32(out var n)
+               && Enum.IsDefined((DiscordLocationDetail)n)
+            ? (DiscordLocationDetail)n
+            : DiscordLocationDetail.Off;
+    }
+
+    /// <inheritdoc />
+    public override void Write(Utf8JsonWriter writer, DiscordLocationDetail value, JsonSerializerOptions options)
+        => writer.WriteNumberValue((int)value);
 }
 
 /// <summary>

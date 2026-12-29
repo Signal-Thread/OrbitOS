@@ -1,4 +1,5 @@
 using OrbitOS.App.Services;
+using OrbitOS.App.Settings;
 using SignalThread.Orbit.GameLog;
 using SignalThread.Orbit.Telemetry;
 
@@ -8,8 +9,8 @@ public class ScDiscordPresenceMapperTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 1, 20, 0, 0, TimeSpan.Zero);
     private static readonly ScPresencePrivacy All = ScPresencePrivacy.Default;
-    private static readonly ScPresencePrivacy NoLocation = new(ShowLocation: false, ShowHandle: true);
-    private static readonly ScPresencePrivacy NoCommander = new(ShowLocation: true, ShowHandle: false);
+    private static readonly ScPresencePrivacy NoLocation = new(DiscordLocationDetail.Off, ShowHandle: true);
+    private static readonly ScPresencePrivacy NoCommander = new(DiscordLocationDetail.ExactPlace, ShowHandle: false);
 
     private static StarCitizenSession Session(params GameLogEvent[] events)
     {
@@ -47,7 +48,8 @@ public class ScDiscordPresenceMapperTests
 
         var p = ScDiscordPresenceMapper.Map(null, s, All)!;
 
-        Assert.Equal("Flying Drake Cutlass Black", p.Details);
+        Assert.Equal("Flying around", p.Details);
+        Assert.Equal("Drake Cutlass Black", p.State);
         Assert.Equal(T0, p.StartedAt);
         Assert.Equal("orbitos_logo", p.LargeImageKey);
         Assert.Equal("cruising", p.SmallImageKey);
@@ -59,7 +61,8 @@ public class ScDiscordPresenceMapperTests
     {
         var p = ScDiscordPresenceMapper.Map(Snapshot(Vehicle(landed: true)), Session(), All)!;
 
-        Assert.Equal("Landed in Cutlass Black", p.Details);
+        Assert.Equal("Landed", p.Details);
+        Assert.Equal("Cutlass Black", p.State);
     }
 
     [Fact]
@@ -67,7 +70,7 @@ public class ScDiscordPresenceMapperTests
     {
         var p = ScDiscordPresenceMapper.Map(Snapshot(Vehicle(name: "", cls: "AEGS_Gladius")), null, All)!;
 
-        Assert.Equal("Flying Aegis Gladius", p.Details);
+        Assert.Equal("Aegis Gladius", p.State);
         Assert.Null(p.StartedAt);   // no log, no session start
     }
 
@@ -91,16 +94,16 @@ public class ScDiscordPresenceMapperTests
     }
 
     [Fact]
-    public void State_carries_location_and_party_size()
+    public void State_carries_the_ship_and_the_party_size()
     {
         var s = Session(
-            new JurisdictionEntered(T0.AddMinutes(2), "microTech"),
+            new ShipControlChanged(T0.AddMinutes(2), "DRAK_Cutlass_Black_123456789", Boarded: true),
             new PartyMemberChanged(T0.AddMinutes(2), "Friend_One", true),
             new PartyMemberChanged(T0.AddMinutes(2), "Friend_Two", true));
 
         var p = ScDiscordPresenceMapper.Map(null, s, All)!;
 
-        Assert.Equal("microTech · In a party with 2+ others", p.State);
+        Assert.Equal("Drake Cutlass Black · In a party with 2+ others", p.State);
         Assert.DoesNotContain("Friend", p.State);   // party members are counted, never named
     }
 
@@ -112,12 +115,17 @@ public class ScDiscordPresenceMapperTests
         Assert.Equal("In a party", ScDiscordPresenceMapper.Map(null, s, All)!.State);
     }
 
+    /// <summary>The log's last location is where an inventory was last opened: stale once the player has left.</summary>
     [Fact]
-    public void A_known_location_is_preferred_over_the_jurisdiction()
+    public void The_last_location_in_the_log_is_never_shown()
     {
-        var s = Session(new JurisdictionEntered(T0, "microTech"), new LocationChanged(T0, "New_Babbage"));
+        var s = Session(new JurisdictionEntered(T0, "microTech"), new LocationChanged(T0, "New_Babbage"),
+            new ShipControlChanged(T0, "DRAK_Cutlass_Black_123456789", Boarded: true));
 
-        Assert.Equal("New Babbage", ScDiscordPresenceMapper.Map(null, s, All)!.State);
+        var p = ScDiscordPresenceMapper.Map(null, s, All)!;
+
+        Assert.Equal("Flying around in microTech", p.Details);
+        Assert.Equal("Drake Cutlass Black", p.State);
     }
 
     [Fact]
@@ -169,15 +177,15 @@ public class ScDiscordPresenceMapperTests
     {
         var snap = Snapshot(Vehicle(name: "Mona Lisa", cls: "DRAK_Cutlass_Black"));
 
-        Assert.Equal("Flying Mona Lisa", ScDiscordPresenceMapper.Map(snap, null, All)!.Details);
-        Assert.Equal("Flying Drake Cutlass Black", ScDiscordPresenceMapper.Map(snap, null, NoCommander)!.Details);
+        Assert.Equal("Mona Lisa", ScDiscordPresenceMapper.Map(snap, null, All)!.State);
+        Assert.Equal("Drake Cutlass Black", ScDiscordPresenceMapper.Map(snap, null, NoCommander)!.State);
     }
 
     /// <summary>#26: a missing class must not bring back the name the player may have chosen.</summary>
     [Theory]
-    [InlineData("", false, "Flying a vehicle")]
-    [InlineData("  ", false, "Flying a vehicle")]
-    [InlineData("", true, "Landed in a vehicle")]
+    [InlineData("", false, "Flying around")]
+    [InlineData("  ", false, "Flying around")]
+    [InlineData("", true, "Landed")]
     public void Hiding_the_handle_never_shows_the_vehicle_name_even_without_a_class(string cls, bool landed, string expected)
     {
         var snap = Snapshot(Vehicle(name: "SensitiveShipName", cls: cls, landed: landed));
@@ -186,9 +194,10 @@ public class ScDiscordPresenceMapperTests
         {
             var p = ScDiscordPresenceMapper.Map(snap, session, NoCommander)!;
             Assert.Equal(expected, p.Details);
+            Assert.Equal("In a vehicle", p.State);
             Assert.DoesNotContain("SensitiveShipName", System.Text.Json.JsonSerializer.Serialize(p));
         }
-        Assert.Contains("SensitiveShipName", ScDiscordPresenceMapper.Map(snap, null, All)!.Details);
+        Assert.Contains("SensitiveShipName", ScDiscordPresenceMapper.Map(snap, null, All)!.State);
     }
 
     [Fact]
@@ -197,13 +206,13 @@ public class ScDiscordPresenceMapperTests
         var s = Session(new ShipControlChanged(T0.AddMinutes(2), "DRAK_Cutlass_Black_123456789", Boarded: true));
         var snap = Snapshot(Vehicle(name: "SensitiveShipName", cls: "", landed: true));
 
-        Assert.Equal("Landed in Drake Cutlass Black", ScDiscordPresenceMapper.Map(snap, s, NoCommander)!.Details);
+        Assert.Equal("Drake Cutlass Black", ScDiscordPresenceMapper.Map(snap, s, NoCommander)!.State);
     }
 
     [Fact]
     public void A_vehicle_with_no_name_at_all_is_still_a_vehicle()
     {
-        Assert.Equal("Flying a vehicle", ScDiscordPresenceMapper.Map(Snapshot(Vehicle(name: "", cls: "")), null, All)!.Details);
+        Assert.Equal("In a vehicle", ScDiscordPresenceMapper.Map(Snapshot(Vehicle(name: "", cls: "")), null, All)!.State);
     }
 
     [Fact]
@@ -236,29 +245,95 @@ public class ScDiscordPresenceMapperTests
     }
 }
 
-/// <summary>#384: the Star Citizen presence is opt-in (off by default) and keeps its privacy toggles.</summary>
+/// <summary>#384: the Star Citizen presence is opt-in (off by default) and starts with the least it can show.</summary>
 public class ScDiscordPresenceOptInTests
 {
     [Fact]
     public void Defaults_keep_the_presence_off()
     {
-        var settings = new OrbitOS.App.Settings.OrbitOSSettings();
+        var settings = new OrbitOSSettings();
         Assert.False(settings.Discord.Enabled);
-        Assert.True(settings.Discord.ShowLocation);
-        Assert.True(settings.Discord.ShowHandle);
+        Assert.Equal(DiscordLocationDetail.Off, settings.Discord.LocationDetail);
+        Assert.False(settings.Discord.ShowHandle);
     }
 
     [Fact]
     public void Privacy_is_read_from_the_saved_choices()
     {
-        var discord = new OrbitOS.App.Settings.OrbitOSDiscordSettings { Enabled = true, ShowLocation = false, ShowHandle = true };
-        Assert.Equal(new ScPresencePrivacy(ShowLocation: false, ShowHandle: true), ScPresencePrivacy.From(discord));
+        var discord = new OrbitOSDiscordSettings { Enabled = true, LocationDetail = DiscordLocationDetail.Planet, ShowHandle = true };
+        Assert.Equal(new ScPresencePrivacy(DiscordLocationDetail.Planet, ShowHandle: true), ScPresencePrivacy.From(discord));
     }
 
     [Fact]
     public void A_settings_file_without_a_Discord_section_reads_off()
     {
-        var settings = System.Text.Json.JsonSerializer.Deserialize<OrbitOS.App.Settings.OrbitOSSettings>("""{ "Discord": null }""")!;
-        Assert.False(settings.Discord.Enabled);
+        foreach (var json in new[] { """{ "Discord": null }""", """{ "Discord": {} }""", "{}" })
+        {
+            var discord = Read(json);
+            Assert.False(discord.Enabled);
+            Assert.Equal(DiscordLocationDetail.Off, discord.LocationDetail);
+            Assert.False(discord.ShowHandle);
+        }
     }
+
+    /// <summary>
+    /// A file from before the picker (#42) had both choices ticked whether or not the player ever saw them, so they
+    /// count only while Discord was on.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "Enabled": true, "ShowLocation": true, "ShowHandle": true }""", DiscordLocationDetail.ExactPlace, true)]
+    [InlineData("""{ "ShowHandle": true, "ShowLocation": true, "Enabled": true }""", DiscordLocationDetail.ExactPlace, true)]
+    [InlineData("""{ "Enabled": true, "ShowLocation": false, "ShowHandle": true }""", DiscordLocationDetail.Off, true)]
+    [InlineData("""{ "Enabled": true, "ShowLocation": true, "ShowHandle": false }""", DiscordLocationDetail.ExactPlace, false)]
+    [InlineData("""{ "Enabled": false, "ShowLocation": true, "ShowHandle": true }""", DiscordLocationDetail.Off, false)]
+    [InlineData("""{ "Enabled": true }""", DiscordLocationDetail.Off, false)]
+    public void An_older_file_keeps_only_what_was_being_shown(string section, DiscordLocationDetail detail, bool handle)
+    {
+        var discord = Read($$"""{ "Discord": {{section}} }""");
+        Assert.Equal(detail, discord.LocationDetail);
+        Assert.Equal(handle, discord.ShowHandle);
+
+        // Saved in the new shape, which then stands on its own.
+        var saved = Write(discord);
+        Assert.DoesNotContain("ShowLocation", saved);
+        var again = Read(saved);
+        Assert.Equal((detail, handle), (again.LocationDetail, again.ShowHandle));
+    }
+
+    [Theory]
+    [InlineData(DiscordLocationDetail.Off)]
+    [InlineData(DiscordLocationDetail.StarSystem)]
+    [InlineData(DiscordLocationDetail.Planet)]
+    [InlineData(DiscordLocationDetail.ExactPlace)]
+    public void The_choices_survive_a_save_also_while_Discord_is_off(DiscordLocationDetail detail)
+    {
+        foreach (var enabled in new[] { true, false })
+        {
+            var again = Read(Write(new OrbitOSDiscordSettings { Enabled = enabled, LocationDetail = detail, ShowHandle = true }));
+            Assert.Equal((enabled, detail, true), (again.Enabled, again.LocationDetail, again.ShowHandle));
+        }
+    }
+
+    [Theory]
+    [InlineData("4")]
+    [InlineData("-1")]
+    [InlineData("1.5")]
+    [InlineData("99999999999")]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("\"ExactPlace\"")]
+    [InlineData("""{ "a": [3] }""")]
+    public void A_broken_detail_shows_no_place_and_keeps_the_rest_of_the_file(string value)
+    {
+        var settings = System.Text.Json.JsonSerializer.Deserialize<OrbitOSSettings>(
+            $$"""{ "Discord": { "Enabled": true, "LocationDetail": {{value}}, "ShowLocation": true, "ShowHandle": true }, "TelemetryPort": 3001 }""")!;
+
+        Assert.Equal(DiscordLocationDetail.Off, settings.Discord.LocationDetail);   // not the old choice either
+        Assert.True(settings.Discord.ShowHandle);
+        Assert.Equal(3001, settings.TelemetryPort);
+    }
+
+    private static OrbitOSDiscordSettings Read(string json) => System.Text.Json.JsonSerializer.Deserialize<OrbitOSSettings>(json)!.Discord;
+
+    private static string Write(OrbitOSDiscordSettings discord) => System.Text.Json.JsonSerializer.Serialize(new OrbitOSSettings { Discord = discord });
 }

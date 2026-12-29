@@ -7,15 +7,15 @@ using OrbitOS.App.Settings;
 namespace OrbitOS.App.Services;
 
 /// <summary>The player's Discord privacy choices, as the mapper reads them.</summary>
-/// <param name="ShowLocation">Location, jurisdiction and quantum destination may be shown.</param>
+/// <param name="LocationDetail">How exactly the player's place may be shown; the jurisdiction and quantum destination only at the most exact.</param>
 /// <param name="ShowHandle">The RSI handle (profile button) and a vehicle name the player may have chosen may be shown.</param>
-public readonly record struct ScPresencePrivacy(bool ShowLocation, bool ShowHandle)
+public readonly record struct ScPresencePrivacy(DiscordLocationDetail LocationDetail, bool ShowHandle)
 {
     /// <summary>Everything the presence can show.</summary>
-    public static ScPresencePrivacy Default => new(ShowLocation: true, ShowHandle: true);
+    public static ScPresencePrivacy Default => new(DiscordLocationDetail.ExactPlace, ShowHandle: true);
 
     /// <summary>Snapshot the privacy flags from the saved settings.</summary>
-    public static ScPresencePrivacy From(OrbitOSDiscordSettings settings) => new(settings.ShowLocation, settings.ShowHandle);
+    public static ScPresencePrivacy From(OrbitOSDiscordSettings settings) => new(settings.LocationDetail, settings.ShowHandle);
 }
 
 /// <summary>
@@ -29,7 +29,10 @@ public readonly record struct ScPresencePrivacy(bool ShowLocation, bool ShowHand
 /// unless the player enables a transfer.
 /// Privacy:
 /// <list type="bullet">
-/// <item><see cref="ScPresencePrivacy.ShowLocation"/> off: no location, jurisdiction or quantum destination.</item>
+/// <item><see cref="ScPresencePrivacy.LocationDetail"/>: the place is named no more exactly than chosen, going by depth
+/// in telemetry's hierarchy, which does not say what each entry is. The jurisdiction and the quantum destination have no
+/// depth, so they need <see cref="DiscordLocationDetail.ExactPlace"/>.</item>
+/// <item>The log's last location is never used: it is where an inventory was last opened, so it goes stale.</item>
 /// <item><see cref="ScPresencePrivacy.ShowHandle"/> off: no RSI handle (no profile button) and no vehicle name
 /// that may have been chosen by the player (the class-derived name is used instead, or no name when there is none).</item>
 /// <item>The aUEC balance is never shown.</item>
@@ -47,17 +50,35 @@ public static class ScDiscordPresenceMapper
     /// <summary>Large-image tooltip.</summary>
     public const string GameName = "Star Citizen";
 
-    /// <summary>State line when nothing more specific may or can be said.</summary>
+    /// <summary>State line in the game world without a vehicle or a party.</summary>
     public const string InTheVerse = "In the 'verse";
 
-    /// <summary>Details line in quantum travel while the location is hidden.</summary>
+    /// <summary>Details line in quantum travel below <see cref="DiscordLocationDetail.ExactPlace"/>.</summary>
     public const string HiddenQuantum = "In quantum travel";
 
-    /// <summary>Details line out of any vehicle.</summary>
+    /// <summary>Details line out of any vehicle; the place may follow, as in the three below.</summary>
     public const string OnFoot = "On foot";
 
-    /// <summary>A vehicle none of whose names is known, or may be shown.</summary>
-    private const string UnnamedVehicle = "a vehicle";
+    /// <summary>
+    /// Details line in a vehicle resting on a surface in an armistice zone. The game has no "docked" of its own, and
+    /// stations and landing zones are armistice zones.
+    /// </summary>
+    public const string Docked = "Docked";
+
+    /// <summary>Details line in a vehicle resting on a surface anywhere else.</summary>
+    public const string Landed = "Landed";
+
+    /// <summary>Details line in any other vehicle.</summary>
+    public const string FlyingAround = "Flying around";
+
+    /// <summary>Details line in the game's front end.</summary>
+    public const string InTheMenu = "In the menu";
+
+    /// <summary>Details line on a loading screen.</summary>
+    public const string Loading = "Loading";
+
+    /// <summary>State line in a vehicle none of whose names is known, or may be shown.</summary>
+    public const string UnnamedVehicle = "In a vehicle";
 
     /// <summary>The button every presence carries: where to get OrbitOS.</summary>
     public static readonly DiscordPresenceButton GetOrbitOSButton =
@@ -89,29 +110,32 @@ public static class ScDiscordPresenceMapper
         var inUniverse = session?.InUniverse == true;
         if (!live && !inUniverse) return null;
 
-        var vehicle = live ? telemetry!.Vehicle : null;
-        var ship = ShipName(vehicle, session, privacy.ShowHandle);
+        // Out of the world, the last ship and place are leftovers.
+        var world = !live || telemetry!.Game is not { IsLoadingOrMenu: true };
+        var vehicle = live && world ? telemetry!.Vehicle : null;
+        var actor = live ? telemetry!.Actor : null;
+        var ship = world ? ShipName(vehicle, session, privacy.ShowHandle) : null;
         var landed = vehicle?.IsLanded == true;
         var flying = ship is not null && !landed;
 
-        var actor = live ? telemetry!.Actor : null;
         string details;
-        if (QuantumDestination(vehicle, session) is { } destination)
-            details = privacy.ShowLocation ? $"Quantum to {destination}" : HiddenQuantum;
-        else if (ship is not null)
-            details = landed ? $"Landed in {ship}" : $"Flying {ship}";
+        if (!world)
+            details = telemetry!.Game!.State == ScGameState.Loading ? Loading : InTheMenu;
+        else if (QuantumDestination(vehicle, session) is { } destination)
+            details = privacy.LocationDetail == DiscordLocationDetail.ExactPlace ? $"Quantum to {destination}" : HiddenQuantum;
         else
-            details = OnFoot;
+        {
+            var place = Place(actor?.Location, live ? actor?.Location?.Jurisdiction?.Name : session?.Jurisdiction, privacy.LocationDetail);
+            var armistice = actor?.Location?.ArmisticeZone ?? session?.InArmistice == true;
+            details = flying ? FlyingAround : !landed ? OnFoot : armistice ? Docked : Landed;
+            if (place is { } at)
+                details += at.Depth switch { 0 => " in ", _ when flying => " ", 1 => " at ", _ => " in " } + at.Name;
+        }
 
         var parts = new List<string>(2);
-        if (privacy.ShowLocation)
-        {
-            var where = Text(actor?.Location?.Local?.Name) ?? Text(ScNames.Location(session?.Location))
-                        ?? Text(actor?.Location?.Jurisdiction?.Name) ?? Text(session?.Jurisdiction);
-            if (where is not null) parts.Add(where);
-        }
+        if (ship is not null) parts.Add(ship);
         if (PartyText(session) is { } party) parts.Add(party);
-        var state = parts.Count > 0 ? string.Join(" · ", parts) : InTheVerse;
+        var state = parts.Count > 0 ? string.Join(" · ", parts) : world ? InTheVerse : null;
 
         var buttons = new List<DiscordPresenceButton> { GetOrbitOSButton };
         if (privacy.ShowHandle && (Text(actor?.PlayerName) ?? Text(session?.Handle)) is { } handle)
@@ -139,6 +163,24 @@ public static class ScDiscordPresenceMapper
         { InParty: true } => $"In a party with {session.PartyOthers}+ others",
         _ => null,
     };
+
+    /// <summary>
+    /// The place to name and how deep it is (0 the star system, 1 the planet, more is inside that), or null for none:
+    /// the deepest name telemetry has that is not deeper than <paramref name="detail"/> allows.
+    /// </summary>
+    private static (string Name, int Depth)? Place(ScLocation? location, string? jurisdiction, DiscordLocationDetail detail)
+    {
+        var deepest = detail switch
+        {
+            DiscordLocationDetail.StarSystem => 0,
+            DiscordLocationDetail.Planet => 1,
+            DiscordLocationDetail.ExactPlace => int.MaxValue,
+            _ => -1,
+        };
+        for (var i = Math.Min(deepest, (location?.Hierarchy.Count ?? 0) - 1); i >= 0; i--)
+            if (Text(location!.Hierarchy[i].Name) is { } name) return (name, i);
+        return detail == DiscordLocationDetail.ExactPlace && Text(jurisdiction) is { } law ? (law, 0) : null;
+    }
 
     /// <summary>
     /// Where quantum travel is headed: the drive's own target when the vehicle reports its quantum drive (set only

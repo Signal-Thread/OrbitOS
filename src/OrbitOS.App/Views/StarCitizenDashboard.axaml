@@ -825,7 +825,7 @@
                       </StackPanel>
                     </StackPanel>
                     <TextBlock Classes="label" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
-                               Text="Data: api.star-citizen.wiki. Grids are drawn side by side, not where they sit in the ship. A few ships may refuse their largest boxes." />
+                               Text="Data: api.star-citizen.wiki. An estimate from each grid's size, not checked in the game: a few ships may refuse their largest boxes. Grids are drawn side by side, not where they sit in the ship." />
                   </StackPanel>
                 </DataTemplate>
                 <DataTemplate DataType="vm:ScTradeLogCard">

@@ -36,12 +36,25 @@ public static class ScCargoLoader
     /// <summary>The box sizes in the game, in SCU, smallest first.</summary>
     public static IReadOnlyList<int> Sizes { get; } = [.. Boxes.Select(b => b.Scu).Reverse()];
 
+    /// <summary>
+    /// The most SCU of grids worth working on, about twice the largest ship so far (2,200). Anything above is bad data, and
+    /// placing it would hold up the app.
+    /// </summary>
+    public const int MaxScu = 5_000;
+
+    /// <summary>The most separate grids worth working on; the largest ships have about 30.</summary>
+    public const int MaxGrids = 200;
+
+    /// <summary>Whether the grids are within <see cref="MaxScu"/> and <see cref="MaxGrids"/>. The other methods refuse larger ones.</summary>
+    public static bool CanLoad(IReadOnlyList<ScCargoGrid> grids) => grids.Count <= MaxGrids && grids.Sum(g => (long)g.Width * g.Length * g.Height) <= MaxScu;
+
     /// <summary>The largest boxes that fit, then smaller ones until the grids are full.</summary>
     public static ScCargoLoad Fill(IReadOnlyList<ScCargoGrid> grids) => Load(grids, _ => int.MaxValue);
 
     /// <summary>Places up to <paramref name="wanted"/>(size) boxes of each size.</summary>
     public static ScCargoLoad Load(IReadOnlyList<ScCargoGrid> grids, Func<int, int> wanted)
     {
+        if (!CanLoad(grids)) throw new ArgumentException($"More than {MaxScu} SCU of cargo grids.", nameof(grids));
         var taken = grids.Select(g => new bool[g.Width, g.Height, g.Length]).ToList();
         var placed = new List<ScPlacedBox>();
         foreach (var box in Boxes)

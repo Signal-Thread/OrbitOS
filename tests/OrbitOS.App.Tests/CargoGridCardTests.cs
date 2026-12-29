@@ -22,7 +22,7 @@ public sealed class CargoGridCardTests
     public void A_ship_starts_full_and_follows_the_counts()
     {
         var vm = Card();
-        vm.UseOwnShip(Cutlass);
+        vm.OwnShipFound(Cutlass);
         Assert.Equal(["2", "6", "0", "0", "2", "0", "0"], Counts(vm));
         Assert.Equal("Cutlass Black 46 / 46 SCU", vm.Summary);
 
@@ -43,7 +43,7 @@ public sealed class CargoGridCardTests
         var vm = Card();
         vm.Query = "Avenger Titan";
         await vm.FindCommand.ExecuteAsync(null);
-        vm.UseOwnShip(Cutlass);
+        vm.OwnShipFound(Cutlass);
         Assert.Equal("Avenger Titan", vm.Ship);
 
         vm.Query = "";
@@ -67,10 +67,84 @@ public sealed class CargoGridCardTests
     }
 
     [Fact]
+    public async Task Another_ship_never_shows_the_old_ones_grid()
+    {
+        var vm = Card();
+        vm.OwnShipChanged("DRAK_Cutlass_Black");
+        vm.OwnShipFound(Cutlass);
+        vm.Counts[4].Text = "1";
+
+        // Out of the ship, to load it: it stays, marked, and so do the counts, also after boarding it again.
+        vm.OwnShipChanged(null);
+        Assert.Equal(("Cutlass Black", "The ship you flew last.", "1"), (vm.Ship, vm.Status, vm.Counts[4].Text));
+        vm.OwnShipChanged("DRAK_Cutlass_Black");
+        vm.OwnShipFound(Cutlass);
+        Assert.Equal(("", "1"), (vm.Status, vm.Counts[4].Text));
+
+        vm.OwnShipChanged("AEGS_Unknown");
+        Assert.Equal(("", null), (vm.Ship, vm.Load));
+        vm.OwnShipFound(null);
+        Assert.Null(vm.Load);
+        Assert.Contains("not found", vm.Status, StringComparison.Ordinal);
+        vm.OwnShipChanged(null);
+        Assert.Null(vm.Load);
+
+        // A ship the player looked up is theirs to clear.
+        vm.Query = "Avenger Titan";
+        await vm.FindCommand.ExecuteAsync(null);
+        vm.OwnShipChanged("DRAK_Cutlass_Black");
+        Assert.Equal("Avenger Titan", vm.Ship);
+    }
+
+    [Fact]
+    public async Task A_late_answer_is_dropped_after_the_name_changed_or_lookups_were_turned_off()
+    {
+        var gate = new TaskCompletionSource<ScShipSpecs?>();
+        string? blocked = null;
+        var vm = new ScCargoGridViewModel(_ => gate.Task, () => blocked);
+        vm.OwnShipFound(Titan);
+
+        vm.Query = "Cutlass Black";
+        var lookup = vm.FindCommand.ExecuteAsync(null);
+        vm.Query = "Cat";
+        gate.SetResult(Cutlass);
+        await lookup;
+        Assert.Equal(("Avenger Titan", ""), (vm.Ship, vm.Status));
+
+        gate = new();
+        lookup = vm.FindCommand.ExecuteAsync(null);
+        blocked = "Off.";
+        gate.SetResult(Cutlass);
+        await lookup;
+        Assert.Equal(("Avenger Titan", "Off."), (vm.Ship, vm.Status));
+
+        vm.OwnShipFound(Cutlass);
+        Assert.Equal(("", "Off."), (vm.Ship, vm.Status));
+    }
+
+    [Fact]
+    public void Doubtful_data_is_said_to_be_and_impossible_data_is_not_loaded()
+    {
+        var vm = Card();
+        vm.OwnShipFound(Cutlass with { CargoScu = 40, CargoGridsAgree = false });
+        Assert.Equal("46 / ≈ 46 SCU", vm.Capacity);
+        Assert.Contains("(40 SCU), so this is a rough estimate", vm.Status, StringComparison.Ordinal);
+
+        vm.OwnShipFound(Ship("Bad", new ScCargoGrid(200, 200, 200)));
+        vm.FillCommand.Execute(null);
+        Assert.Null(vm.Load);
+        Assert.Contains("too large", vm.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Boxes_are_drawn_after_the_ones_they_hide()
     {
         var order = CargoGridView.FarthestFirst([new(1, 0, 0, 1, 0, 1, 1, 1), new(1, 0, 1, 0, 0, 1, 1, 1), new(1, 0, 0, 0, 0, 1, 1, 1)]);
         Assert.Equal((0, 0), (order[0].X, order[0].Y));
+        // The largest load there can be, one box a cell: nothing is lost, and nothing hidden is drawn over its cover.
+        var full = CargoGridView.FarthestFirst(ScCargoLoader.Load([new(25, 20, 10)], scu => scu == 1 ? int.MaxValue : 0).Boxes);
+        Assert.Equal(ScCargoLoader.MaxScu, full.Distinct().Count());
+        Assert.Equal((24, 9, 19), (full[^1].X, full[^1].Y, full[^1].Z));
         // Many grids wrap into rows instead of one long line.
         Assert.True(CargoGridView.Arrange([.. Enumerable.Repeat(new ScCargoGrid(4, 4, 4), 20)]).Max(o => o.X) < 40);
     }

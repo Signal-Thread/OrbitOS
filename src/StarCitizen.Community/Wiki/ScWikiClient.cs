@@ -215,6 +215,7 @@ public sealed partial class ScWikiClient : IDisposable
         var manufacturer = v.Prop("manufacturer");
         string? manufacturerName = manufacturer is { ValueKind: JsonValueKind.String } ? manufacturer.Str() : manufacturer?.Prop("name").Str();
 
+        var (cargoGrids, cargoGridsAgree) = CargoGrids(v.Prop("cargo_grids"));
         return new ScShipSpecs(
             Name: name,
             ClassName: v.Prop("class_name").Str() ?? v.Prop("game_name").Str(),
@@ -248,23 +249,25 @@ public sealed partial class ScWikiClient : IDisposable
             ArmorHp = v.Path("armor", "health").Num(),
             GunCount = v.Path("weapon_snapshot", "pilot_guns_count").Int(),
             MissileCount = v.Path("weapon_snapshot", "missile_count").Int() ?? v.Path("missiles", "count").Int(),
-            CargoGrids = CargoGrids(v.Prop("cargo_grids")),
+            CargoGrids = cargoGrids,
+            CargoGridsAgree = cargoGridsAgree,
         };
     }
 
     /// <summary>
-    /// The grids in 1.25 m cells. An entry without <c>scu</c> is not in the vehicle's capacity either, so it is left out.
-    /// The API's largest box per grid is not read: it contradicts what the game loads (2 SCU for the Cutlass Black, which takes 16s).
+    /// The grids in 1.25 m cells, and whether each one's size comes to its <c>scu</c>. An entry without <c>scu</c> is not in the
+    /// vehicle's capacity either, so it is left out. The API's largest box per grid is not read: it contradicts what the
+    /// game loads (2 SCU for the Cutlass Black, which takes 16s).
     /// </summary>
-    private static IReadOnlyList<ScCargoGrid> CargoGrids(JsonElement? grids)
+    private static (IReadOnlyList<ScCargoGrid> Grids, bool Agree) CargoGrids(JsonElement? grids)
     {
-        if (grids is not { ValueKind: JsonValueKind.Array } arr) return [];
+        if (grids is not { ValueKind: JsonValueKind.Array } arr) return ([], true);
         static int Cells(double? metres) => metres is > 0 and < 250 ? (int)Math.Round(metres.Value / 1.25) : 0;
-        return arr.EnumerateArray()
+        var found = arr.EnumerateArray()
             .Where(g => g.Prop("scu").Num() is > 0)
-            .Select(g => new ScCargoGrid(Cells(g.Prop("width").Num()), Cells(g.Prop("length").Num()), Cells(g.Prop("height").Num())))
-            .Where(g => g.Scu > 0)
+            .Select(g => (Scu: g.Prop("scu").Num(), Grid: new ScCargoGrid(Cells(g.Prop("width").Num()), Cells(g.Prop("length").Num()), Cells(g.Prop("height").Num()))))
             .ToList();
+        return (found.Select(f => f.Grid).Where(g => g.Scu > 0).ToList(), found.TrueForAll(f => f.Scu == f.Grid.Scu));
     }
 
     private static double? MaxOf(params double?[] values)

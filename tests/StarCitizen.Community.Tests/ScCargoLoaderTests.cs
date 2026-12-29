@@ -51,7 +51,26 @@ public class ScCargoLoaderTests
               {"width":"x","length":1.25,"height":1.25,"scu":1}]}}
             """);
         Assert.Equal([new ScCargoGrid(4, 5, 2)], ship!.CargoGrids);
+        Assert.False(ship.CargoGridsAgree);   // the last grid has a capacity but no usable size
         Assert.Empty(ScWikiClient.ParseVehicleResponse("""{"data":{"name":"Gladius"}}""")!.CargoGrids);
+    }
+
+    [Theory]
+    [InlineData(40, true)]
+    [InlineData(32, false)]
+    public void SaysWhetherAGridsSizeComesToItsCapacity(int scu, bool agree)
+        => Assert.Equal(agree, ScWikiClient.ParseVehicleResponse(
+            $$"""{"name":"X","cargo_grids":[{"width":5,"length":6.25,"height":2.5,"scu":{{scu}}}]}""")!.CargoGridsAgree);
+
+    [Fact]
+    public void RefusesGridsThatAreTooLargeToBeRight()
+    {
+        ScCargoGrid[] atTheLimit = [new(25, 20, 10)], oneHuge = [new(200, 200, 200)], tooMany = [.. Enumerable.Repeat(new ScCargoGrid(10, 10, 10), 6)];
+        Assert.Equal(ScCargoLoader.MaxScu, ScCargoLoader.Fill(atTheLimit).Loaded);
+        Assert.False(ScCargoLoader.CanLoad(oneHuge));
+        Assert.False(ScCargoLoader.CanLoad(tooMany));
+        Assert.False(ScCargoLoader.CanLoad([.. Enumerable.Repeat(new ScCargoGrid(1, 1, 1), ScCargoLoader.MaxGrids + 1)]));
+        Assert.Throws<ArgumentException>(() => ScCargoLoader.Fill(oneHuge));
     }
 
     private static void AssertSound(ScCargoLoad load)

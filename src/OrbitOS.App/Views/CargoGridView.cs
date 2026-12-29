@@ -85,17 +85,24 @@ public sealed class CargoGridView : Control
     internal static List<ScPlacedBox> FarthestFirst(IReadOnlyList<ScPlacedBox> boxes)
     {
         static bool Behind(ScPlacedBox a, ScPlacedBox b) => a.X + a.Width <= b.X || a.Z + a.Length <= b.Z || a.Y + a.Height <= b.Y;
-        var ordered = new List<ScPlacedBox>(boxes.Count);
-        var seen = new HashSet<ScPlacedBox>(ReferenceEqualityComparer.Instance);
-        void Visit(ScPlacedBox box)
+        // A box can only hide one whose far corner is farther than its own near corner, so each scan stops early.
+        var sorted = boxes.OrderBy(b => b.X + b.Y + b.Z).ToArray();
+        var ordered = new List<ScPlacedBox>(sorted.Length);
+        var done = new bool[sorted.Length];
+        var first = 0;
+        void Visit(int index)
         {
-            if (!seen.Add(box)) return;
+            if (done[index]) return;
+            done[index] = true;
+            var box = sorted[index];
+            var near = box.X + box.Width + box.Y + box.Height + box.Z + box.Length;
+            while (first < sorted.Length && done[first]) first++;
             // Behind in one direction and in front in another: they don't overlap on screen.
-            foreach (var other in boxes)
-                if (!seen.Contains(other) && Behind(other, box) && !Behind(box, other)) Visit(other);
+            for (var i = first; i < sorted.Length && sorted[i].X + sorted[i].Y + sorted[i].Z < near; i++)
+                if (!done[i] && Behind(sorted[i], box) && !Behind(box, sorted[i])) Visit(i);
             ordered.Add(box);
         }
-        foreach (var box in boxes.OrderBy(b => b.X + b.Y + b.Z)) Visit(box);
+        for (var i = 0; i < sorted.Length; i++) Visit(i);
         return ordered;
     }
 

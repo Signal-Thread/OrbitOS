@@ -22,6 +22,6 @@ public sealed partial class StarCitizenViewModel
     private void ShowCargoGrid()
     {
         CargoGrid.Reset();
-        if (_runningDev) CargoGrid.UseOwnShip(SampleCargoShip);
+        if (_runningDev) CargoGrid.OwnShipFound(SampleCargoShip);
     }
 }

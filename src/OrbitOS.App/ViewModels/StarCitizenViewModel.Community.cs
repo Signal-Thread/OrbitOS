@@ -70,6 +70,7 @@ public sealed partial class StarCitizenViewModel
             _specsFor = ship;
             _specs = null;
             SyncLines(SpecLines, [], ref _specKey);
+            if (!_runningDev) CargoGrid.OwnShipChanged(ship);
             if (ship is null) SpecsStatus = "Board a ship to see its specs.";
             else if (!_settings().UseCommunityData) SpecsStatus = "Online lookups are off in Settings.";
             else if (_runningDev) SpecsStatus = "Developer mode: no lookups.";
@@ -96,8 +97,8 @@ public sealed partial class StarCitizenViewModel
         var specs = await Wiki.Value.GetVehicleAsync(ship).ConfigureAwait(true);
         if (_specsFor != ship) return; // the player changed ships meanwhile
         _specs = specs;
+        CargoGrid.OwnShipFound(specs);
         if (specs is null) { SpecsStatus = "No specs found for " + ship + " (or the Wiki is unreachable)."; return; }
-        CargoGrid.UseOwnShip(specs);
         SpecsStatus = $"{specs.Manufacturer} {specs.Name}".Trim() + (specs.GameVersion is { } gv ? $" · data for {gv}" : "");
         var lines = new List<string>();
         void Add(string label, string? value) { if (!string.IsNullOrWhiteSpace(value)) lines.Add($"{label}: {value}"); }

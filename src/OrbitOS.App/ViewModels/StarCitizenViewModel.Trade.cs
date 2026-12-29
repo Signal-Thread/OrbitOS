@@ -70,6 +70,7 @@ public sealed partial class StarCitizenViewModel
             : _session.Location is { } code ? TradeLocation(code)
             : [];
         _tradeLocationIsLive = snap is { IsStale: false, Actor.Location.Hierarchy.Count: > 0 };
+        Crafting.Follow(SystemOf(_tradeLocation));
 
         // Out of the ship (at a trade terminal, say) the last ship's hold still counts.
         if (_specsFor is not null || _runningDev)

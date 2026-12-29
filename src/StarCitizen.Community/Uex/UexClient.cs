@@ -19,6 +19,9 @@ public sealed record UexClientOptions
     /// <summary>How long terminal and commodity lists are kept (they change with game patches).</summary>
     public TimeSpan ReferenceCacheDuration { get; init; } = TimeSpan.FromHours(6);
 
+    /// <summary>How long player marketplace averages are kept; UEX itself works them out once an hour.</summary>
+    public TimeSpan MarketCacheDuration { get; init; } = TimeSpan.FromHours(1);
+
     /// <summary>Per-request timeout.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(20);
 
@@ -55,6 +58,7 @@ public sealed class UexClient : IDisposable
     private readonly TtlCache<IReadOnlyList<UexPlace>> _placeCache;
     private readonly TtlCache<IReadOnlyList<UexCommodity>> _commodityCache;
     private readonly TtlCache<IReadOnlyList<UexRefineryYield>> _yieldCache;
+    private readonly TtlCache<IReadOnlyList<UexMarketPrice>> _marketCache;
 
     /// <summary>
     /// Create a client. <paramref name="apiToken"/> is optional (the read endpoints work without one). Pass an
@@ -64,7 +68,7 @@ public sealed class UexClient : IDisposable
     {
         _options = options ?? new UexClientOptions();
         _ownsHttp = http is null;
-        _http = http ?? new HttpClient();
+        _http = http ?? CommunityHttp.NewClient();
         // A followed redirect would hand the player's secret key to wherever it points.
         _postHttp = http ?? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false });
         if (!string.IsNullOrWhiteSpace(apiToken))
@@ -74,6 +78,7 @@ public sealed class UexClient : IDisposable
         _placeCache = new(_options.ReferenceCacheDuration, _options.TimeProvider);
         _commodityCache = new(_options.ReferenceCacheDuration, _options.TimeProvider);
         _yieldCache = new(_options.ReferenceCacheDuration, _options.TimeProvider);
+        _marketCache = new(_options.MarketCacheDuration, _options.TimeProvider);
     }
 
     /// <summary>
@@ -117,6 +122,16 @@ public sealed class UexClient : IDisposable
     {
         var url = new Uri(_options.BaseUrl, "refineries_yields");
         return await CachedAsync(_yieldCache, url, ParseRefineryYields, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// What players ask and offer for every item on the UEX marketplace, averaged by quality, in one request
+    /// (<c>marketplace_prices_averages_all</c>). Only prices in aUEC.
+    /// </summary>
+    public async Task<IReadOnlyList<UexMarketPrice>> GetMarketPricesAsync(CancellationToken ct = default)
+    {
+        var url = new Uri(_options.BaseUrl, "marketplace_prices_averages_all");
+        return await CachedAsync(_marketCache, url, ParseMarketPrices, ct).ConfigureAwait(false);
     }
 
     /// <summary>Terminals, optionally of one <paramref name="type"/> (e.g. "commodity", "commodity_raw", "refinery_audit").</summary>
@@ -185,6 +200,7 @@ public sealed class UexClient : IDisposable
         _placeCache.Clear();
         _commodityCache.Clear();
         _yieldCache.Clear();
+        _marketCache.Clear();
     }
 
     private async Task<IReadOnlyList<UexCommodityPrice>> GetPricesAsync(string resource, int? terminalId, string? commodity, CancellationToken ct)
@@ -264,6 +280,24 @@ public sealed class UexClient : IDisposable
                 StatusBuy = Id(r.Prop("status_buy")),
                 StatusSell = Id(r.Prop("status_sell")),
             });
+        }
+        return list;
+    }
+
+    /// <summary>Parse a <c>marketplace_prices_averages_all</c> response.</summary>
+    public static IReadOnlyList<UexMarketPrice>? ParseMarketPrices(string json)
+    {
+        using var doc = CommunityHttp.TryParse(json);
+        if (doc is null || Rows(doc) is not { } rows) return null;
+        var list = new List<UexMarketPrice>(rows.Count);
+        foreach (var r in rows)
+        {
+            if (r.Prop("item_name").Str() is not { } name || r.Prop("id_item").Int() is not { } id) continue;
+            if (r.Prop("price_avg").Num() is not { } price || price <= 0) continue;
+            if (r.Prop("operation").Str() is not { } operation || operation is not ("sell" or "buy")) continue;   // not rent or trade
+            if (r.Prop("currency").Str()?.ToUpperInvariant() is not ("UEC" or "AUEC")) continue;
+            list.Add(new UexMarketPrice(id, name, Guid.TryParse(r.Prop("item_uuid").Str(), out var guid) ? guid : null,
+                r.Prop("quality_tier").Int() ?? 0, operation == "sell", r.Prop("unit").Str() ?? "", price, r.Prop("listings_count").Int() ?? 0));
         }
         return list;
     }

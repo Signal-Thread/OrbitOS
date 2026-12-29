@@ -76,6 +76,9 @@
   <data name="CardSalvage" xml:space="preserve">
     <value>SALVAGE</value>
   </data>
+  <data name="CardCrafting" xml:space="preserve">
+    <value>CRAFTING</value>
+  </data>
   <data name="CardBlueprints" xml:space="preserve">
     <value>BLUEPRINTS</value>
   </data>
@@ -117,6 +120,9 @@
   </data>
   <data name="TabMining" xml:space="preserve">
     <value>Mining</value>
+  </data>
+  <data name="TabCrafting" xml:space="preserve">
+    <value>Crafting</value>
   </data>
   <data name="TabSalvage" xml:space="preserve">
     <value>Salvage</value>

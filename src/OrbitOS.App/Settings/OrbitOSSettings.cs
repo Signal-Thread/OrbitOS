@@ -41,7 +41,7 @@ public sealed class OrbitOSSettings : NexusSettings
     /// Look up ship specs and blueprint missions on the Star Citizen Wiki API and commodity prices on UEX Corp (the only outbound
     /// requests OrbitOS makes besides the trade log, see <see cref="UexTradeLog"/>, Discord, see <see cref="Discord"/>, and the update check). Specs load when
     /// you board a ship; prices only when asked. Only static identifiers leave the PC: the ship's class name
-    /// for specs, the blueprint names the player searches for and chooses, nothing at all for prices (every price is fetched and filtered here). Never a position,
+    /// for specs, the blueprint names the player searches for and chooses, the ids of the blueprint picked for crafting, its item and its materials, nothing at all for prices (every price is fetched and filtered here). Never a position,
     /// balance or handle.
     /// </summary>
     /// <remarks>
@@ -66,6 +66,10 @@ public sealed class OrbitOSSettings : NexusSettings
     /// <summary>The blueprints the player chose on the Blueprints card, in the order they were added.</summary>
     public List<WantedBlueprint> WantedBlueprints { get => _wantedBlueprints; set => _wantedBlueprints = value ?? new(); }
     private List<WantedBlueprint> _wantedBlueprints = new();
+
+    /// <summary>The blueprint the player picked on the Crafting card.</summary>
+    public CraftingChoice Crafting { get => _crafting; set => _crafting = value ?? new(); }
+    private CraftingChoice _crafting = new();
 
     /// <summary>
     /// The blueprints the player has, from Game.log, the fabricator reader and by hand. Stays on this PC.
@@ -159,6 +163,21 @@ public sealed class OrbitOSSettings : NexusSettings
     /// the import never runs again (see <see cref="EdNexusSettingsImporter"/>).
     /// </summary>
     public DateTimeOffset? ImportedFromEDNexus { get; set; }
+}
+
+/// <summary>What to make on the Crafting card.</summary>
+public sealed class CraftingChoice
+{
+    /// <summary>The Star Citizen Wiki's id for the blueprint; "" when none is picked.</summary>
+    public string BlueprintId { get => _blueprintId; set => _blueprintId = value ?? ""; }
+    private string _blueprintId = "";
+
+    /// <summary>The name of the item it makes.</summary>
+    public string Name { get => _name; set => _name = value ?? ""; }
+    private string _name = "";
+
+    /// <summary>How many to make.</summary>
+    public int Quantity { get; set; } = 1;
 }
 
 /// <summary>A blueprint the player is after.</summary>

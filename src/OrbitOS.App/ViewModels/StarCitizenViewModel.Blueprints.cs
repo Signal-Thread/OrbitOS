@@ -40,6 +40,7 @@ public sealed partial class StarCitizenViewModel
     {
         _owned = _runningDev ? new OwnedBlueprints(ScSampleBlueprints.Owned(), () => { })
             : new OwnedBlueprints(_settings().OwnedBlueprints, () => _saveSettings?.Invoke());
+        _owned.Changed += () => Crafting?.ShowHits();   // null while the cards are being made
         Blueprints.Load(_runningDev ? ScSampleBlueprints.Wanted() : _settings().WantedBlueprints, _owned);
     }
 

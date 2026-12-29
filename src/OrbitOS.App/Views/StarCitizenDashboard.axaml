@@ -1106,6 +1106,131 @@
                             Click="OnTurnOnFabricatorReader" ToolTip.Tip="Needs to watch your screen. Explains how before it starts." />
                   </StackPanel>
                 </DataTemplate>
+                <DataTemplate DataType="vm:ScCraftingCard">
+                  <StackPanel DataContext="{Binding Sc.Crafting}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <TextBox Classes="field" Text="{Binding Query}" PlaceholderText="Blueprint to make, e.g. Parallax" VerticalAlignment="Center"
+                               AutomationProperties.Name="Blueprint to make">
+                        <TextBox.KeyBindings>
+                          <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                        </TextBox.KeyBindings>
+                      </TextBox>
+                      <Button Grid.Column="1" Classes="mini" Content="Search" Command="{Binding SearchCommand}"
+                              IsEnabled="{Binding !Searching}" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Classes="label" Text="{Binding SearchStatus}" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="{Binding SearchStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel IsVisible="{Binding Hits.Count}" Margin="0,6,0,0">
+                      <ScrollViewer MaxHeight="220">
+                        <ItemsControl x:Name="CraftHits" ItemsSource="{Binding Hits}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ScCraftHit">
+                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,3,12,3">
+                                <StackPanel>
+                                  <TextBlock Classes="scvalue" TextWrapping="Wrap"><Run Text="{Binding Name, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Mark, Mode=OneWay}" Foreground="{StaticResource InkDim}" FontWeight="Normal" /></TextBlock>
+                                  <TextBlock Classes="label" FontSize="11" Text="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="mini" Content="Pick" VerticalAlignment="Center"
+                                        AutomationProperties.Name="{Binding Name, StringFormat='Pick {0}'}" AutomationProperties.HelpText="{Binding Mark}"
+                                        Command="{Binding #CraftHits.((vm:ScCraftingViewModel)DataContext).PickCommand}" CommandParameter="{Binding}" />
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ScrollViewer>
+                      <Button Classes="mini" Content="Close results" Command="{Binding CloseSearchCommand}" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,Auto,72" ColumnSpacing="8" Margin="0,12,0,0" IsVisible="{Binding Name, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource Ink}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Classes="label" FontSize="11" Text="{Binding CraftTime}" IsVisible="{Binding CraftTime, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Classes="label" Text="Make" VerticalAlignment="Center" />
+                      <TextBox Grid.Column="2" Classes="field" Text="{Binding Quantity}" VerticalAlignment="Center" AutomationProperties.Name="How many to make" />
+                    </Grid>
+                    <TextBlock Classes="label" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8,0,0" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <Button Classes="mini" Content="Look up" Command="{Binding LookUpCommand}" IsVisible="{Binding NeedsLoad}" Margin="0,6,0,0" />
+                    <StackPanel IsVisible="{Binding HasRecipe}">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,12,0,0">
+                        <TextBlock Classes="label" Text="COST TO MAKE" FontSize="11" LetterSpacing="1" VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Pricings}" SelectedItem="{Binding Pricing}" HorizontalAlignment="Right"
+                                  AutomationProperties.Name="What the materials are priced at"
+                                  ToolTip.Tip="Terminals sell materials without a stated quality. Better materials make a better item; those come from mining or from other players.">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ScCraftPricing"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                      </Grid>
+                      <TextBlock Text="{Binding Cost}" Foreground="{StaticResource AmberBrush}" FontSize="20" FontWeight="SemiBold" FontFamily="{StaticResource HudFont}"
+                                 IsVisible="{Binding Cost, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <TextBlock Classes="label" Text="{Binding CostDetail}" TextWrapping="Wrap" IsVisible="{Binding CostDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <ItemsControl ItemsSource="{Binding Materials}" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ScCraftMaterialRow">
+                            <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" Margin="0,4">
+                              <TextBlock Classes="scvalue" Text="{Binding Name}" />
+                              <TextBlock Grid.Column="1" Classes="scvalue" Text="{Binding Amount}" />
+                              <TextBlock Grid.Column="2" Classes="scvalue" Text="{Binding Price}" FontWeight="SemiBold" MinWidth="60" TextAlignment="Right" />
+                              <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Classes="label" FontSize="11" Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                              <TextBlock Grid.Row="2" Grid.ColumnSpan="3" FontSize="11" Foreground="{StaticResource Good}" Text="{Binding Stock}" TextWrapping="Wrap" IsVisible="{Binding Stock, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Classes="label" Text="WHAT IT SELLS FOR" FontSize="11" LetterSpacing="1" Margin="0,12,0,0" />
+                      <TextBlock Classes="label" Text="{Binding ShopPrice}" TextWrapping="Wrap" Margin="0,2,0,0" IsVisible="{Binding ShopPrice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <TextBlock Classes="label" Text="No player has listed it on UEX lately." IsVisible="{Binding !Asks.Count}" />
+                      <StackPanel IsVisible="{Binding Asks.Count}" Margin="0,2,0,0">
+                        <TextBlock Classes="label" Text="Players ask on average, for one:" />
+                        <ItemsControl ItemsSource="{Binding Asks}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ScCraftAsk">
+                              <Grid ColumnDefinitions="*,Auto,110" ColumnSpacing="8" Margin="0,2">
+                                <TextBlock Classes="scvalue" Text="{Binding Quality}" />
+                                <TextBlock Grid.Column="1" Classes="scvalue" Text="{Binding Price}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="2" Classes="label" Text="{Binding Detail}" TextAlignment="Right" VerticalAlignment="Center" />
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                      <WrapPanel Margin="0,6,0,0" ItemSpacing="6" LineSpacing="6">
+                        <Button Classes="mini" Content="See listings on UEX" Command="{Binding OpenListingsCommand}" ToolTip.Tip="Opens the UEX marketplace in your browser" />
+                        <Button Classes="mini" Content="Sell yours on UEX" Command="{Binding OpenAdvertiseCommand}" ToolTip.Tip="Opens UEX's page for listing an item in your browser; you need a UEX account" />
+                      </WrapPanel>
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,14,0,0">
+                        <TextBlock Classes="label" Text="WHERE TO MINE" FontSize="11" LetterSpacing="1" VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Systems}" SelectedItem="{Binding System}" HorizontalAlignment="Right"
+                                  AutomationProperties.Name="Star system to mine in" ToolTip.Tip="Follows the star system you are in until you pick another">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ScCraftSystem"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Stops}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ScCraftStop">
+                            <StackPanel Margin="0,8,0,0">
+                              <TextBlock Text="{Binding Title}" Foreground="{StaticResource AmberBrush}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                              <ItemsControl ItemsSource="{Binding Finds}">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="vm:ScCraftFind">
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="0,4,0,0">
+                                      <TextBlock Classes="scvalue" Text="{Binding Name}" />
+                                      <TextBlock Grid.Column="1" Classes="scvalue" Text="{Binding Amount}" />
+                                      <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="label" FontSize="11" Text="{Binding Detail}" TextWrapping="Wrap" />
+                                    </Grid>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Classes="label" Text="{Binding MiningNote}" TextWrapping="Wrap" Margin="0,8,0,0" IsVisible="{Binding MiningNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <TextBlock Classes="label" FontSize="11" Margin="0,8,0,0" Text="Data: api.star-citizen.wiki, UEX Corp" />
+                  </StackPanel>
+                </DataTemplate>
                 <DataTemplate DataType="vm:ScHealthCard">
                   <StackPanel>
                                 <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">

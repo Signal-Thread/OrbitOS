@@ -37,6 +37,11 @@ public sealed class ScTradeLogTests
         public (HttpStatusCode Status, string Body) Answer { get; set; } = (HttpStatusCode.OK, """{"status":"ok"}""");
         public List<string> Posts { get; } = [];
         public List<Uri> Gets { get; } = [];
+        /// <summary>While set, every lookup waits for it, as on a slow connection that does not notice a cancellation.</summary>
+        public TaskCompletionSource? HoldGets { get; set; }
+        /// <summary>While set, every POST waits for it.</summary>
+        public TaskCompletionSource? HoldPosts { get; set; }
+        public int CancelledPosts { get; private set; }
 
         public ScTradeLogEntry Trade(string[] place, bool live = true, bool confirm = true, decimal scu = 28, bool boxes = true, string shop = "SCShop_Trdpst", Guid? id = null)
         {
@@ -53,9 +58,12 @@ public sealed class ScTradeLogTests
                 Posts.Add(await request.Content!.ReadAsStringAsync(ct));
                 Assert.Equal("Bearer app-token", request.Headers.GetValues("Authorization").Single());
                 Assert.Equal("secret", request.Headers.GetValues("secret-key").Single());
+                if (HoldPosts is { } hold) await hold.Task;
+                if (ct.IsCancellationRequested) CancelledPosts++;
                 return Json(Answer.Body, Answer.Status);
             }
             Gets.Add(request.RequestUri!);
+            if (HoldGets is { } gate) await gate.Task;
             if (Offline) return Json("", HttpStatusCode.ServiceUnavailable);
             var path = request.RequestUri!.AbsolutePath;
             if (path.Contains("/api/commodities/", StringComparison.Ordinal))
@@ -262,5 +270,78 @@ public sealed class ScTradeLogTests
         Assert.Single(h.Log.Entries);
         vm.Refresh();
         Assert.True(vm.HasTradeLog);
+    }
+
+    /// <summary>What can end a trade that was confirmed while its lookups are still running.</summary>
+    public enum End { Clear, Drop, Stop }
+
+    [Theory]
+    [InlineData(End.Clear)]
+    [InlineData(End.Drop)]
+    [InlineData(End.Stop)]
+    public void A_trade_discarded_during_its_lookup_is_never_sent(End end)
+    {
+        var h = new Harness { HoldGets = new() };
+        var e = h.Trade(Ashland);
+
+        if (end == End.Clear) h.Log.Clear();
+        else if (end == End.Drop) e.DropCommand.Execute(null);
+        else h.Log.Stop();
+        h.HoldGets.SetResult();
+        h.HoldGets = null;
+        h.Log.Refresh();
+
+        Assert.Empty(h.Posts);
+        Assert.Single(h.Gets);   // the one already on its way; the commodity name and the terminals are not asked for
+        if (end == End.Stop) Assert.True(e.NeedsPlayer);
+        else Assert.Empty(h.Log.Entries);
+    }
+
+    [Fact]
+    public async Task Turning_the_trade_log_off_during_a_lookup_ends_the_requests_and_sends_nothing()
+    {
+        var h = new Harness { HoldGets = new() };
+        var e = h.Trade(Ashland);
+
+        h.Settings.UexTradeLog.Enabled = false;
+        h.HoldGets.SetResult();
+        h.Log.Refresh();
+        await e.SendCommand.ExecuteAsync(null);
+
+        Assert.Single(h.Gets);
+        Assert.Empty(h.Posts);
+        Assert.True(e.NeedsPlayer);
+        Assert.Contains("trade log is off", e.Message);
+    }
+
+    [Fact]
+    public async Task A_trade_asked_about_after_a_stop_can_still_be_sent_by_hand()
+    {
+        var h = new Harness { HoldGets = new() };
+        var e = h.Trade(Ashland);
+        h.Log.Stop();
+        h.HoldGets.SetResult();
+
+        await e.SendCommand.ExecuteAsync(null);
+
+        Assert.Single(h.Posts);
+        Assert.True(e.IsFinished);
+    }
+
+    [Fact]
+    public void A_trade_on_its_way_to_UEX_is_neither_cancelled_nor_sent_again()
+    {
+        var h = new Harness { HoldPosts = new() };
+        var e = h.Trade(Ashland);
+        Assert.Single(h.Posts);
+
+        h.Log.Stop();
+        h.Log.Refresh();
+        h.HoldPosts.SetResult();
+        h.Log.Refresh();
+
+        Assert.Single(h.Posts);
+        Assert.Equal(0, h.CancelledPosts);
+        Assert.True(e.IsFinished);
     }
 }

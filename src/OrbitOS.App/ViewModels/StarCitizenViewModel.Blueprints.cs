@@ -23,9 +23,9 @@ public sealed partial class StarCitizenViewModel
     {
         _saveSettings = saveSettings;
         Blueprints = new ScBlueprintsViewModel(
-            text => _runningDev ? Task.FromResult<IReadOnlyList<ScBlueprint>?>(ScSampleBlueprints.Search(text)) : Wiki.Value.SearchBlueprintsAsync(text),
-            name => _runningDev ? Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(ScSampleBlueprints.MissionsFor(name)) : Wiki.Value.GetBlueprintMissionsAsync(name),
-            () => _runningDev || _settings().UseCommunityData ? null : "Online lookups are off in Settings.",
+            (text, ct) => _runningDev ? Task.FromResult<IReadOnlyList<ScBlueprint>?>(ScSampleBlueprints.Search(text)) : Wiki.Value.SearchBlueprintsAsync(text, ct),
+            (name, ct) => _runningDev ? Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(ScSampleBlueprints.MissionsFor(name)) : Wiki.Value.GetBlueprintMissionsAsync(name, ct),
+            _lookups,
             wanted =>
             {
                 if (_runningDev) return;
@@ -55,7 +55,7 @@ public sealed partial class StarCitizenViewModel
 
     private void NoteBlueprint(GameLogEvent e)
     {
-        if (e is BlueprintReceived b && !(_tailer is { } t && SavedLogBlueprints.IsTestChannel(t.Path)))
+        if (e is BlueprintReceived b && !(_log is { } log && SavedLogBlueprints.IsTestChannel(log.Path)))
             _owned.Received([(b.Blueprint, b.Timestamp)]);
     }
 
@@ -106,11 +106,12 @@ public sealed partial class StarCitizenViewModel
     }
 
     /// <summary>
-    /// The player took something back: stop now what works on its own thread, instead of at the next tick. The settings
+    /// The player took something back: stop now what works on its own, instead of at the next tick. The settings
     /// already say so, but may not be written yet.
     /// </summary>
     internal void StopWhatWasTurnedOff()
     {
+        FollowConsent();
         if (_settings().WatchFabricatorScreen || Fabricator.State == FabricatorWatch.Off) return;
         Fabricator.Set(false);
         Blueprints.ClearSeen();

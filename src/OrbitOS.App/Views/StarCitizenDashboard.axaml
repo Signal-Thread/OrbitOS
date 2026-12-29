@@ -314,8 +314,8 @@
                 </DataTemplate>
                 <DataTemplate DataType="vm:ScSpecsCard">
                   <StackPanel>
-                                <TextBlock Classes="label" Text="{Binding Sc.SpecsStatus}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                    <ItemsControl ItemsSource="{Binding Sc.SpecLines}">
+                                <TextBlock Classes="label" Text="{Binding Sc.Specs.Status}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding Sc.Specs.Lines}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
                           <TextBlock Classes="scvalue" Text="{Binding}" TextWrapping="Wrap" Margin="0,2" />

@@ -36,7 +36,8 @@ public sealed partial class StarCitizenViewModel
         ResetContract();
         ResetTrade();
         TradeLog.Clear();
-        _bought.Clear();
+        _purchases.Clear();
+        _places.Clear();
     }
 
     /// <summary>
@@ -88,6 +89,7 @@ public sealed partial class StarCitizenViewModel
     internal void ShowLiveSnapshot(ScTelemetrySnapshot snap)
     {
         TelemetryLive = true;
+        NotePlace(ScTelemetryStatus.Connected, snap);
         ShowTelemetry(snap, live: true);
         ShowSession();
         ShowCombatAndCommunity(snap);

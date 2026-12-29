@@ -1,3 +1,4 @@
+using OrbitOS.App.Services;
 using OrbitOS.App.Settings;
 using OrbitOS.App.ViewModels;
 using SignalThread.Orbit.GameLog;
@@ -22,22 +23,27 @@ public sealed class CraftingCardTests
         public HashSet<string> Owned { get; } = [];
         public List<string> Opened { get; } = [];
         public TaskCompletionSource? Hold { get; set; }
+        public OnlineLookups Lookup { get; }
         public ScCraftingViewModel Vm { get; }
 
-        public Rig() => Vm = new ScCraftingViewModel(new ScCraftingLookups(
-            text => Task.FromResult<IReadOnlyList<ScBlueprint>?>(WikiDown ? null : [new("rifle", "Rifle", "FPS Weapon", 1, false), new("other", "Other", null, 1, false), new("start", "Starter", null, 0, true)]),
-            async id =>
+        public Rig()
+        {
+            Lookup = new OnlineLookups(() => Blocked);
+            Vm = new ScCraftingViewModel(new ScCraftingLookups(
+            (text, _) => Task.FromResult<IReadOnlyList<ScBlueprint>?>(WikiDown ? null : [new("rifle", "Rifle", "FPS Weapon", 1, false), new("other", "Other", null, 1, false), new("start", "Starter", null, 0, true)]),
+            async (id, _) =>
             {
                 Lookups++;
                 if (id == "rifle" && Hold is { } hold) await hold.Task;
                 return WikiDown ? null : new ScRecipe(id, id, Guid.Empty, TimeSpan.FromMinutes(3), [new("Gold", Gold, 0.02, null, "gold"), new("Gem", null, null, 7, "gem")]);
             },
-            key => Task.FromResult<ScMaterialSource?>(WikiDown ? null : key == "gold"
+            (key, _) => Task.FromResult<ScMaterialSource?>(WikiDown ? null : key == "gold"
                 ? new("Gold (Ore)", ["Ship"], [new("Yela", "Stanton", "Crusader", 1, 0.2, 2, 10, 0.1), new("Ring", "Nyx", "Nyx", 1, 0.1, 5, 10, 0.05)]) : new(key, [], [])),
-            _ => Task.FromResult<IReadOnlyList<ScShopOffer>?>(WikiDown ? null : [new(5000, "Shop")]),
-            () => Task.FromResult<IReadOnlyList<UexCommodityPrice>>(UexDown ? [] : [new(1, "Gold", null, 1, "TDD", null, null, null, 25_000, 0, null, null, null, null)]),
-            () => Task.FromResult<IReadOnlyList<UexMarketPrice>>(UexDown ? [] : [new(42, "rifle", null, 5, true, "unit", 2_000_000, 3)])),
-            () => Blocked, c => Saved = c, id => id == Gold ? Bought : null, Owned.Contains, (url, _) => Opened.Add(url));
+            (_, _) => Task.FromResult<IReadOnlyList<ScShopOffer>?>(WikiDown ? null : [new(5000, "Shop")]),
+            _ => Task.FromResult<IReadOnlyList<UexCommodityPrice>>(UexDown ? [] : [new(1, "Gold", null, 1, "TDD", null, null, null, 25_000, 0, null, null, null, null)]),
+            _ => Task.FromResult<IReadOnlyList<UexMarketPrice>>(UexDown ? [] : [new(42, "rifle", null, 5, true, "unit", 2_000_000, 3)])),
+            Lookup, c => Saved = c, id => id == Gold ? Bought : null, Owned.Contains, (url, _) => Opened.Add(url));
+        }
 
         public async Task Pick(string id)
         {
@@ -189,25 +195,90 @@ public sealed class CraftingCardTests
     [InlineData(null)]
     public void The_star_system_is_read_from_the_place(string? expected, params string[] path) => Assert.Equal(expected, StarCitizenViewModel.SystemOf(path));
 
+    private static readonly DateTimeOffset Noon = new(2026, 12, 29, 12, 0, 0, TimeSpan.Zero);
+
+    private static CommodityTradeRequested Trade(bool selling, decimal scu)
+        => new(Noon, "SCShop", selling, 100) { ResourceGuid = Gold, Scu = scu };
+
     [Fact]
-    public void A_purchase_in_the_game_log_says_where_some_may_be_until_it_is_sold()
+    public void Only_a_confirmed_purchase_counts_as_bought()
     {
-        var now = new DateTimeOffset(2026, 12, 29, 12, 0, 0, TimeSpan.Zero);
-        var settings = new OrbitOSSettings();
-        var vm = new StarCitizenViewModel(() => settings);
-        CommodityTradeRequested Trade(bool selling, decimal scu) => new(now, "SCShop", selling, 100) { ResourceGuid = Gold, Scu = scu };
+        var hints = new ScPurchaseHints();
+        var (first, second) = (Trade(false, 2), Trade(false, 0.5m));
+        hints.Ask(first, "Area18");
+        hints.Ask(second, "Area18");
+        Assert.StartsWith("You last asked to buy 0.5 SCU at Area18", hints.About(Gold));   // not added up
 
-        vm.ApplyLogEvent(Trade(false, 1));   // place not known
-        Assert.Null(vm.LastBought(Gold));
+        hints.Confirm(first);
+        Assert.StartsWith("You last bought 2 SCU at Area18", hints.About(Gold));
+        hints.Confirm(second);
+        Assert.StartsWith("You last bought 2.5 SCU at Area18", hints.About(Gold));
+        Assert.Null(hints.About(Guid.NewGuid()));
 
-        vm.ApplyLogEvent(new LocationChanged(now, "Area18"));
-        vm.ApplyLogEvent(Trade(false, 2));
-        vm.ApplyLogEvent(Trade(false, 0.5m));
-        Assert.StartsWith("You last bought 2.5 SCU at Area18", vm.LastBought(Gold));
-        Assert.Null(vm.LastBought(Guid.NewGuid()));
+        var sale = Trade(true, 1);
+        hints.Ask(sale, "Lorville");
+        Assert.StartsWith("You last bought 2.5 SCU", hints.About(Gold));   // the sale may have been refused
+        hints.Confirm(sale);
+        Assert.Null(hints.About(Gold));
+    }
 
-        vm.ApplyLogEvent(Trade(true, 1));
-        Assert.Null(vm.LastBought(Gold));
+    [Fact]
+    public void A_purchase_at_an_unknown_place_says_nothing()
+    {
+        var hints = new ScPurchaseHints();
+        var trade = Trade(false, 2);
+        hints.Ask(trade, null);
+        Assert.Null(hints.About(Gold));
+        hints.Confirm(trade);
+        Assert.Null(hints.About(Gold));
+    }
+
+    [Fact]
+    public void A_sale_request_drops_an_older_unconfirmed_purchase()
+    {
+        var hints = new ScPurchaseHints();
+        hints.Ask(Trade(false, 2), "Area18");
+        hints.Ask(Trade(true, 2), "Lorville");
+        Assert.Null(hints.About(Gold));
+    }
+
+    [Fact]
+    public void Reading_the_same_log_again_keeps_what_was_confirmed_and_a_new_log_does_not()
+    {
+        var hints = new ScPurchaseHints();
+        hints.LogStarted(Noon);
+        var trade = Trade(false, 2);
+        hints.Ask(trade, "Area18");
+        hints.Confirm(trade);
+
+        hints.LogStarted(Noon);
+        hints.Ask(Trade(false, 2), "Area18");
+        Assert.StartsWith("You last bought 2 SCU", hints.About(Gold));
+        hints.LogStarted(Noon.AddHours(1));
+        Assert.Null(hints.About(Gold));
+    }
+
+    [Fact]
+    public async Task Requests_stop_when_lookups_are_turned_off_or_the_session_ends()
+    {
+        var rig = new Rig { Hold = new() };
+        var picked = rig.Pick("rifle");
+        rig.Blocked = "Off.";
+        rig.Hold.SetResult();
+        await picked;
+        Assert.Equal((false, false, "Off."), (rig.Vm.HasRecipe, rig.Vm.Loading, rig.Vm.Status));
+
+        (rig.Blocked, rig.Hold) = (null, new());
+        var again = rig.Vm.LookUpCommand.ExecuteAsync(null);
+        rig.Lookup.CancelAll();
+        rig.Hold.SetResult();
+        await again;
+        Assert.False(rig.Vm.HasRecipe);
+        Assert.True(rig.Vm.NeedsLoad);
+
+        rig.Hold = null;
+        await rig.Vm.LookUpCommand.ExecuteAsync(null);
+        Assert.True(rig.Vm.HasRecipe);
     }
 
     [Fact]

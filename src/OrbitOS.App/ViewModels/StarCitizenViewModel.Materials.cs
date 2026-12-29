@@ -45,19 +45,18 @@ public sealed partial class StarCitizenViewModel
         SalvageMarket = Market("salvage", ["Recycled Material Composite", "Construction Materials", "Construction Material Salvage",
             "Construction Material Rubble", "Construction Material Pebbles"]);
 
-        ScMarketViewModel Market(string card, IReadOnlyList<string> materials) => new(materials, () => FetchMarketAsync(card),
-            () => _runningDev || _settings().UseCommunityData ? null : "Online lookups are off in Settings.", () => Clock());
+        ScMarketViewModel Market(string card, IReadOnlyList<string> materials) => new(materials, ct => FetchMarketAsync(card, ct), _lookups, () => Clock());
     }
 
-    private async Task<ScMarketData?> FetchMarketAsync(string card)
+    private async Task<ScMarketData?> FetchMarketAsync(string card, CancellationToken ct)
     {
         _usage?.Count(UsageMetrics.MarketPrices, ("card", card));
         if (_runningDev) return ScSampleMarket.Create(Clock());
         var uex = Uex.Value;
-        var refined = uex.GetAllCommodityPricesAsync();
-        var raw = uex.GetAllRawCommodityPricesAsync();
-        var yields = uex.GetRefineryYieldsAsync();
-        var terminals = uex.GetTerminalsAsync(type: null);
+        var refined = uex.GetAllCommodityPricesAsync(ct);
+        var raw = uex.GetAllRawCommodityPricesAsync(ct);
+        var yields = uex.GetRefineryYieldsAsync(ct);
+        var terminals = uex.GetTerminalsAsync(type: null, ct);
         await Task.WhenAll(refined, raw, yields, terminals).ConfigureAwait(true);
         var data = new ScMarketData(await refined, await raw, await yields, await terminals);
         return data.Refined.Count == 0 && data.Raw.Count == 0 ? null : data;

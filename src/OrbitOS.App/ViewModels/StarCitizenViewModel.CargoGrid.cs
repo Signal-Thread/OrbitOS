@@ -13,10 +13,10 @@ public sealed partial class StarCitizenViewModel
     public ScCargoGridViewModel CargoGrid { get; private set; } = null!;
 
     private void InitCargoGrid() => CargoGrid = new ScCargoGridViewModel(
-        name => _runningDev
+        (name, ct) => _runningDev
             ? Task.FromResult(SampleCargoShip.Name.Contains(name, StringComparison.OrdinalIgnoreCase) ? SampleCargoShip : null)
-            : Wiki.Value.GetVehicleAsync(name),
-        () => _runningDev || _settings().UseCommunityData ? null : "Online lookups are off in Settings.");
+            : Wiki.Value.GetVehicleAsync(name, ct),
+        _lookups);
 
     /// <summary>On start: nothing until a ship is known, or the sample one.</summary>
     private void ShowCargoGrid()

@@ -84,7 +84,7 @@ public sealed class MiningSalvageCardTests
     public async Task Picking_another_material_ranks_the_same_download()
     {
         var fetches = 0;
-        var market = new ScMarketViewModel(["Gold", "Iron", "Ice"], () => { fetches++; return Task.FromResult<ScMarketData?>(Data); }, () => null, () => T0);
+        var market = new ScMarketViewModel(["Gold", "Iron", "Ice"], _ => { fetches++; return Task.FromResult<ScMarketData?>(Data); }, new OnlineLookups(() => null), () => T0);
         Assert.Null(market.Best);
 
         await market.GetPricesCommand.ExecuteAsync(null);
@@ -106,7 +106,7 @@ public sealed class MiningSalvageCardTests
     [InlineData("ten", "")]
     public async Task Load_is_never_misread(string typed, string expected)
     {
-        var market = new ScMarketViewModel(["Iron"], () => Task.FromResult<ScMarketData?>(Data), () => null, () => T0) { Load = typed };
+        var market = new ScMarketViewModel(["Iron"], _ => Task.FromResult<ScMarketData?>(Data), new OnlineLookups(() => null), () => T0) { Load = typed };
         await market.GetPricesCommand.ExecuteAsync(null);
         Assert.Equal(expected, market.Sections[0].Rows[0].Detail);
     }
@@ -115,7 +115,7 @@ public sealed class MiningSalvageCardTests
     public async Task Prices_that_arrive_after_a_mode_switch_are_dropped()
     {
         var answer = new TaskCompletionSource<ScMarketData?>();
-        var market = new ScMarketViewModel(["Gold"], () => answer.Task, () => null, () => T0);
+        var market = new ScMarketViewModel(["Gold"], _ => answer.Task, new OnlineLookups(() => null), () => T0);
         var pending = market.GetPricesCommand.ExecuteAsync(null);
 
         market.Clear();

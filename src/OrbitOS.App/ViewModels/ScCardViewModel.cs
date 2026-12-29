@@ -92,7 +92,7 @@ public sealed class ScShipStatusCard(StarCitizenViewModel sc)
 
 /// <summary>Ship specs from the community wiki.</summary>
 public sealed class ScSpecsCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.specs", Resources.StarCitizenStrings.CardSpecs,
-        s => [s.SpecsStatus]);
+        s => [s.Specs.Status]);
 
 /// <summary>A trade route from the player's location that ends in a loop, from community prices.</summary>
 public sealed class ScTradeCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.trade", Resources.StarCitizenStrings.CardTrade,

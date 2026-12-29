@@ -15,22 +15,22 @@ public sealed partial class ScMarketViewModel : ObservableObject
 {
     private const string Intro = "Prices come from UEX Corp when you press Get prices. What you pick stays on this PC.";
 
-    private readonly Func<Task<ScMarketData?>> _fetch;
-    private readonly Func<string?> _blocked;
+    private readonly Func<CancellationToken, Task<ScMarketData?>> _fetch;
+    private readonly OnlineLookups _lookups;
+    private readonly LookupScope _download;
     private readonly Func<DateTimeOffset> _clock;
     private ScMarketData? _data;
-    private int _generation;
 
     /// <summary>Creates the price lookup.</summary>
     /// <param name="materials">What can be picked; the first one is picked to start with.</param>
     /// <param name="fetch">Downloads the prices; null when the service did not answer.</param>
-    /// <param name="blocked">Why a download is not allowed right now, or null.</param>
+    /// <param name="lookups">Whether the player allows a download.</param>
     /// <param name="clock">The clock, for the age of old reports.</param>
-    public ScMarketViewModel(IReadOnlyList<string> materials, Func<Task<ScMarketData?>> fetch, Func<string?> blocked, Func<DateTimeOffset> clock)
+    public ScMarketViewModel(IReadOnlyList<string> materials, Func<CancellationToken, Task<ScMarketData?>> fetch, OnlineLookups lookups, Func<DateTimeOffset> clock)
     {
         Materials = materials;
         _material = materials[0];
-        (_fetch, _blocked, _clock) = (fetch, blocked, clock);
+        (_fetch, _lookups, _download, _clock) = (fetch, lookups, lookups.Scope(), clock);
     }
 
     /// <summary>What can be picked.</summary>
@@ -57,28 +57,30 @@ public sealed partial class ScMarketViewModel : ObservableObject
     private async Task GetPricesAsync()
     {
         if (Busy) return;
-        if (_blocked() is { } why) { Status = why; return; }
-        var generation = _generation;
+        if (_lookups.Blocked is { } why) { Status = why; return; }
+        using var run = _download.Begin();
         Busy = true;
         Status = "Fetching prices…";
         try
         {
-            var fetched = await _fetch().ConfigureAwait(true);
-            if (generation != _generation) return; // cleared meanwhile: these prices belong to the other mode
-            if (fetched is { } data)
+            if (await run.AskAsync(_fetch).ConfigureAwait(true) is { } data)
             {
                 _data = data;
                 Show();
             }
             else Status = "UEX did not answer; try again later.";
         }
-        finally { if (generation == _generation) Busy = false; }
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested)
+        {
+            if (run.IsLatest) Status = _lookups.Stopped;
+        }
+        finally { if (run.IsLatest) Busy = false; }
     }
 
     /// <summary>Forget the prices, and any still on their way (developer mode was switched).</summary>
     internal void Clear()
     {
-        _generation++;
+        _download.Cancel();
         Busy = false;
         _data = null;
         Sections.Clear();

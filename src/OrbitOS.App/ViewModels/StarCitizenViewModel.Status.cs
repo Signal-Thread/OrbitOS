@@ -181,7 +181,7 @@ public sealed partial class StarCitizenViewModel
 
         // Hit points from the community wiki's specs for this ship class (only when online lookups are on). The
         // telemetry gives ratios only; the shield pool is assumed to split evenly across the faces.
-        var specs = v is not null && string.Equals(_specsFor, SpecLookupKey(v.ClassName, null), StringComparison.Ordinal) ? _specs : null;
+        var specs = v is not null && string.Equals(Specs.Ship, SpecLookupKey(v.ClassName, null), StringComparison.Ordinal) ? Specs.Specs : null;
         double? shieldPool = specs?.ShieldHp is > 0 ? specs.ShieldHp : null;
         double? hullPool = specs?.HullHp is > 0 ? specs.HullHp : null;
         var faceCount = ShieldLayout switch { ScShieldLayout.Quadrant => 4, ScShieldLayout.FrontBack => 2, _ => 1 };

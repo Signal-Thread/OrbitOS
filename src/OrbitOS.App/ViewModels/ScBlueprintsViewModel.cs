@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OrbitOS.App.Services;
 using OrbitOS.App.Services.Blueprints;
 using OrbitOS.App.Settings;
 using StarCitizen.Community.Wiki;
@@ -46,27 +47,31 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
     /// <summary>How many contracts of each giver are listed until the player asks for all.</summary>
     internal const int ShortList = 3;
 
-    private readonly Func<string, Task<IReadOnlyList<ScBlueprint>?>> _search;
-    private readonly Func<string, Task<IReadOnlyList<ScBlueprintMission>?>> _missionsFor;
-    private readonly Func<string?> _blocked;
+    private readonly Func<string, CancellationToken, Task<IReadOnlyList<ScBlueprint>?>> _search;
+    private readonly Func<string, CancellationToken, Task<IReadOnlyList<ScBlueprintMission>?>> _missionsFor;
+    private readonly OnlineLookups _lookups;
+    private readonly LookupScope _searchLookup, _missionLookup;
     private readonly Action<IReadOnlyList<WantedBlueprint>> _save;
     private readonly BlueprintCatalog _catalog;
     private readonly HashSet<string> _dismissed = new(StringComparer.OrdinalIgnoreCase);
     private OwnedBlueprints _owned = new([], () => { });
     private bool _syncing;
     private readonly Dictionary<string, IReadOnlyList<ScBlueprintMission>> _missions = new(StringComparer.OrdinalIgnoreCase);
-    private int _generation, _loading;
+    private bool _loading;
 
     /// <summary>Creates the card's state.</summary>
     /// <param name="search">Finds blueprints by part of a name; null when the service did not answer.</param>
     /// <param name="missionsFor">The missions that reward a blueprint; null when the service did not answer.</param>
-    /// <param name="blocked">Why a lookup is not allowed right now, or null.</param>
+    /// <param name="lookups">Whether the player allows a lookup.</param>
     /// <param name="save">Keeps the choice after the player, or Game.log, changed it.</param>
     /// <param name="catalog">All blueprint names, to add one by hand.</param>
-    public ScBlueprintsViewModel(Func<string, Task<IReadOnlyList<ScBlueprint>?>> search,
-        Func<string, Task<IReadOnlyList<ScBlueprintMission>?>> missionsFor, Func<string?> blocked,
+    public ScBlueprintsViewModel(Func<string, CancellationToken, Task<IReadOnlyList<ScBlueprint>?>> search,
+        Func<string, CancellationToken, Task<IReadOnlyList<ScBlueprintMission>?>> missionsFor, OnlineLookups lookups,
         Action<IReadOnlyList<WantedBlueprint>> save, BlueprintCatalog catalog)
-        => (_search, _missionsFor, _blocked, _save, _catalog) = (search, missionsFor, blocked, save, catalog);
+    {
+        (_search, _missionsFor, _lookups, _save, _catalog) = (search, missionsFor, lookups, save, catalog);
+        (_searchLookup, _missionLookup) = (lookups.Scope(), lookups.Scope());
+    }
 
     /// <summary>What to search for, as typed.</summary>
     [ObservableProperty] private string _query = "";
@@ -106,11 +111,9 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
         _dismissed.Clear();
         OnPropertyChanged(nameof(HasSeen));
         OwnedQuery = "";
-        _generation++;
-        _loading = 0;
-        Searching = false;
-        Query = SearchStatus = "";
-        Hits.Clear();
+        _missionLookup.Cancel();
+        _loading = false;
+        CloseSearch();
         _missions.Clear();
         Wanted.Clear();
         foreach (var w in wanted)
@@ -131,14 +134,13 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
         var text = Query.Trim();
         if (Searching || text.Length == 0) return;
         if (text.Length < 2) { SearchStatus = "Type at least two letters."; return; }
-        if (_blocked() is { } why) { SearchStatus = why; return; }
-        var generation = _generation;
+        if (_lookups.Blocked is { } why) { SearchStatus = why; return; }
+        using var run = _searchLookup.Begin();
         Searching = true;
         SearchStatus = "Searching…";
         try
         {
-            var found = await _search(text).ConfigureAwait(true);
-            if (generation != _generation) return;
+            var found = await run.AskAsync(ct => _search(text, ct)).ConfigureAwait(true);
             Hits.Clear();
             foreach (var b in found ?? [])
                 if (!IsChosen(b.Name) && !Hits.Any(h => SameName(h.Name, b.Name))) Hits.Add(new(b.Name, Describe(b)));
@@ -148,13 +150,19 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
                 : found.Count >= ScWikiClient.MaxBlueprints ? $"Only the first {ScWikiClient.MaxBlueprints} matches are shown. Type more of the name to narrow it down."
                 : "";
         }
-        finally { if (generation == _generation) Searching = false; }
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested)
+        {
+            if (run.IsLatest) SearchStatus = _lookups.Stopped;
+        }
+        finally { if (run.IsLatest) Searching = false; }
     }
 
-    /// <summary>Close the search results.</summary>
+    /// <summary>Close the search results, or give up on a search that is still running.</summary>
     [RelayCommand]
     private void CloseSearch()
     {
+        _searchLookup.Cancel();
+        Searching = false;
         Hits.Clear();
         Query = SearchStatus = "";
     }
@@ -186,25 +194,25 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
     internal async Task LoadMissionsAsync()
     {
         var missing = Wanted.Select(w => w.Name).Where(n => !_missions.ContainsKey(n)).ToList();
-        if (missing.Count == 0 || _blocked() is not null) { Show(); return; }
-        var generation = _generation;
-        _loading++;
+        if (missing.Count == 0 || _lookups.Blocked is not null) { Show(); return; }
+        using var run = _missionLookup.Begin();   // takes over what an earlier one had not loaded yet
+        _loading = true;
         Show();
         try
         {
             foreach (var name in missing)
             {
-                var missions = await _missionsFor(name).ConfigureAwait(true);
-                if (generation != _generation) return;
+                var missions = await run.AskAsync(ct => _missionsFor(name, ct)).ConfigureAwait(true);
                 if (missions is null) break;   // the service is down: don't ask it once for each blueprint
                 _missions[name] = missions;
             }
         }
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested) { }   // Show offers to try again
         finally
         {
-            if (generation == _generation)
+            if (run.IsLatest)
             {
-                _loading--;
+                _loading = false;
                 Show();
             }
         }
@@ -256,10 +264,10 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
         Givers.Clear();
         foreach (var g in all) Givers.Add(ShowAll ? g : g with { Missions = g.Missions.Take(ShortList).ToList() });
 
-        NeedsLoad = notLoaded && _loading == 0;
+        NeedsLoad = notLoaded && !_loading;
         Status = Wanted.Count == 0 ? "Search for a blueprint and add it to see which contracts reward it."
-            : _loading > 0 ? "Looking up missions…"
-            : notLoaded ? _blocked() ?? "The Star Citizen Wiki did not answer for every blueprint."
+            : _loading ? "Looking up missions…"
+            : notLoaded ? _lookups.Blocked ?? "The Star Citizen Wiki did not answer for every blueprint."
             : open.Count == 0 ? "You have every blueprint you chose."
             : Givers.Count == 0 ? "The Wiki knows no released mission for these."
             : "";

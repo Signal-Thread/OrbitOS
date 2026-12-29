@@ -9,7 +9,7 @@ namespace OrbitOS.App.ViewModels;
 // player's own choice is neither shown nor changed. The star system and the purchases it uses stay on this PC.
 public sealed partial class StarCitizenViewModel
 {
-    private readonly Dictionary<Guid, (decimal Scu, string Place)> _bought = new();
+    private readonly ScPurchaseHints _purchases = new();
 
     /// <summary>What a blueprint needs, what that costs and where to mine it.</summary>
     public ScCraftingViewModel Crafting { get; private set; } = null!;
@@ -18,20 +18,20 @@ public sealed partial class StarCitizenViewModel
     {
         Crafting = new ScCraftingViewModel(
             new ScCraftingLookups(
-                text => _runningDev ? ScSampleCrafting.Search(text) : Wiki.Value.SearchBlueprintsAsync(text),
-                id => _runningDev ? ScSampleCrafting.Recipe(id) : Wiki.Value.GetRecipeAsync(id),
-                key => _runningDev ? ScSampleCrafting.Source(key) : Wiki.Value.GetMaterialSourceAsync(key),
-                id => _runningDev ? ScSampleCrafting.Offers() : Wiki.Value.GetShopOffersAsync(id),
-                () => _runningDev ? ScSampleCrafting.TerminalPrices() : Uex.Value.GetAllCommodityPricesAsync(),
-                () => _runningDev ? ScSampleCrafting.MarketPrices() : Uex.Value.GetMarketPricesAsync()),
-            () => _runningDev || _settings().UseCommunityData ? null : "Online lookups are off in Settings.",
+                (text, ct) => _runningDev ? ScSampleCrafting.Search(text) : Wiki.Value.SearchBlueprintsAsync(text, ct),
+                (id, ct) => _runningDev ? ScSampleCrafting.Recipe(id) : Wiki.Value.GetRecipeAsync(id, ct),
+                (key, ct) => _runningDev ? ScSampleCrafting.Source(key) : Wiki.Value.GetMaterialSourceAsync(key, ct),
+                (id, ct) => _runningDev ? ScSampleCrafting.Offers() : Wiki.Value.GetShopOffersAsync(id, ct),
+                ct => _runningDev ? ScSampleCrafting.TerminalPrices() : Uex.Value.GetAllCommodityPricesAsync(ct),
+                ct => _runningDev ? ScSampleCrafting.MarketPrices() : Uex.Value.GetMarketPricesAsync(ct)),
+            _lookups,
             choice =>
             {
                 if (_runningDev) return;
                 _settings().Crafting = choice;
                 saveSettings?.Invoke();
             },
-            LastBought,
+            _purchases.About,
             name => _owned.Has(name),
             (url, what) => SystemShell.Open(url, what));
         Crafting.Load(_settings().Crafting);
@@ -44,25 +44,15 @@ public sealed partial class StarCitizenViewModel
         Crafting.LookUpAsync().Forget("Star Citizen: crafting");
     }
 
-    /// <summary>Where the player last bought this material, since some may still be there, or null.</summary>
-    internal string? LastBought(Guid material)
-        => _bought.TryGetValue(material, out var b) ? $"You last bought {b.Scu.ToString("#,0.##", Inv)} SCU at {b.Place}, so some may be there or in your ship" : null;
+    /// <summary>Tests: what the card says about where the player bought this material.</summary>
+    internal string? PurchaseHint(Guid material) => _purchases.About(material);
 
-    /// <summary>
-    /// Game.log names the material and amount of a trade, so remember where the player last bought each one. It never lists
-    /// what is stored where, and selling some means the rest may be anywhere.
-    /// </summary>
+    /// <summary>Remembers where the player asked to buy a material; the balance says later whether they did.</summary>
     private void NoteMaterial(GameLogEvent e)
     {
-        if (e is LogStarted) _bought.Clear();
-        else if (e is CommodityTradeRequested { ResourceGuid: { } id } trade)
-        {
-            var place = _tradeLocationIsLive && trade.Timestamp >= _startedAt && _tradeLocation.Count > 0 ? _tradeLocation[^1]
-                : _session.Location is { } code && TradeLocation(code) is { Count: > 0 } path ? path[^1] : null;
-            if (trade is { Selling: false, Scu: { } scu and > 0 } && place is not null)
-                _bought[id] = (_bought.TryGetValue(id, out var b) && b.Place == place ? b.Scu + scu : scu, place);
-            else _bought.Remove(id);
-        }
+        if (e is LogStarted) _purchases.LogStarted(e.Timestamp);
+        else if (e is CommodityTradeRequested trade)
+            _purchases.Ask(trade, (_places.At(trade.Timestamp) ?? (_session.Location is { } code ? TradeLocation(code) : [])).LastOrDefault());
         else return;
         Crafting.Refresh();
     }

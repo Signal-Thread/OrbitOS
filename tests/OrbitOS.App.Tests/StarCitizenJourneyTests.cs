@@ -506,4 +506,76 @@ public sealed class StarCitizenJourneyTests
         Assert.Contains("Mining  2 min", h.Vm.ActivityEarningsLines);
         Assert.Contains("On foot  0 min  +50,000", h.Vm.ActivityEarningsLines);
     }
+
+    private static readonly Guid Gold = Guid.NewGuid();
+
+    private static CommodityTradeRequested Buy(DateTimeOffset at)
+        => new(at, "SCShop", false, 500) { ResourceGuid = Gold, Scu = 2, ScuMatchesBoxes = true };
+
+    /// <summary>The trade log is on but has no lists to look anything up in, so every trade waits.</summary>
+    private static ScTradeLogEntry Traded(Harness h, DateTimeOffset at)
+    {
+        h.Settings.UexTradeLog.Enabled = true;
+        h.Vm.TradeLog = new ScTradeLogViewModel(() => h.Settings.UexTradeLog, () => throw new InvalidOperationException("No network in tests"),
+            () => throw new InvalidOperationException("No network in tests"), () => h.Now);
+        h.Vm.ApplyLogEvent(Buy(at));
+        return h.Vm.TradeLog.Entries[0];
+    }
+
+    [Fact]
+    public void A_trade_belongs_to_the_place_telemetry_reported_when_it_was_made()
+    {
+        using var h = new Harness();
+        h.Send(OnFoot("Lorville"));
+        h.Now += TimeSpan.FromSeconds(2);
+        h.Send(OnFoot("Lorville"));
+        h.Now += TimeSpan.FromSeconds(30);
+        h.Send(OnFoot("Teasa"));
+
+        var entry = Traded(h, T0.AddSeconds(1));   // the line is read only now
+
+        Assert.True(entry.PlaceIsLive);
+        Assert.Equal("Lorville", entry.Place[^1]);
+        Assert.False(Traded(h, T0.AddSeconds(15)).PlaceIsLive);
+    }
+
+    [Fact]
+    public void A_place_from_before_telemetry_dropped_is_not_live()
+    {
+        using var h = new Harness();
+        var last = h.Send(OnFoot("Lorville"));
+        h.Vm.NotePlace(ScTelemetryStatus.Connecting, last);
+        h.Vm.ShowStatus(ScTelemetryStatus.Connecting, last);
+        h.Now += TimeSpan.FromSeconds(1);
+        // Connected again, but the client still holds the frame from before.
+        h.Vm.NotePlace(ScTelemetryStatus.Connected, last);
+
+        Assert.False(Traded(h, h.Now).PlaceIsLive);
+    }
+
+    [Fact]
+    public void A_purchase_counts_as_bought_once_the_balance_says_so()
+    {
+        using var h = new Harness();
+        h.Send(OnFoot("Lorville", balance: 10_000));
+        h.Vm.ApplyLogEvent(Buy(T0));
+        Assert.StartsWith("You last asked to buy 2 SCU at Lorville", h.Vm.PurchaseHint(Gold));
+
+        h.Now += TimeSpan.FromSeconds(2);
+        h.Send(OnFoot("Lorville", balance: 9_500));
+        Assert.StartsWith("You last bought 2 SCU at Lorville", h.Vm.PurchaseHint(Gold));
+    }
+
+    [Fact]
+    public void Turning_lookups_off_clears_what_they_found_at_once()
+    {
+        using var h = new Harness(new OrbitOSSettings { UseCommunityData = true });
+        h.Vm.CargoGrid.OwnShipFound(StarCitizen.Community.Wiki.ScWikiClient.ParseVehicleResponse("""{"name":"Cutlass Black"}"""));
+        Assert.Equal("Cutlass Black", h.Vm.CargoGrid.Ship);
+
+        h.Settings.UseCommunityData = false;
+        h.Vm.StopWhatWasTurnedOff();
+
+        Assert.Equal(("", "Online lookups are off in Settings."), (h.Vm.CargoGrid.Ship, h.Vm.CargoGrid.Status));
+    }
 }

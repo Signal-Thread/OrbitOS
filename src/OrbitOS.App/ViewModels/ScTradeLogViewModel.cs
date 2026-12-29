@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexus.Core.Telemetry;
+using OrbitOS.App.Services;
 using OrbitOS.App.Settings;
 using SignalThread.Orbit.GameLog;
 using StarCitizen.Community.Uex;
@@ -24,16 +25,19 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
     internal static readonly TimeSpan ConfirmWindow = ScEarningsTracker.TradeWindow + TimeSpan.FromSeconds(5);
     private const int MaxFinished = 10;
     private const string Area = "UEX trade log: send";
+    private const string Off = "The trade log is off in Settings.";
 
     private readonly Func<UexTradeLogSettings> _settings;
     private readonly Func<UexClient> _uex;
     private readonly Func<ScWikiClient> _wiki;
     private readonly Func<DateTimeOffset> _clock;
+    private readonly OnlineLookups _lookups;
 
     /// <summary>Creates the card's state; nothing is sent or looked up until a trade is added.</summary>
     public ScTradeLogViewModel(Func<UexTradeLogSettings> settings, Func<UexClient> uex, Func<ScWikiClient> wiki, Func<DateTimeOffset> clock)
     {
         (_settings, _uex, _wiki, _clock) = (settings, uex, wiki, clock);
+        _lookups = new OnlineLookups(() => settings().Enabled ? null : Off);
         Refresh();
     }
 
@@ -50,7 +54,7 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
     public void Add(CommodityTradeRequested trade, IReadOnlyList<string> place, bool placeIsLive)
     {
         if (!_settings().Enabled) return;
-        var entry = new ScTradeLogEntry(this, trade, place, placeIsLive);
+        var entry = new ScTradeLogEntry(this, trade, place, placeIsLive, _lookups.Scope());
         Entries.Insert(0, entry);
         foreach (var old in Entries.Where(e => e.IsFinished).Skip(MaxFinished).ToList()) Entries.Remove(old);
         LookUpAsync(entry).Forget("UEX trade log: look up");
@@ -76,12 +80,33 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
     }
 
     /// <summary>Drops every trade (developer mode was switched).</summary>
-    internal void Clear() => Entries.Clear();
+    internal void Clear()
+    {
+        foreach (var e in Entries) e.Lookup.Cancel();
+        Entries.Clear();
+    }
+
+    /// <summary>
+    /// The session ended, so nothing will confirm the trades still in progress: the player decides about those. One
+    /// that is already on its way to UEX is left alone, since UEX may have saved it.
+    /// </summary>
+    internal void Stop()
+    {
+        _lookups.CancelAll();
+        foreach (var e in Entries.Where(e => !e.IsAsked && !e.IsSending && !e.IsFinished))
+            e.Ask("OrbitOS stopped following the game before this trade was done. Check it before you send it.");
+    }
+
+    /// <summary>The player may just have turned the trade log off: end its lookups now.</summary>
+    internal void FollowConsent()
+    {
+        if (_lookups.Blocked is not null) _lookups.CancelAll();
+    }
 
     /// <summary>Developer mode: made-up trades that are never sent.</summary>
     internal void ShowSample(IReadOnlyList<UexTerminal> terminals, DateTimeOffset now)
     {
-        Entries.Clear();
+        Clear();
         Entries.Add(Sample(new CommodityTradeRequested(now, "SCShop_Admin", true, 121_500) { Scu = 40, ScuMatchesBoxes = true }, 2, "Agricium",
             "Check this trade: more than one terminal fits."));
         var sent = Sample(new CommodityTradeRequested(now.AddMinutes(-20), "SCShop_Admin", false, 96_000) { Scu = 40, ScuMatchesBoxes = true }, 1, "Laranite", "");
@@ -91,7 +116,7 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
 
         ScTradeLogEntry Sample(CommodityTradeRequested trade, int id, string name, string ask)
         {
-            var e = new ScTradeLogEntry(this, trade, [], true) { IsSample = true, IsLookingUp = false, Confirmed = true };
+            var e = new ScTradeLogEntry(this, trade, [], true, _lookups.Scope()) { IsSample = true, IsLookingUp = false, Confirmed = true };
             e.Commodities = [new UexCommodity(id, name, null, null, false, true, true, false, true, true)];
             e.Commodity = e.Commodities[0];
             e.Terminals = terminals;
@@ -100,12 +125,17 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
         }
     }
 
-    internal void Drop(ScTradeLogEntry entry) => Entries.Remove(entry);
+    internal void Drop(ScTradeLogEntry entry)
+    {
+        entry.Lookup.Cancel();
+        Entries.Remove(entry);
+    }
 
     /// <summary>The player pressed Send. A trade still missing its commodity or terminal is looked up again instead.</summary>
     internal async Task SendByHandAsync(ScTradeLogEntry entry)
     {
         if (entry.IsSample) { entry.Finish("Sample trade: nothing was sent."); return; }
+        if (_lookups.Blocked is { } off) { entry.Ask(off); return; }
         if (entry.Commodities.Count == 0 || entry.Terminals.Count == 0)
         {
             entry.IsAsked = false;
@@ -117,14 +147,15 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
 
     private async Task LookUpAsync(ScTradeLogEntry e)
     {
+        using var run = e.Lookup.Begin();
         e.IsLookingUp = true;
         try
         {
             var uex = _uex();
-            var commodities = await uex.GetCommoditiesAsync().ConfigureAwait(true);
+            var commodities = await run.AskAsync(uex.GetCommoditiesAsync).ConfigureAwait(true);
             var known = commodities.FirstOrDefault(c => c.GameId is not null && c.GameId == e.Trade.ResourceGuid);
             if (known is null && commodities.Count > 0 && e.Trade.ResourceGuid is { } id
-                && await _wiki().GetCommodityNameAsync(id).ConfigureAwait(true) is { } name)
+                && await run.AskAsync(ct => _wiki().GetCommodityNameAsync(id, ct)).ConfigureAwait(true) is { } name)
             {
                 var same = commodities.Where(c => SameCommodity(c.Name, name)).ToList();
                 if (same.Count == 1) known = same[0];
@@ -133,14 +164,19 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
             e.Commodity = known;
             e.CommodityIsKnown = known is not null;
 
-            var terminals = (await uex.GetTerminalsAsync().ConfigureAwait(true)).Where(t => t.IsAvailable).ToList();
+            var terminals = (await run.AskAsync(ct => uex.GetTerminalsAsync(ct: ct)).ConfigureAwait(true)).Where(t => t.IsAvailable).ToList();
             var here = TerminalsFor(terminals, e.Place, e.Trade.Shop);
             e.Terminals = here.Count > 0 ? here : terminals.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToList();
             e.Terminal = here.Count == 1 ? here[0] : null;
             e.TerminalIsKnown = here.Count == 1 && e.PlaceIsLive;
         }
-        finally { e.IsLookingUp = false; }
-        Decide(e);
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested)
+        {
+            // Dropped or replaced: this trade is not ours to touch any more. Otherwise the trade log was turned off or
+            // the session ended, which Decide asks the player about.
+        }
+        finally { if (run.IsLatest) e.IsLookingUp = false; }
+        if (run.IsLatest) Decide(e);
     }
 
     /// <summary>The terminals the trade can have been made at. A station's Admin office and its shop are separate terminals on UEX.</summary>
@@ -189,8 +225,8 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
     private async Task SendAsync(ScTradeLogEntry e)
     {
         var s = _settings();
-        if (e.IsSending || e.IsFinished) return;
-        if (!s.Enabled) { e.Ask("The trade log is off in Settings."); return; }
+        if (e.IsSending || e.IsFinished || !Entries.Contains(e)) return;
+        if (!s.Enabled) { e.Ask(Off); return; }
         if (!s.HasKeys) { e.Ask("Add your UEX app token and secret key in Settings, then press Send."); return; }
         if (e.Commodity is not { } commodity || e.Terminal is not { } terminal) { e.Ask("Pick the commodity and the terminal, then press Send."); return; }
         if (e.Scu is not { } scu || e.PricePerScu is not { } price) { e.Ask("The log gave no amount, so this trade can't be sent."); return; }
@@ -198,6 +234,7 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
         e.IsSending = true;
         try
         {
+            // Nothing cancels this: UEX may have saved the trade already, and then only its answer says so.
             var test = s.TestMode;
             var r = await _uex().AddUserTradeAsync(new UexUserTrade(terminal.Id, commodity.Id, e.Trade.Selling, scu, price),
                 s.AppToken!, s.SecretKey!, production: !test).ConfigureAwait(true);
@@ -238,9 +275,9 @@ public sealed partial class ScTradeLogEntry : ObservableObject
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private readonly ScTradeLogViewModel _log;
 
-    internal ScTradeLogEntry(ScTradeLogViewModel log, CommodityTradeRequested trade, IReadOnlyList<string> place, bool placeIsLive)
+    internal ScTradeLogEntry(ScTradeLogViewModel log, CommodityTradeRequested trade, IReadOnlyList<string> place, bool placeIsLive, LookupScope lookup)
     {
-        (_log, Trade, Place, PlaceIsLive) = (log, trade, place, placeIsLive);
+        (_log, Trade, Place, PlaceIsLive, Lookup) = (log, trade, place, placeIsLive, lookup);
         // UEX takes whole SCU. The price is worked out from the rounded amount, so the total stays what was paid.
         if (trade.Scu is > 0 and <= 1_000_000 and var exact)
         {
@@ -250,6 +287,8 @@ public sealed partial class ScTradeLogEntry : ObservableObject
     }
 
     internal CommodityTradeRequested Trade { get; }
+    /// <summary>Looks up the commodity and the terminals; ended when the trade is dropped.</summary>
+    internal LookupScope Lookup { get; }
     internal IReadOnlyList<string> Place { get; }
     internal bool PlaceIsLive { get; }
     internal int? Scu { get; }

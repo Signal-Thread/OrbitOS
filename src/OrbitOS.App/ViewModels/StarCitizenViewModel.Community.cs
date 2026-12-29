@@ -1,7 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using Nexus.Core.Telemetry;
+using OrbitOS.App.Services;
 using StarCitizen.Community.Uex;
 using StarCitizen.Community.Wiki;
 using SignalThread.Orbit.GameLog;
@@ -23,9 +24,9 @@ public sealed partial class StarCitizenViewModel
     private static readonly Lazy<UexClient> Uex = new(() => new UexClient(Environment.GetEnvironmentVariable("UEX_API_TOKEN"),
         options: new UexClientOptions { UserAgent = OrbitOSApp.Identity.UserAgent("Uex") }));
 
-    private string? _specsFor;
-    private ScShipSpecs? _specs;
-    private string _combatKey = "", _specKey = "";
+    private readonly OnlineLookups _lookups;
+    private string? _lookupsBlocked;
+    private string _combatKey = "";
 
     // --- combat
     [ObservableProperty] private bool _hasCombat;
@@ -35,10 +36,35 @@ public sealed partial class StarCitizenViewModel
     /// <summary>Warning lights that are lit, when the ship sent no full warning panel.</summary>
     public ObservableCollection<string> CombatLines { get; } = new();
 
-    // --- ship specs
-    [ObservableProperty] private string _specsStatus = "Board a ship to see its specs.";
-    /// <summary>"Label: value" lines from the Wiki.</summary>
-    public ObservableCollection<string> SpecLines { get; } = new();
+    /// <summary>What the Wiki knows about the ship being flown.</summary>
+    public ScShipSpecsViewModel Specs { get; private set; } = null!;
+
+    private void InitSpecs()
+    {
+        Specs = new ScShipSpecsViewModel((ship, ct) => Wiki.Value.GetVehicleAsync(ship, ct), _lookups);
+        Specs.Changed += () => { if (!_runningDev) CargoGrid.OwnShipChanged(Specs.Ship); };
+        Specs.Found += () => CargoGrid.OwnShipFound(Specs.Specs);
+    }
+
+    /// <summary>
+    /// Every tick, and at once when the player takes something back: ends what is no longer allowed, and has the cards
+    /// say what is possible now.
+    /// </summary>
+    private void FollowConsent()
+    {
+        TradeLog.FollowConsent();
+        var blocked = _lookups.Blocked;
+        if (blocked == _lookupsBlocked) return;
+        _lookupsBlocked = blocked;
+        if (blocked is not null)
+        {
+            _lookups.CancelAll();
+            CargoGrid.LookupsOff(blocked);
+        }
+        // The same as at the start: load what the player chose, or say why it is not loaded.
+        Blueprints.LoadMissionsAsync().Forget("Star Citizen: blueprint missions");
+        Crafting.LookUpAsync().Forget("Star Citizen: crafting");
+    }
 
     private void ShowCombatAndCommunity(ScTelemetrySnapshot? snap)
     {
@@ -64,18 +90,7 @@ public sealed partial class StarCitizenViewModel
         else { WeaponGroup = "—"; Countermeasures = "—"; }
         SyncLines(CombatLines, lines, ref _combatKey);
 
-        var ship = SpecLookupKey(v?.ClassName, _session.CurrentShip);
-        if (ship != _specsFor)
-        {
-            _specsFor = ship;
-            _specs = null;
-            SyncLines(SpecLines, [], ref _specKey);
-            if (!_runningDev) CargoGrid.OwnShipChanged(ship);
-            if (ship is null) SpecsStatus = "Board a ship to see its specs.";
-            else if (!_settings().UseCommunityData) SpecsStatus = "Online lookups are off in Settings.";
-            else if (_runningDev) SpecsStatus = "Developer mode: no lookups.";
-            else LookUpSpecsAsync(ship).Forget("Star Citizen: ship specs");
-        }
+        Specs.FollowAsync(SpecLookupKey(v?.ClassName, _session.CurrentShip), _runningDev).Forget("Star Citizen: ship specs");
         FollowTrade(snap);
     }
 
@@ -90,29 +105,4 @@ public sealed partial class StarCitizenViewModel
         : null;
 
     private static string Count(uint? n) => n?.ToString(CultureInfo.InvariantCulture) ?? "?";
-
-    private async Task LookUpSpecsAsync(string ship)
-    {
-        SpecsStatus = "Looking up " + ship + "…";
-        var specs = await Wiki.Value.GetVehicleAsync(ship).ConfigureAwait(true);
-        if (_specsFor != ship) return; // the player changed ships meanwhile
-        _specs = specs;
-        CargoGrid.OwnShipFound(specs);
-        if (specs is null) { SpecsStatus = "No specs found for " + ship + " (or the Wiki is unreachable)."; return; }
-        SpecsStatus = $"{specs.Manufacturer} {specs.Name}".Trim() + (specs.GameVersion is { } gv ? $" · data for {gv}" : "");
-        var lines = new List<string>();
-        void Add(string label, string? value) { if (!string.IsNullOrWhiteSpace(value)) lines.Add($"{label}: {value}"); }
-        string? N(double? d, string unit = "") => d is { } x ? x.ToString("N0", CultureInfo.InvariantCulture) + unit : null;
-        Add("Role", specs.Role ?? specs.Focus ?? specs.Career);
-        Add("Size", specs.Size);
-        Add("Crew", specs.CrewMin is { } cmin ? specs.CrewMax is { } cmax && cmax != cmin ? $"{cmin}–{cmax}" : $"{cmin}" : null);
-        Add("Cargo", N(specs.CargoScu, " SCU"));
-        Add("SCM / max", specs.ScmSpeed is not null || specs.MaxSpeed is not null ? $"{N(specs.ScmSpeed) ?? "?"} / {N(specs.MaxSpeed) ?? "?"} m/s" : null);
-        Add("Shields", N(specs.ShieldHp, " HP"));
-        Add("Hull", N(specs.HullHp, " HP"));
-        Add("Hydrogen", N(specs.HydrogenFuelCapacity));
-        Add("Quantum fuel", N(specs.QuantumFuelCapacity));
-        Add("In-game price", N(specs.PriceAuec, " aUEC"));
-        SyncLines(SpecLines, lines, ref _specKey);
-    }
 }

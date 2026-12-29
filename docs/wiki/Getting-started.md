@@ -59,7 +59,7 @@ string? log = GameLogPaths.Resolve();   // the newest Game.log, or null
 string[] channels = [.. GameLogPaths.Candidates().Select(path => Path.GetDirectoryName(path)!).Distinct()];
 ```
 
-Automatic detection works on Windows. Elsewhere, or for an unusual install, ask the player for the folder or set `STARCITIZEN_GAMELOG` to the log or the folder it is in.
+Automatic detection works on Windows, and on Linux for the Wine and Proton prefixes of the usual launchers. For an unusual install, ask the player for the folder and pass it to `GameLogPaths.Resolve(folder)`, or set `STARCITIZEN_GAMELOG` to the log or the folder it is in.
 
 ## When something fails
 

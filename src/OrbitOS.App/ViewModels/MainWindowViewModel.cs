@@ -34,6 +34,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             SaveReplay = _boot.Replay.SaveAsync,
         };
         _boot.OptedOut += StarCitizen.StopWhatWasTurnedOff;
+        _boot.GameSourceChanged += StarCitizen.Reconnect;
     }
 
     /// <summary>The Star Citizen dashboard.</summary>

@@ -12,6 +12,9 @@ internal interface ISettingsEffects
     /// <summary>The crash-report or usage-statistics consent changed: start or stop them to match.</summary>
     void ReportingChanged();
 
+    /// <summary>Where Game.log or the telemetry is changed: connect again.</summary>
+    void GameSourceChanged();
+
     /// <summary>The Discord choices changed.</summary>
     void DiscordChanged();
 
@@ -115,6 +118,7 @@ internal sealed class SettingsCoordinator(OrbitOSSettings live, Func<OrbitOSSett
         bool Changed<T>(Func<SettingsDraft, T> part) => !EqualityComparer<T>.Default.Equals(part(from), part(to));
 
         if (Changed(d => (d.CrashReportingEnabled, d.UsageStatsEnabled))) effects.ReportingChanged();
+        if (Changed(d => (d.GameLogPath, d.TelemetryPort))) effects.GameSourceChanged();
         if (Changed(d => (d.DiscordEnabled, d.DiscordLocationDetail, d.DiscordShowHandle))) effects.DiscordChanged();
         if (Changed(d => (d.VoiceEnabled, d.VoiceEngine, d.VoiceName, d.PhononVoice, d.VoiceVolume))) effects.VoiceChanged();
         if (Changed(d => (d.OverlayEnabled, d.OverlayOnlyWhenGameFocused, d.OverlayAlwaysVisible, d.OverlayShowSeconds, d.OverlayBackgroundOpacity)))

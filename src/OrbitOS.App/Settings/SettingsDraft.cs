@@ -1,5 +1,6 @@
 using Nexus.Core.Settings;
 using Nexus.Core.Voice;
+using SignalThread.Orbit.Telemetry;
 
 namespace OrbitOS.App.Settings;
 
@@ -30,6 +31,12 @@ public sealed record SettingsDraft
 
     /// <summary>See <see cref="OrbitOSSettings.TelemetryPassphrase"/>.</summary>
     public string? TelemetryPassphrase { get; init => field = Tidy(value); }
+
+    /// <summary>See <see cref="OrbitOSSettings.GameLogPath"/>.</summary>
+    public string? GameLogPath { get; init => field = Tidy(value); }
+
+    /// <summary>See <see cref="OrbitOSSettings.TelemetryPort"/>.</summary>
+    public int TelemetryPort { get; init => field = Math.Clamp(value, 1, 65535); } = ScTelemetryProbe.DefaultPort;
 
     /// <summary>See <see cref="OrbitOSSettings.ShieldAdvice"/>.</summary>
     public bool ShieldAdvice { get; init; }
@@ -130,6 +137,8 @@ public sealed record SettingsDraft
         CommunityDataPrompted = s.CommunityDataPrompted,
         ReadPassphraseFromGame = s.ReadPassphraseFromGame,
         TelemetryPassphrase = s.TelemetryPassphrase,
+        GameLogPath = s.GameLogPath,
+        TelemetryPort = s.TelemetryPort,
         ShieldAdvice = s.ShieldAdvice,
         GameActionsEnabled = s.GameActionsEnabled,
         SaveReplayOnDeath = s.SaveReplayOnDeath,
@@ -171,6 +180,8 @@ public sealed record SettingsDraft
         s.CommunityDataPrompted = CommunityDataPrompted;
         s.ReadPassphraseFromGame = ReadPassphraseFromGame;
         s.TelemetryPassphrase = TelemetryPassphrase;
+        s.GameLogPath = GameLogPath;
+        s.TelemetryPort = TelemetryPort;
         s.ShieldAdvice = ShieldAdvice;
         s.GameActionsEnabled = GameActionsEnabled;
         s.SaveReplayOnDeath = SaveReplayOnDeath;

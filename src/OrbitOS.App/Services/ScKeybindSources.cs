@@ -28,7 +28,7 @@ public static class ScKeybindSources
     internal static IEnumerable<string> ChannelFolders(string? configuredGameLog)
     {
         var dirs = new List<string>();
-        if (!string.IsNullOrWhiteSpace(configuredGameLog) && Path.GetDirectoryName(configuredGameLog) is { } channel)
+        if (!string.IsNullOrWhiteSpace(configuredGameLog) && Path.GetDirectoryName(GameLogPaths.Resolve(configuredGameLog)) is { } channel)
         {
             // Its siblings too: a Game.log under LIVE means PTU may sit next to it.
             dirs.Add(channel);
@@ -55,13 +55,11 @@ public static class ScKeybindSources
             var channel = Path.GetFileName(full);
             if (string.IsNullOrEmpty(channel) || !seen.Add(channel) || !Directory.Exists(full)) continue;
 
-            var client = Path.Combine(full, "user", "client", "0");
-            var actionmaps = Path.Combine(client, "Profiles", "default", "actionmaps.xml");
-            if (File.Exists(actionmaps) && Small(actionmaps))
+            var client = ScGameFolder.Find(full, "user", "client", "0");
+            if (ScGameFolder.Find(client, "Profiles", "default", "actionmaps.xml") is { } actionmaps && Small(actionmaps))
                 files.Add(new KeybindFile(actionmaps, $"{channel}/Profiles/default/actionmaps.xml"));
 
-            var mappings = Path.Combine(client, "Controls", "Mappings");
-            if (Directory.Exists(mappings))
+            if (ScGameFolder.Find(client, "Controls", "Mappings") is { } mappings)
                 foreach (var f in SafeFiles(mappings, "*.xml", SearchOption.TopDirectoryOnly))
                     files.Add(new KeybindFile(f, $"{channel}/Mappings/{Path.GetFileName(f)}"));
         }

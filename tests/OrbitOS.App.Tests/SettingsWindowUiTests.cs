@@ -127,6 +127,43 @@ public sealed class SettingsWindowUiTests(HeadlessUi ui)
         Assert.Equal("stored-token", app.Vault.Values["uex-app-token"]);
     });
 
+    [Fact]
+    public Task Choosing_the_game_folder_says_what_it_finds_and_Save_follows_it() => ui.Run(() =>
+    {
+        using var app = new UiApp();
+        var folder = Directory.CreateTempSubdirectory("orbitos-game-");
+        try
+        {
+            var window = new SettingsWindow(app.Boot, app.Main).Open(400, 720);
+            var (box, line) = (window.FindControl<TextBox>("GameLogBox")!, window.FindControl<TextBlock>("GameLogLine")!);
+            void Type(string text)
+            {
+                box.Text = text;
+                UiWindowExtensions.Settle();
+            }
+
+            Type(Path.Combine(folder.FullName, "no-such"));
+            Assert.Equal("There is no such folder.", line.Text);
+            Type(folder.FullName);
+            Assert.StartsWith("No Game.log in this folder.", line.Text, StringComparison.Ordinal);
+            var live = Directory.CreateDirectory(Path.Combine(folder.FullName, "LIVE")).FullName;
+            Type(live);
+            Assert.StartsWith("Not there yet:", line.Text, StringComparison.Ordinal);
+            var log = Path.Combine(live, "Game.log");
+            File.WriteAllText(log, "");
+            Type(folder.FullName + " ");
+            Assert.Equal("Will follow: " + log, line.Text);
+
+            var again = 0;
+            app.Boot.GameSourceChanged += () => again++;
+            ActionButton(window, "Save").Focus(NavigationMethod.Tab);
+            window.Press(PhysicalKey.Enter);
+            Assert.Equal(1, again);
+            Assert.Equal(folder.FullName, app.Boot.Store.Peek().GameLogPath);
+        }
+        finally { folder.Delete(recursive: true); }
+    });
+
     private static Button ActionButton(Window window, string content)
         => window.Shown<Button>().Single(b => b is not ToggleButton && content.Equals(b.Content));
 

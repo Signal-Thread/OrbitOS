@@ -41,6 +41,7 @@ public class SettingsCoordinatorTests
         }
 
         public void ReportingChanged() => Log.Add("reporting");
+        public void GameSourceChanged() => Log.Add("game");
         public void DiscordChanged() => Log.Add("discord");
         public void VoiceChanged() => Log.Add("voice");
         public void OverlayChanged() => Log.Add("overlay");
@@ -60,7 +61,7 @@ public class SettingsCoordinatorTests
     private static readonly SettingsDraft AllOnDraft = new()
     {
         CrashReportingEnabled = true, UsageStatsEnabled = true, UseCommunityData = true, CommunityDataPrompted = true,
-        ReadPassphraseFromGame = true, TelemetryPassphrase = "test-passphrase", ShieldAdvice = true, GameActionsEnabled = true,
+        ReadPassphraseFromGame = true, TelemetryPassphrase = "test-passphrase", GameLogPath = "test-game", TelemetryPort = 4000, ShieldAdvice = true, GameActionsEnabled = true,
         SaveReplayOnDeath = true, SaveReplayOnShipKill = true, SaveReplayOnCrimeStat = true, WatchFabricatorScreen = true,
         SpeakAlerts = true, TabFollowOff = ["ship"], TabFollowDelaySeconds = 7,
         UexEnabled = true, UexTestMode = false, UexAppToken = "test-token", UexSecretKey = "test-key",
@@ -167,7 +168,7 @@ public class SettingsCoordinatorTests
 
         Assert.True(h.Save(_ => AllOnDraft));
 
-        Assert.Equal(["write", "reporting", "discord", "voice", "overlay", "keybinds"], h.Log);
+        Assert.Equal(["write", "reporting", "game", "discord", "voice", "overlay", "keybinds"], h.Log);
         Assert.Equal(Json(AllOnDraft), Json(SettingsDraft.From(h.Live)));
         Assert.Equal(Json(h.Live), Assert.Single(h.Written));
     }
@@ -322,6 +323,20 @@ public class SettingsCoordinatorTests
         Assert.Equal([UsageStats.AppLaunch, UsageStats.FeatureToggled], h.Sent.Select(m => m.Name));
         Assert.Equal(false, h.Sent[0].Attributes.Single(a => a.Key == "feature.shield_advice").Value);
         Assert.Equal("shield_advice", h.Sent[1].Attributes.Single(a => a.Key == "feature").Value);
+    }
+
+    [Fact]
+    public void Another_Game_log_or_port_connects_again_once_and_only_when_it_was_saved()
+    {
+        var h = new Harness { DiskWorks = false };
+        Assert.False(h.Save(d => d with { GameLogPath = "elsewhere" }));
+        Assert.DoesNotContain("game", h.Log);
+        h.DiskWorks = true;
+        Assert.True(h.Save(d => d with { GameLogPath = " elsewhere ", TelemetryPort = 70000 }));
+        Assert.Single(h.Log, "game");
+        Assert.Equal(("elsewhere", 65535), (h.Live.GameLogPath, h.Live.TelemetryPort));
+        Assert.True(h.Save(d => d with { ShieldAdvice = true }));
+        Assert.Single(h.Log, "game");
     }
 
     [Fact]

@@ -41,7 +41,10 @@ public sealed class OrbitOSSettings : NexusSettings
     [JsonInclude, JsonPropertyName(nameof(TelemetryPassphrase)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     internal string? PassphraseInFile { get; set; }
 
-    /// <summary>A Game.log to follow instead of the auto-detected one. Null: auto-detect.</summary>
+    /// <summary>
+    /// The Game.log to follow instead of the detected one, or a folder it is found in (see <c>GameLogPaths.Resolve</c>).
+    /// Null: detect it.
+    /// </summary>
     public string? GameLogPath { get; set; }
 
     /// <summary>

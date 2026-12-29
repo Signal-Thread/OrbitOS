@@ -291,7 +291,10 @@ dotnet run --project src/OrbitOS.Cli -- --sc-telemetry 2942 20
 dotnet run --project src/OrbitOS.Cli -- --sc-telemetry 2942 20 --dump frames.jsonl
 ```
 
-Set `STARCITIZEN_GAMELOG` to a Game.log (or its folder) to skip detection.
+OrbitOS and the CLI look for Game.log where the RSI Launcher's own log says the game is, then in the usual folders. On Linux
+they do so in the Wine and Proton prefixes of the LUG Helper, the RSI Launcher Flatpak, umu, Lutris, Heroic, Bottles and Steam
+(`WinePrefixes`), and in `WINEPREFIX`. In OrbitOS, Settings → Star Citizen → Game folder shows what was found and takes another folder; the
+telemetry port is there too. Set `STARCITIZEN_GAMELOG` to a Game.log (or its folder) to skip detection.
 
 ## Troubleshooting
 

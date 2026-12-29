@@ -47,6 +47,13 @@ public sealed class ScKeybindSourcesTests : IDisposable
     }
 
     [Fact]
+    public void Folders_in_another_case_are_found_too()
+    {
+        Write("StarCitizen/LIVE/USER/Client/0/Profiles/default/actionmaps.xml", "<ActionMaps/>");
+        Assert.Single(ScKeybindSources.StarCitizenFiles([Path.Combine(Source, "StarCitizen", "LIVE")]));
+    }
+
+    [Fact]
     public void Channels_beside_a_configured_Game_log_are_included()
     {
         Write("StarCitizen/LIVE/Game.log", "");

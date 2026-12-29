@@ -83,8 +83,17 @@ apply here too.
 
 ## Sandbox permissions
 
-The manifest says what each permission is for. There is no access to the game's folder: Game.log detection only knows Windows
-paths, so on Linux the player picks the file in the file chooser. App settings are written under `~/.var/app/<app-id>`.
+The manifest says what each permission is for. App settings are written under `~/.var/app/<app-id>`.
+
+**The game's folder.** The app can read, but not change, the game's folder in the two places where the Star Citizen Linux
+Users Group's installers put it: the LUG Helper's `~/Games/star-citizen` prefix and the RSI Launcher Flatpak's. It finds
+Game.log there by itself. It sees nothing else of the home folder, so for any other place (Lutris, Heroic, Bottles, Steam, an SD card) either
+
+- choose the game's folder in Settings → Star Citizen → Game folder. The file chooser then gives the app access to that folder only. Choose the
+  folder (`LIVE` or `StarCitizen`), not Game.log itself: the game replaces that file at each start, and the telemetry
+  passphrase is in another one; or
+- give it access by hand, then restart OrbitOS and choose the folder in Settings:
+  `flatpak override --user --filesystem="/path/to/StarCitizen:ro" io.github.Signal_Thread.OrbitOS`
 
 Don't switch `x11` to `wayland` + `fallback-x11`: that withholds X11 on every Wayland session and the app dies at startup
 with `XOpenDisplay failed`.

@@ -92,6 +92,9 @@ public sealed class Bootstrap : ISettingsEffects
     /// </summary>
     public void Save() => Store.Save(Settings);
 
+    /// <summary>Raised on the UI thread after the player chose another Game.log or telemetry port.</summary>
+    public event Action? GameSourceChanged;
+
     /// <summary>Raised on the UI thread after the Discord choices change.</summary>
     public event Action? DiscordSettingsChanged;
 
@@ -150,6 +153,8 @@ public sealed class Bootstrap : ISettingsEffects
     }
 
     void ISettingsEffects.ReportingChanged() => Crash.Restart(Settings);
+
+    void ISettingsEffects.GameSourceChanged() => GameSourceChanged?.Invoke();
 
     void ISettingsEffects.DiscordChanged() => DiscordSettingsChanged?.Invoke();
 

@@ -262,6 +262,7 @@ public sealed class AppSecretsTests : IDisposable, ISettingsEffects
 
     private int _optedOut;
     void ISettingsEffects.ReportingChanged() { }
+    void ISettingsEffects.GameSourceChanged() { }
     void ISettingsEffects.DiscordChanged() { }
     void ISettingsEffects.VoiceChanged() { }
     void ISettingsEffects.OverlayChanged() { }

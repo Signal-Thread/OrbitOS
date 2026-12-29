@@ -1,0 +1,96 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Nexus.Core.Telemetry;
+using OrbitOS.App.Views;
+
+namespace OrbitOS.App.Tests;
+
+/// <summary>The settings window laid out for real: its tabs, its narrow size and a save that fails.</summary>
+[Collection(HeadlessUiCollection.Name)]
+public sealed class SettingsWindowUiTests(HeadlessUi ui)
+{
+    /// <summary>The narrowest it is used at, Steam Deck's screen, and the size it opens at.</summary>
+    public static TheoryData<double, double> Sizes => new() { { 400, 720 }, { 1200, 720 }, { 880, 720 } };
+
+    [Theory, MemberData(nameof(Sizes))]
+    public Task Every_tab_opens_and_nothing_on_it_is_cut_off_at_the_side(double width, double height) => ui.Run(() =>
+    {
+        using var app = new UiApp();
+        var window = new SettingsWindow(app.Boot, app.Main).Open(width, height);
+        var tabs = window.Shown<TabControl>().Single();
+        Assert.Equal(6, tabs.ItemCount);
+
+        for (var i = 0; i < tabs.ItemCount; i++)
+        {
+            tabs.SelectedIndex = i;
+            UiWindowExtensions.Settle();
+            var page = Assert.IsType<ScrollViewer>(tabs.SelectedContent);
+            Assert.True(page.IsEffectivelyVisible && page.Bounds.Height > 100);
+            // A text box scrolls its own text, so its placeholder may be longer than it is.
+            var controls = page.Shown<Control>().Where(c => c.Name != "PART_Placeholder"
+                && c is (Button or TextBox or Slider or ComboBox or NumericUpDown or TextBlock)).ToList();
+            Assert.NotEmpty(controls);
+            Assert.All(controls, c => AssertInWidth(c, window));
+        }
+        window.Close();
+    });
+
+    [Theory, MemberData(nameof(Sizes))]
+    public Task Save_and_Close_are_whole_and_inside_the_window(double width, double height) => ui.Run(() =>
+    {
+        using var app = new UiApp();
+        var window = new SettingsWindow(app.Boot, app.Main).Open(width, height);
+
+        foreach (var name in new[] { "Send feedback", "Open logs", "Close", "Save" })
+            Assert.True(new Rect(window.ClientSize).Contains(ActionButton(window, name).BoundsIn(window)), name);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_failed_save_keeps_the_window_open_with_the_reason_and_Save_in_reach() => ui.Run(() =>
+    {
+        using var app = new UiApp();
+        var window = new SettingsWindow(app.Boot, app.Main).Open(400, 720);
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        var advice = window.FindControl<CheckBox>("ShieldAdviceToggle")!;
+        advice.IsChecked = true;
+        app.BreakSaving();
+        try
+        {
+            var save = ActionButton(window, "Save");
+            save.Focus(NavigationMethod.Tab);
+            window.Press(PhysicalKey.Enter);
+
+            Assert.False(closed);
+            var problem = window.FindControl<TextBlock>("SaveProblem")!;
+            Assert.True(problem.IsEffectivelyVisible);
+            Assert.StartsWith("Not saved", problem.Text, StringComparison.Ordinal);
+            AssertInWidth(problem, window);
+            Assert.True(new Rect(window.ClientSize).Contains(save.BoundsIn(window)));
+            Assert.Same(save, window.Focused());
+            Assert.True(advice.IsChecked); // what the player chose is still there to try again
+
+            Directory.Delete(app.Boot.Store.Path);
+            window.Press(PhysicalKey.Enter);
+
+            Assert.True(closed);
+            Assert.True(app.Boot.Store.Peek().ShieldAdvice);
+        }
+        finally
+        {
+            UserPrompts.Clear("Settings: save"); // shared with the other tests
+        }
+    });
+
+    private static Button ActionButton(Window window, string content)
+        => window.Shown<Button>().Single(b => b is not ToggleButton && content.Equals(b.Content));
+
+    private static void AssertInWidth(Control control, Window window)
+    {
+        var at = control.BoundsIn(window);
+        Assert.True(at.Left >= 0 && at.Right <= window.ClientSize.Width + 0.5, $"{control} {control.Name} spans {at.Left:0}-{at.Right:0}");
+    }
+}

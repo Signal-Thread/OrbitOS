@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:OrbitOS.App.ViewModels"
+             xmlns:controls="clr-namespace:Nexus.UI.Controls;assembly=Nexus.UI"
+             x:Class="OrbitOS.App.Views.Cards.FlightCardView"
+             x:DataType="vm:ScFlightCard">
+  <StackPanel>
+    <TextBlock Text="{Binding Sc.ShipName}" Foreground="{StaticResource Ink}" FontSize="20" FontWeight="SemiBold" FontFamily="{StaticResource HudFont}" TextWrapping="Wrap" />
+    <TextBlock Classes="label" Text="{Binding Sc.ShipMaker}" Margin="0,2,0,10" />
+    <StackPanel IsVisible="{Binding Sc.HasShip}">
+    <UniformGrid Rows="1" Margin="0,0,0,10">
+      <controls:HudDial Fraction="{Binding Sc.HullFraction}" Text="{Binding Sc.ShipHealth}" Caption="HULL" IsWarning="{Binding Sc.HullAlert}" />
+      <controls:HudDial Fraction="{Binding Sc.ShieldFraction}" Text="{Binding Sc.Shields}" Caption="SHIELDS" IsWarning="{Binding Sc.ShieldAlert}" />
+      <controls:HudDial Fraction="{Binding Sc.HydrogenFraction}" Text="{Binding Sc.Hydrogen}" Caption="HYDROGEN" IsWarning="{Binding Sc.HydrogenAlert}" />
+      <controls:HudDial Fraction="{Binding Sc.QuantumFuelFraction}" Text="{Binding Sc.QuantumFuel}" Caption="QUANTUM" IsWarning="{Binding Sc.QuantumFuelAlert}" />
+    </UniformGrid>
+    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+      <TextBlock Grid.Row="0" Classes="label" Text="Speed" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="0" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.Speed}" />
+      <TextBlock Grid.Row="1" Classes="label" Text="Altitude" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="1" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.Altitude}" />
+      <TextBlock Grid.Row="2" Classes="label" Text="Heading" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="2" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.Heading}" />
+      <TextBlock Grid.Row="3" Classes="label" Text="Flight" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="3" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.FlightState}" />
+      <TextBlock Grid.Row="4" Classes="label" Text="Master mode" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="4" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.MasterMode}" />
+      <TextBlock Grid.Row="5" Classes="label" Text="Systems" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="5" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.Systems}" />
+    </Grid>
+    <!-- Ship view (#380): boost, g-meter, VTOL/doors, IFCS switches and the warning panel. -->
+    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" Margin="0,6,0,0">
+      <TextBlock Grid.Row="0" Classes="label" Text="Boost" VerticalAlignment="Center" IsVisible="{Binding Sc.HasBoost}" />
+      <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" IsVisible="{Binding Sc.HasBoost}">
+        <TextBlock Classes="scvalue" Text="{Binding Sc.Boost}" />
+        <ProgressBar Classes="scBar" Classes.bad="{Binding Sc.BoostCritical}" Minimum="0" Maximum="1"
+                     Value="{Binding Sc.BoostFraction}" AutomationProperties.Name="Boost reserves" />
+      </StackPanel>
+      <TextBlock Grid.Row="1" Classes="label" Text="G load" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="1" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.GLoad}" />
+      <TextBlock Grid.Row="2" Classes="label" Text="VTOL / doors" VerticalAlignment="Center" />
+      <TextBlock Grid.Row="2" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.VtolAndDoors}" />
+    </Grid>
+    <StackPanel IsVisible="{Binding Sc.HasIfcs}" Margin="0,10,0,0">
+      <TextBlock Classes="label" Text="IFCS" Margin="0,0,0,4" />
+      <ItemsControl ItemsSource="{Binding Sc.IfcsSwitches}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ScIfcsSwitch">
+            <TextBlock Classes="ifcs" Classes.on="{Binding IsOn}" Classes.attention="{Binding NeedsAttention}"
+                       Text="{Binding Name}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+    <ItemsControl ItemsSource="{Binding Sc.AnnunciatorLamps}" IsVisible="{Binding Sc.HasAnnunciators}" Margin="0,10,0,0">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ScAnnunciatorLamp">
+          <Border Classes="lamp" Classes.major="{Binding IsMajor}" Classes.minor="{Binding IsMinor}"
+                  Classes.off="{Binding IsOff}" Classes.flashing="{Binding IsFlashing}"
+                  ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}">
+            <TextBlock Text="{Binding Label}" />
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    </StackPanel>
+    <!-- Quantum drive (#376): state, spool / calibration, destination, ETA and distance in HUD units. -->
+    <StackPanel IsVisible="{Binding Sc.HasQuantumDrive}" Margin="0,12,0,0" Spacing="6">
+      <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+        <TextBlock Grid.Row="0" Classes="label" Text="Quantum" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="0" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.QuantumStatus}" />
+        <TextBlock Grid.Row="1" Classes="label" Text="Destination" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.QuantumTarget}" />
+        <TextBlock Grid.Row="2" Classes="label" Text="ETA" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.QuantumEta}" />
+        <TextBlock Grid.Row="3" Classes="label" Text="Distance" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="3" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.QuantumDistance}" />
+      </Grid>
+      <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto" RowSpacing="6" IsVisible="{Binding Sc.QuantumAligning}">
+        <TextBlock Grid.Row="0" Classes="label" Text="Spool" VerticalAlignment="Center" />
+        <ProgressBar Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Sc.QuantumSpool}" Height="6"
+                     Foreground="{StaticResource AmberBrush}" Background="{StaticResource SurfaceRaised}" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="1" Classes="label" Text="Calibration" VerticalAlignment="Center" />
+        <ProgressBar Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Sc.QuantumCalibration}" Height="6"
+                     Foreground="{StaticResource AmberBrush}" Background="{StaticResource SurfaceRaised}" VerticalAlignment="Center" />
+      </Grid>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

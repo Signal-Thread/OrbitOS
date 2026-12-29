@@ -142,6 +142,36 @@
   <data name="CollapseTip" xml:space="preserve">
     <value>Collapse or expand this card</value>
   </data>
+  <data name="MoveTip" xml:space="preserve">
+    <value>Move this card (Ctrl+Shift+arrow keys)</value>
+  </data>
+  <data name="MoveUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="MoveDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="MoveLeft" xml:space="preserve">
+    <value>Move left</value>
+  </data>
+  <data name="MoveRight" xml:space="preserve">
+    <value>Move right</value>
+  </data>
+  <data name="MoveNameFormat" xml:space="preserve">
+    <value>Move {title}</value>
+  </data>
+  <data name="CollapseNameFormat" xml:space="preserve">
+    <value>Collapse {title}</value>
+  </data>
+  <data name="ExpandNameFormat" xml:space="preserve">
+    <value>Expand {title}</value>
+  </data>
+  <data name="WidenNameFormat" xml:space="preserve">
+    <value>Make {title} two columns wide</value>
+  </data>
+  <data name="NarrowNameFormat" xml:space="preserve">
+    <value>Make {title} one column wide</value>
+  </data>
   <data name="ProblemNeedsPassphrase" xml:space="preserve">
     <value>Telemetry needs its passphrase (see Settings)</value>
   </data>

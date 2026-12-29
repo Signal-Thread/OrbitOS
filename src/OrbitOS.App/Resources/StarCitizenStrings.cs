@@ -90,6 +90,27 @@ public static class StarCitizenStrings
     public static string WidthTip => Get(nameof(WidthTip));
     /// <summary>Tooltip on a card's collapse toggle.</summary>
     public static string CollapseTip => Get(nameof(CollapseTip));
+    /// <summary>Tooltip on a card's move button.</summary>
+    public static string MoveTip => Get(nameof(MoveTip));
+    /// <summary>Card move menu: one place up its column.</summary>
+    public static string MoveUp => Get(nameof(MoveUp));
+    /// <summary>Card move menu: one place down its column.</summary>
+    public static string MoveDown => Get(nameof(MoveDown));
+    /// <summary>Card move menu: to the column on the left.</summary>
+    public static string MoveLeft => Get(nameof(MoveLeft));
+    /// <summary>Card move menu: to the column on the right.</summary>
+    public static string MoveRight => Get(nameof(MoveRight));
+
+    /// <summary>Screen-reader name of a card's move button.</summary>
+    public static string MoveName(string title) => ForCard(nameof(MoveNameFormat), title);
+    /// <summary>Screen-reader name of the collapse toggle on an open card.</summary>
+    public static string CollapseName(string title) => ForCard(nameof(CollapseNameFormat), title);
+    /// <summary>Screen-reader name of the collapse toggle on a collapsed card.</summary>
+    public static string ExpandName(string title) => ForCard(nameof(ExpandNameFormat), title);
+    /// <summary>Screen-reader name of the width toggle on a one-column card.</summary>
+    public static string WidenName(string title) => ForCard(nameof(WidenNameFormat), title);
+    /// <summary>Screen-reader name of the width toggle on a two-column card.</summary>
+    public static string NarrowName(string title) => ForCard(nameof(NarrowNameFormat), title);
 
     /// <summary>
     /// The independence disclaimer the Star Citizen Developer Terms require on every release. Exact wording:
@@ -131,6 +152,15 @@ public static class StarCitizenStrings
     public static string AboutNotice => Get(nameof(AboutNotice));
     /// <summary>Support and privacy contact address.</summary>
     public const string SupportContact = "support@signal-and-thread.com";
+
+    // Keys used only through ForCard, kept as members so nameof() catches a rename.
+    private const string MoveNameFormat = nameof(MoveNameFormat);
+    private const string CollapseNameFormat = nameof(CollapseNameFormat);
+    private const string ExpandNameFormat = nameof(ExpandNameFormat);
+    private const string WidenNameFormat = nameof(WidenNameFormat);
+    private const string NarrowNameFormat = nameof(NarrowNameFormat);
+
+    private static string ForCard(string key, string title) => Get(key).Replace("{title}", title, StringComparison.Ordinal);
 
     private static string Get(string key) => Resources.GetString(key, CultureInfo.CurrentUICulture) ?? key;
 }

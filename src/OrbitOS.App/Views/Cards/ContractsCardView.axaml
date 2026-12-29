@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:OrbitOS.App.ViewModels"
+             x:Class="OrbitOS.App.Views.Cards.ContractsCardView"
+             x:DataType="vm:ScContractsCard">
+  <StackPanel>
+    <!-- Tracked contract (#377) from telemetry; the Game.log contracts follow. -->
+    <Border IsVisible="{Binding Sc.HasTrackedContract}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1"
+            Padding="0,0,0,10" Margin="0,0,0,10">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="label" Text="TRACKED" FontSize="11" LetterSpacing="1" />
+        <TextBlock Text="{Binding Sc.TrackedTitle}" Foreground="{StaticResource Ink}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6" Margin="0,4,0,0">
+          <TextBlock Grid.Row="0" Classes="label" Text="Giver" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.TrackedGiver}" />
+          <TextBlock Grid.Row="1" Classes="label" Text="Objective" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.TrackedObjective}" />
+          <TextBlock Grid.Row="2" Classes="label" Text="Progress" VerticalAlignment="Center" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Spacing="4">
+            <TextBlock Classes="scvalue" Text="{Binding Sc.TrackedProgress}" />
+            <ProgressBar Minimum="0" Maximum="100" Value="{Binding Sc.TrackedProgressPercent}" Height="4"
+                         Foreground="{StaticResource AmberBrush}" Background="{StaticResource SurfaceRaised}" />
+          </StackPanel>
+          <TextBlock Grid.Row="3" Classes="label" Text="Time left" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="3" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.TrackedTimeLeft}" />
+        </Grid>
+        <TextBlock Classes="label" FontSize="11" Text="Updating the contract details…" IsVisible="{Binding Sc.TrackedPending}" />
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="scvalue" Text="{Binding Sc.LastPayout}" Foreground="{StaticResource Good}" TextWrapping="Wrap"
+               IsVisible="{Binding Sc.LastPayout, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,0,0,8" />
+                <TextBlock Classes="label" Text="{Binding Sc.ContractSummary}" Margin="0,0,0,8" />
+    <ItemsControl ItemsSource="{Binding Sc.ContractLines}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Classes="scvalue" Text="{Binding}" TextWrapping="Wrap" Margin="0,2" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

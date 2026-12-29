@@ -110,35 +110,34 @@ public sealed class Bootstrap : ISettingsEffects
     /// </summary>
     /// <param name="draft">The settings wanted.</param>
     /// <param name="allowUnencrypted">See <see cref="AppSecrets.TryStoreAsync"/>.</param>
-    public async Task<SettingsApplied> TryApplyAsync(SettingsDraft draft, bool allowUnencrypted = false)
+    /// <param name="edits">See <see cref="SettingsCoordinator.TryApplyAsync"/>.</param>
+    public async Task<SettingsApplied> TryApplyAsync(SettingsDraft draft, bool allowUnencrypted = false, SecretEdits? edits = null)
     {
-        var result = await _coordinator.TryApplyAsync(draft, countToggles: true, d => Secrets.TryStoreAsync(d, allowUnencrypted));
+        var result = await _coordinator.TryApplyAsync(draft, countToggles: true, d => Secrets.TryStoreAsync(d, allowUnencrypted), edits);
         if (result.Saved) Secrets.CleanUpOldCopies();
         return result;
     }
 
     /// <summary>Saves the answer to the first-run online-lookups prompt. False: only an opt-out in it is in effect, as in <see cref="TryApplyAsync"/>.</summary>
     public bool TryApplyCommunityDataChoice(bool enabled)
-        => TryAnswer(SettingsDraft.From(Settings) with { UseCommunityData = enabled, CommunityDataPrompted = true });
+        => TryChange(d => d with { UseCommunityData = enabled, CommunityDataPrompted = true });
 
     /// <summary>Saves the crash-report choice and starts or stops reporting to match. False: only an opt-out in it is in effect, as in <see cref="TryApplyAsync"/>.</summary>
     public bool TryApplyCrashReportingChoice(bool enabled)
-        => TryAnswer(SettingsDraft.From(Settings) with { CrashReportingEnabled = enabled });
+        => TryChange(d => d with { CrashReportingEnabled = enabled });
 
     /// <summary>
     /// Saves the usage-statistics choice and starts or stops them to match. Opting in also sends the current feature
     /// states, as a launch would, so they are known without waiting for a restart. False: only an opt-out in it is in effect, as in <see cref="TryApplyAsync"/>.
     /// </summary>
     public bool TryApplyUsageStatsChoice(bool enabled)
-        => TryAnswer(SettingsDraft.From(Settings) with { UsageStatsEnabled = enabled });
+        => TryChange(d => d with { UsageStatsEnabled = enabled });
 
     /// <summary>
     /// Changes and saves a setting that has its own switch on the dashboard, by the same rules as the Settings dialog.
     /// False: only an opt-out in it is in effect, as in <see cref="TryApplyAsync"/>.
     /// </summary>
-    public bool TryChange(Func<SettingsDraft, SettingsDraft> edit) => TryAnswer(edit(SettingsDraft.From(Settings)));
-
-    private bool TryAnswer(SettingsDraft draft) => _coordinator.TryApply(draft, countToggles: false);
+    public bool TryChange(Func<SettingsDraft, SettingsDraft> edit) => _coordinator.TryApply(edit, countToggles: false);
 
     /// <summary>
     /// Puts the overlay where the player dragged it (nulls: back in its default place) and saves that. False: it was

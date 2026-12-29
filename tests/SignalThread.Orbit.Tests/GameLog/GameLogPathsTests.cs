@@ -69,7 +69,7 @@ public sealed class GameLogPathsTests : IDisposable
         Directory.CreateDirectory(At("Games/other-game/drive_c/Program Files"));
         Assert.Null(Found());
         var log = Log($"{prefix}/{InPrefix}/LIVE");
-        Assert.Equal(log, Found());
+        Assert.Equal(log, Path.GetFullPath(Found() ?? "nothing"));   // the tests run on Windows too, which has another separator
     }
 
     [Fact]

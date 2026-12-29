@@ -1091,8 +1091,8 @@
                             <DataTemplate x:DataType="x:String">
                               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,3,12,3">
                                 <TextBlock Classes="scvalue" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Classes="mini" Content="✕" VerticalAlignment="Center" ToolTip.Tip="Remove"
-                                        AutomationProperties.Name="{Binding StringFormat='Remove {0} from the owned blueprints'}"
+                                <Button Grid.Column="1" Classes="mini" Content="I don't have it" VerticalAlignment="Center" ToolTip.Tip="Take it off the list. Old log lines won't add it back; receiving it again does."
+                                        AutomationProperties.Name="{Binding StringFormat='Mark {0} as not owned'}"
                                         Command="{Binding #BlueprintsOwned.((vm:ScBlueprintsViewModel)DataContext).RemoveOwnedCommand}" CommandParameter="{Binding}" />
                               </Grid>
                             </DataTemplate>

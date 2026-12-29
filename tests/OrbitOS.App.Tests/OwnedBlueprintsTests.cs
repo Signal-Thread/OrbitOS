@@ -73,6 +73,24 @@ public sealed class OwnedBlueprintsTests : IDisposable
     }
 
     [Fact]
+    public void Not_owned_on_the_card_survives_a_new_scan_of_the_saved_logs_and_a_restart()
+    {
+        var received = DateTimeOffset.UtcNow.AddDays(-1);   // the card removes at the real time
+        var log = SaveLog("LIVE", "a.log", received, "Bolt");
+        var settings = new OrbitOSSettings();
+        using (var vm = new StarCitizenViewModel(() => settings))
+        {
+            vm.ApplyLogEvent(new SignalThread.Orbit.GameLog.BlueprintReceived(received, "Bolt"));
+            vm.Blueprints.RemoveOwnedCommand.Execute("Bolt");
+            Assert.Empty(vm.Blueprints.Owned);
+        }
+        var saved = System.Text.Json.JsonSerializer.Deserialize<OrbitOSSettings>(System.Text.Json.JsonSerializer.Serialize(settings))!;
+        new OwnedBlueprints(saved.OwnedBlueprints, () => { }).Received(SavedLogBlueprints.Read(log, null, Ct).Blueprints);
+        using var restarted = new StarCitizenViewModel(() => saved);
+        Assert.Empty(restarted.Blueprints.Owned);
+    }
+
+    [Fact]
     public void The_card_adds_and_removes_by_hand()
     {
         var settings = new OrbitOSSettings { WantedBlueprints = [new() { Name = "Karna Rifle" }] };

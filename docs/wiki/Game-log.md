@@ -36,6 +36,10 @@ await tailer.RunAsync(session.Apply, TimeSpan.FromSeconds(1), stop.Token);
 
 `RunAsync` calls you from its own polling. To poll on your own timer, call `Poll()`: it returns the new events, `SessionRestarted` says whether a new log began, and `OpenError` says why the file couldn't be opened.
 
+- A poll can end anywhere, even inside a character. An unfinished line waits for the next poll. A line over 1 MiB is skipped.
+- The file is read in small chunks, so a large log takes memory for its events, not its text. `Poll()` still returns all new events in one list.
+- If reading fails after the file was opened, `Poll()` returns the events completed so far, or throws when there are none. The next poll continues where it stopped, without lost or repeated events. `RunAsync` ends with that exception; call it again to continue.
+
 ## The session
 
 `StarCitizenSession` holds what the log has said so far: handle, version, channel, shard, location, ship, active contracts, purchases, crimes, injuries, party and more. A value stays null or empty until the log mentions it. Only `Apply` changes it, and it isn't thread-safe, so read it on the thread that applies events.

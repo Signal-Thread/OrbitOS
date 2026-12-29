@@ -66,6 +66,39 @@ public sealed class GameFeedsTests
         Assert.Equal([4711, 4711], _ports);
     }
 
+    [Theory]
+    [InlineData(null, 0, true)]      // none was there when the session started
+    [InlineData("LIVE", 5, true)]
+    [InlineData("LIVE", 0, false)]   // both are being written
+    [InlineData("PTU", 0, false)]
+    public void A_session_notices_that_the_player_moved_to_another_log(string? followed, int minutesLater, bool moved)
+    {
+        var folder = Directory.CreateTempSubdirectory("orbitos-feeds-");
+        try
+        {
+            string At(string channel) => Path.Combine(folder.FullName, channel);
+            var now = DateTime.UtcNow;
+            foreach (var (channel, time) in new[] { ("LIVE", now), ("PTU", now.AddMinutes(minutesLater)) })
+            {
+                File.WriteAllText(At(channel), "");
+                File.SetLastWriteTimeUtc(At(channel), time);
+            }
+            var searches = 0;
+            using var feeds = Create();
+            feeds.GameLogSearchInterval = TimeSpan.FromMilliseconds(1);
+            feeds.FindGameLog = _ => Interlocked.Increment(ref searches) == 1 ? followed is null ? null : At(followed) : At("PTU");
+
+            feeds.Start();
+            Assert.False(feeds.GameLogMoved && Volatile.Read(ref searches) == 1);
+            Assert.True(SpinWait.SpinUntil(() => feeds.GameLogMoved || Volatile.Read(ref searches) > 5, TimeSpan.FromSeconds(30)));
+
+            Assert.Equal(moved, feeds.GameLogMoved);
+            feeds.Stop();
+            Assert.False(feeds.GameLogMoved);
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
     [Fact]
     public void A_reading_does_not_change_when_the_feed_goes_on()
     {

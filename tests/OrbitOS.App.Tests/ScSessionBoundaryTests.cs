@@ -64,6 +64,32 @@ public sealed class ScSessionBoundaryTests
         finally { folder.Delete(recursive: true); }
     }
 
+    [Fact]
+    public void The_dashboard_follows_the_player_from_LIVE_to_PTU()
+    {
+        var folder = Directory.CreateTempSubdirectory("orbitos-game-");
+        try
+        {
+            string Log(string channel, int minutes)
+            {
+                var log = Path.Combine(folder.CreateSubdirectory(channel).FullName, "Game.log");
+                File.WriteAllText(log, "");
+                File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddMinutes(minutes));
+                return log;
+            }
+
+            var live = Log("LIVE", -10);
+            using var vm = new StarCitizenViewModel(() => new OrbitOSSettings { GameLogPath = folder.FullName, TelemetryPort = 1 });
+            vm.Feeds.GameLogSearchInterval = TimeSpan.FromMilliseconds(5);
+            vm.Start();
+            Assert.Equal("Game.log: " + live, vm.GameLogStatus);
+
+            var ptu = Log("PTU", 0);
+            Assert.True(SpinWait.SpinUntil(() => { vm.Refresh(); return vm.GameLogStatus == "Game.log: " + ptu; }, TimeSpan.FromSeconds(30)));
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
     private static string Blueprint(string name)
         => $"<2026-12-29T12:00:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Received Blueprint: {name}: \" [1] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]\n";
 

@@ -224,9 +224,9 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     public void Refresh()
     {
         if (!IsRunning) return;
-        if (_feeds.ModeChanged)
+        if (_feeds.ModeChanged || _feeds.GameLogMoved)
         {
-            // Developer mode was switched: Start drops everything the other feed produced.
+            // Another feed or another Game.log: Start drops everything the other feed produced.
             Stop();
             Start();
         }

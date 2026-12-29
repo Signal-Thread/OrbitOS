@@ -38,11 +38,16 @@ internal sealed class GameFeeds(Func<OrbitOSSettings> settings, Func<bool> devMo
     private ITelemetryStream? _telemetry;
     private GameLogFeed? _log;
     private int? _port;
+    private LogWatch? _watch;
 
     /// <summary>Connects to the telemetry on this port.</summary>
     public Func<int, ITelemetryStream> OpenTelemetry { get; set; } = port => new GameTelemetry(port, () => GameConnection.Passphrase(settings()));
     public Func<string, GameLogTailer> OpenGameLog { get; set; } = path => new GameLogTailer(path);
     public Func<ScSampleFeed> OpenSample { get; set; } = () => new ScSampleFeed();
+
+    /// <summary>Finds the Game.log for the player's choice. Asked again now and then, on the thread pool.</summary>
+    public Func<string?, string?> FindGameLog { get; set; } = GameLogPaths.Resolve;
+    public TimeSpan GameLogSearchInterval { get; set; } = TimeSpan.FromSeconds(15);
 
     public bool IsRunning => _session is not null;
 
@@ -51,6 +56,9 @@ internal sealed class GameFeeds(Func<OrbitOSSettings> settings, Func<bool> devMo
 
     /// <summary>Developer mode is not what it was when the session started.</summary>
     public bool ModeChanged => devMode() != IsSample;
+
+    /// <summary>The player now plays another channel or install than when the session started, or the first log appeared.</summary>
+    public bool GameLogMoved => _watch?.Moved == true;
 
     /// <summary>Cancelled when the session ends.</summary>
     public CancellationToken Ended => _session?.Token ?? new CancellationToken(canceled: true);
@@ -85,8 +93,12 @@ internal sealed class GameFeeds(Func<OrbitOSSettings> settings, Func<bool> devMo
         var (stream, ended) = (OpenTelemetry(_port.Value), _session.Token);
         _telemetry = stream;
         Task.Run(() => stream.RunAsync(ended), CancellationToken.None).Forget("Game telemetry: stream");
-        LogPath = GameLogPaths.Resolve(settings().GameLogPath);
+        var choice = settings().GameLogPath;
+        LogPath = FindGameLog(choice);
         if (LogPath is not null) _log = new GameLogFeed(OpenGameLog(LogPath));
+        var watch = _watch = new LogWatch(LogPath);
+        var (find, interval) = (FindGameLog, GameLogSearchInterval);
+        Task.Run(() => watch.RunAsync(() => find(choice), interval, ended), CancellationToken.None).Forget("Game.log: look for a newer one");
         return true;
     }
 
@@ -101,6 +113,7 @@ internal sealed class GameFeeds(Func<OrbitOSSettings> settings, Func<bool> devMo
         _log = null;   // a read that is still running keeps what it brings to itself
         Sample = null;
         LogPath = null;
+        _watch = null;
         _port = null;
         return true;
     }
@@ -123,6 +136,30 @@ internal sealed class GameFeeds(Func<OrbitOSSettings> settings, Func<bool> devMo
 
     /// <inheritdoc />
     public void Dispose() => Stop();
+
+    /// <summary>Looks whether another Game.log than <paramref name="followed"/> is the one to follow.</summary>
+    private sealed class LogWatch(string? followed)
+    {
+        private volatile bool _moved;
+
+        public bool Moved => _moved;
+
+        public async Task RunAsync(Func<string?> find, TimeSpan interval, CancellationToken ended)
+        {
+            using var timer = new PeriodicTimer(interval);
+            while (!_moved && await WaitAsync(timer, ended)) _moved = find() is { } found && Replaces(found);
+        }
+
+        // Two games that run side by side both keep writing, and must not take turns.
+        private bool Replaces(string found) => followed is null || found != followed
+            && File.GetLastWriteTimeUtc(found) - File.GetLastWriteTimeUtc(followed) > TimeSpan.FromMinutes(1);
+
+        private static async Task<bool> WaitAsync(PeriodicTimer timer, CancellationToken ended)
+        {
+            try { return await timer.WaitForNextTickAsync(ended); }
+            catch (OperationCanceledException) { return false; }
+        }
+    }
 
     private sealed class GameTelemetry(int port, Func<ScTelemetryPassphrase?> passphrase) : ITelemetryStream
     {

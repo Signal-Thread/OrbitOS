@@ -19,10 +19,8 @@ namespace OrbitOS.App.ViewModels;
 /// </summary>
 public sealed partial class StarCitizenViewModel
 {
-    private static readonly Lazy<ScWikiClient> Wiki = new(() => new ScWikiClient(
-        options: new ScWikiClientOptions { UserAgent = OrbitOSApp.Identity.UserAgent("Wiki") }));
-    private static readonly Lazy<UexClient> Uex = new(() => new UexClient(Environment.GetEnvironmentVariable("UEX_API_TOKEN"),
-        options: new UexClientOptions { UserAgent = OrbitOSApp.Identity.UserAgent("Uex") }));
+    /// <summary>The community services. Every request to them goes through <see cref="OnlineLookups"/>.</summary>
+    internal CommunityClients Community { get; init; } = CommunityClients.Shared;
 
     private readonly OnlineLookups _lookups;
     private string? _lookupsBlocked;
@@ -41,8 +39,8 @@ public sealed partial class StarCitizenViewModel
 
     private void InitSpecs()
     {
-        Specs = new ScShipSpecsViewModel((ship, ct) => Wiki.Value.GetVehicleAsync(ship, ct), _lookups);
-        Specs.Changed += () => { if (!_runningDev) CargoGrid.OwnShipChanged(Specs.Ship); };
+        Specs = new ScShipSpecsViewModel((ship, ct) => Community.Wiki.GetVehicleAsync(ship, ct), _lookups);
+        Specs.Changed += () => { if (!OnSample) CargoGrid.OwnShipChanged(Specs.Ship); };
         Specs.Found += () => CargoGrid.OwnShipFound(Specs.Specs);
     }
 
@@ -90,7 +88,7 @@ public sealed partial class StarCitizenViewModel
         else { WeaponGroup = "—"; Countermeasures = "—"; }
         SyncLines(CombatLines, lines, ref _combatKey);
 
-        Specs.FollowAsync(SpecLookupKey(v?.ClassName, _session.CurrentShip), _runningDev).Forget("Star Citizen: ship specs");
+        Specs.FollowAsync(SpecLookupKey(v?.ClassName, _session.CurrentShip), OnSample).Forget("Star Citizen: ship specs");
         FollowTrade(snap);
     }
 

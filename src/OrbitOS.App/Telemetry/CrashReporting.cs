@@ -1,5 +1,6 @@
 using Nexus.Core.Settings;
 using Nexus.UI.Telemetry;
+using OrbitOS.App.Services;
 using OrbitOS.App.Settings;
 using OrbitOS.App.ViewModels;
 
@@ -23,6 +24,6 @@ public sealed class CrashReporting : CrashReporter
 
     /// <summary>The passphrase and the UEX keys, in case they turn up in what is left.</summary>
     protected override IEnumerable<string?> SensitiveValues(NexusSettings? settings) =>
-        [(settings as OrbitOSSettings)?.TelemetryPassphrase, StarCitizenViewModel.LastPassphrase,
+        [(settings as OrbitOSSettings)?.TelemetryPassphrase, GameConnection.LastPassphrase,
             (settings as OrbitOSSettings)?.UexTradeLog.AppToken, (settings as OrbitOSSettings)?.UexTradeLog.SecretKey];
 }

@@ -34,7 +34,7 @@ public sealed partial class StarCitizenViewModel
     /// </summary>
     private void NoteTrade(GameLogEvent e)
     {
-        if (e is CommodityTradeRequested trade && !_runningDev && trade.Timestamp >= _startedAt)
+        if (e is CommodityTradeRequested trade && !OnSample && trade.Timestamp >= _startedAt)
         {
             var place = _places.At(trade.Timestamp);
             TradeLog.Add(trade, place ?? _tradeLocation, placeIsLive: place is not null);
@@ -53,7 +53,7 @@ public sealed partial class StarCitizenViewModel
 
     private void ShowTradeLog()
     {
-        HasTradeLog = _runningDev || _settings().UexTradeLog.Enabled;
+        HasTradeLog = OnSample || _settings().UexTradeLog.Enabled;
         TradeLog.Refresh();
     }
 }

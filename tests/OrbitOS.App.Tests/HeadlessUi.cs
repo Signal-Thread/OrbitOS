@@ -62,10 +62,9 @@ internal sealed class UiApp : IDisposable
         configure?.Invoke(settings);
         Boot = new Bootstrap(store, settings, new CrashReporting(), Vault, sampleData: true);
         Main = new MainWindowViewModel(Boot);
-        Dashboard.Start();
         // The same scenario every run: aboard a ship, in a fight, so the cards that come and go are there.
-        (typeof(StarCitizenViewModel).GetField("_sample", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("The dashboard's sample feed field was renamed.")).SetValue(Dashboard, new ScSampleFeed(seed: 5));
+        Dashboard.Feeds.OpenSample = () => new ScSampleFeed(seed: 5);
+        Dashboard.Start();
         for (var i = 0; i < 200 && !(Dashboard.HasShip && Dashboard.HasCombat); i++)
         {
             Dashboard.ShuffleCommand.Execute(null);

@@ -67,9 +67,9 @@ public sealed partial class StarCitizenViewModel
     {
         ActionsEnabled = GameActionsAllowed;
         if (!ActionsEnabled) return;
-        if (_gameActions is not null && _gameActionsDev != _runningDev) StopActions();
+        if (_gameActions is not null && _gameActionsDev != OnSample) StopActions();
 
-        var connected = _runningDev || _telemetry?.Status == ScTelemetryStatus.Connected;
+        var connected = OnSample || _feeds.IsConnected;
         if (!connected)
         {
             // The next connection may be another game run: forget this one's list and client, and ask again.
@@ -156,11 +156,11 @@ public sealed partial class StarCitizenViewModel
     private IScGameActions EnsureGameActions()
     {
         if (_gameActions is not null) return _gameActions;
-        _gameActionsDev = _runningDev;
+        _gameActionsDev = OnSample;
         _gameActions = GameActionsFactory?.Invoke()
-            ?? (_runningDev
+            ?? (OnSample
                 ? new ScSampleGameActions()
-                : new ScGameActions(ScTelemetryProbe.DefaultHost, _telemetry is not null ? _telemetryPort : TelemetryPortFor(_settings()), ResolvePassphrase));
+                : new ScGameActions(ScTelemetryProbe.DefaultHost, _feeds.Port, () => GameConnection.Passphrase(_settings())));
         return _gameActions;
     }
 

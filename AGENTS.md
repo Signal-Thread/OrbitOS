@@ -56,6 +56,16 @@ Game.log ──► GameLogTailer ──► GameLogParser ──► StarCitizenSe
 ([CONTRIBUTING.md](CONTRIBUTING.md#shared-code-externalnexus)). Never commit a pin that is not on Nexus's `main`, and
 never copy a `Nexus.*` file into this repository.
 
+Inside the app (`tests/OrbitOS.App.Tests/ArchitectureTests.cs` enforces it):
+
+- `Services/GameFeeds` owns a session: it alone connects to the game and follows `Game.log`, and `Stop` ends all of it. Each
+  tick the dashboard takes one `FeedReading` from it, which does not change afterwards.
+- `Services/OnlineLookups` is the only way to a community service. It asks for the player's permission before a request and
+  before its answer is used. A card gets it together with the functions it looks things up with.
+- `Settings/AppSecrets` alone reads and writes the secret store.
+- `StarCitizenViewModel` puts these and the cards together. A new card is a view model and a view of its own (see
+  `ScTradeRoutesViewModel`), not another part of that class. Services and settings know nothing of view models.
+
 Product docs: [docs/ORBITOS.md](docs/ORBITOS.md) (players) and [docs/STAR_CITIZEN.md](docs/STAR_CITIZEN.md) (developers).
 The site, privacy policy and terms are `docs/*.html`, published by GitHub Pages.
 

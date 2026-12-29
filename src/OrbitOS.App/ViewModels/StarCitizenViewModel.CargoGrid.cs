@@ -13,15 +13,15 @@ public sealed partial class StarCitizenViewModel
     public ScCargoGridViewModel CargoGrid { get; private set; } = null!;
 
     private void InitCargoGrid() => CargoGrid = new ScCargoGridViewModel(
-        (name, ct) => _runningDev
+        (name, ct) => OnSample
             ? Task.FromResult(SampleCargoShip.Name.Contains(name, StringComparison.OrdinalIgnoreCase) ? SampleCargoShip : null)
-            : Wiki.Value.GetVehicleAsync(name, ct),
+            : Community.Wiki.GetVehicleAsync(name, ct),
         _lookups);
 
     /// <summary>On start: nothing until a ship is known, or the sample one.</summary>
     private void ShowCargoGrid()
     {
         CargoGrid.Reset();
-        if (_runningDev) CargoGrid.OwnShipFound(SampleCargoShip);
+        if (OnSample) CargoGrid.OwnShipFound(SampleCargoShip);
     }
 }

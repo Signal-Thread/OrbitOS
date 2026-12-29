@@ -76,7 +76,8 @@ public sealed class ScSessionBoundaryTests
         var logs = new Queue<SlowLog>([new(Blueprint("Old")), new(Blueprint("New"))]);
         var (old, next) = (logs.ElementAt(0), logs.ElementAt(1));
         var settings = new OrbitOSSettings { GameLogPath = Path.Combine(Path.GetTempPath(), "no-such-Game.log"), TelemetryPort = 1 };
-        using var vm = new StarCitizenViewModel(() => settings, () => dev) { OpenGameLog = _ => logs.Dequeue().Tailer };
+        using var vm = new StarCitizenViewModel(() => settings, () => dev);
+        vm.Feeds.OpenGameLog = _ => logs.Dequeue().Tailer;
         vm.Start();
         vm.Refresh();
         await old.Reading;

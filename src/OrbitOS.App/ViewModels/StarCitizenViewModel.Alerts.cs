@@ -80,13 +80,6 @@ public sealed partial class StarCitizenViewModel
         or ScAlertKind.Downed or ScAlertKind.Overdosed or ScAlertKind.HullLow or ScAlertKind.ShieldsDown
         or ScAlertKind.MissileWarning or ScAlertKind.HitWarning or ScAlertKind.CollisionWarning;
 
-    /// <summary>
-    /// Whether the ship may have switched its shields off itself: landed, powered down, or in NAV mode, which
-    /// deactivates them (CIG's Master Modes guide).
-    /// </summary>
-    internal static bool ShieldsMayBeOff(ScVehicle? v)
-        => v is { IsLanded: true } or { Powered: false } or { MasterModeKind: ScMasterMode.Navigation };
-
     /// <summary>How far up the header an alert goes: what is about to hit the ship before what is already wrong with it.</summary>
     private static int Urgency(ScAlert alert, bool shieldsMayBeOff) => alert.Kind switch
     {

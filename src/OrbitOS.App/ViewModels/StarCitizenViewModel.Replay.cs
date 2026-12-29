@@ -112,7 +112,7 @@ public sealed partial class StarCitizenViewModel
     private void ReplayIf(DateTimeOffset at, bool wanted, Func<DateTimeOffset, bool> trigger)
     {
         var now = Clock();
-        if (_runningDev || SaveReplay is not { } save || !wanted || (now - at).Duration() > JustNow) return;
+        if (OnSample || SaveReplay is not { } save || !wanted || (now - at).Duration() > JustNow) return;
         if (!trigger(now)) return;
         // The replay about to be saved for the last event will include this one.
         if (_lastReplayAt is { } last && now - last < ReplaySaver.Aftermath) return;

@@ -545,7 +545,7 @@ public sealed class StarCitizenJourneyTests
         using var h = new Harness();
         var last = h.Send(OnFoot("Lorville"));
         h.Vm.NotePlace(ScTelemetryStatus.Connecting, last);
-        h.Vm.ShowStatus(ScTelemetryStatus.Connecting, last);
+        h.Vm.ShowStatus(new(ScTelemetryStatus.Connecting, last));
         h.Now += TimeSpan.FromSeconds(1);
         // Connected again, but the client still holds the frame from before.
         h.Vm.NotePlace(ScTelemetryStatus.Connected, last);

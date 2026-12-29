@@ -18,12 +18,12 @@ public sealed partial class StarCitizenViewModel
 
     private void InitTradeRoutes(Action? saveSettings) => TradeRoutes = new ScTradeRoutesViewModel(
         new ScTradeRouteLookups(
-            ct => _runningDev ? Task.FromResult(ScSampleTradeMarket.Prices) : Uex.Value.GetAllCommodityPricesAsync(ct),
-            ct => _runningDev ? Task.FromResult(ScSampleTradeMarket.Terminals) : Uex.Value.GetTerminalsAsync(ct: ct),
-            async (terminals, ct) => _runningDev ? terminals   // marked already
-                : await Uex.Value.GetPlacesAsync(ct).ConfigureAwait(true) is { Count: > 0 } places ? UexPlace.MarkArmistice(terminals, places) : null,
-            async ct => _runningDev ? new HashSet<int>()
-                : await Uex.Value.GetCommoditiesAsync(ct).ConfigureAwait(true) is { Count: > 0 } goods ? goods.Where(c => c.IsIllegal).Select(c => c.Id).ToHashSet() : null),
+            ct => OnSample ? Task.FromResult(ScSampleTradeMarket.Prices) : Community.Uex.GetAllCommodityPricesAsync(ct),
+            ct => OnSample ? Task.FromResult(ScSampleTradeMarket.Terminals) : Community.Uex.GetTerminalsAsync(ct: ct),
+            async (terminals, ct) => OnSample ? terminals   // marked already
+                : await Community.Uex.GetPlacesAsync(ct).ConfigureAwait(true) is { Count: > 0 } places ? UexPlace.MarkArmistice(terminals, places) : null,
+            async ct => OnSample ? new HashSet<int>()
+                : await Community.Uex.GetCommoditiesAsync(ct).ConfigureAwait(true) is { Count: > 0 } goods ? goods.Where(c => c.IsIllegal).Select(c => c.Id).ToHashSet() : null),
         _lookups,
         _settings().TradeArmisticeOnly,
         on =>
@@ -42,8 +42,8 @@ public sealed partial class StarCitizenViewModel
         Crafting.Follow(SystemOf(_tradeLocation));
 
         // Out of the ship (at a trade terminal, say) the last ship's hold still counts.
-        int? cargo = Specs.Ship is null && !_runningDev ? null
-            : Specs.Specs?.CargoScu is > 0 and var scu ? (int)scu : _runningDev ? ScSampleTradeMarket.CargoScu : 0;
+        int? cargo = Specs.Ship is null && !OnSample ? null
+            : Specs.Specs?.CargoScu is > 0 and var scu ? (int)scu : OnSample ? ScSampleTradeMarket.CargoScu : 0;
         TradeRoutes.Follow(_tradeLocation, cargo, snap?.Actor?.KnownBalance is > 0 ? snap.Actor.Balance : null);
     }
 

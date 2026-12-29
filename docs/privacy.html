@@ -41,9 +41,14 @@
   once a second. Anything in front of the game in those parts, such as an overlay or a chat, is in the picture too. The pictures are
   read on your computer, are never saved or sent, and are thrown away at once. Only the name of a blueprint is kept, and it goes on your list
   only when you say so. You can turn it off on the Blueprints card or in Settings.</p>
-  <p>Settings (including a telemetry passphrase or UEX keys you paste in, and your list of owned blueprints), logs and downloaded updates are kept in OrbitOS's own folder:
+  <p>A telemetry passphrase or UEX keys you paste in are kept in your computer's own credential store: the Windows Credential
+  Manager, or the keyring on Linux. On a computer without one they are in an unencrypted file, <code>secrets.json</code>, that
+  only your user account can read. Settings says which it is. Emptying a box in Settings and saving deletes that key. Keys that
+  an older version of OrbitOS kept in the settings file are moved, and removed from its backup. Copies that other programs made
+  of that file, such as a computer backup, are out of OrbitOS's reach: if one worries you, replace the key on UEX.</p>
+  <p>Settings (including your list of owned blueprints), logs and downloaded updates are kept in OrbitOS's own folder:
   <code>%LOCALAPPDATA%\OrbitOS</code> on Windows, or the standard per-user data folders on Linux. The Windows uninstaller offers
-  to delete them.</p>
+  to delete them, and your keys with them. On Linux, empty the boxes in Settings first, or delete the OrbitOS entries in your keyring.</p>
   <p>On its first run, OrbitOS copies the Star Citizen settings you had in EDNexus, our Elite Dangerous app, if you used it for
   Star Citizen. It reads EDNexus's settings file on your computer and does not change it.</p>
 

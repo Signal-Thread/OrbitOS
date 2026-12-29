@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Nexus.Core.Secrets;
 using Nexus.Core.Telemetry;
 using Nexus.UI.Telemetry;
 using OrbitOS.App.Telemetry;
@@ -30,6 +31,11 @@ internal interface ISettingsEffects
     void OptedOut();
 }
 
+/// <summary>What came of <see cref="SettingsCoordinator.TryApplyAsync"/>.</summary>
+/// <param name="Saved">Everything is saved and in effect. False: only the draft's opt-outs are in effect.</param>
+/// <param name="Secrets">Why a secret was not stored; <see cref="SecretOutcome.Ok"/> when they all were.</param>
+public readonly record struct SettingsApplied(bool Saved, SecretOutcome Secrets);
+
 /// <summary>
 /// Applies a <see cref="SettingsDraft"/> as a whole: what the player takes back stops first, then the file is written
 /// once, and only when that worked does the rest take effect. So a save that fails leaves nothing on that is not
@@ -44,23 +50,48 @@ internal sealed class SettingsCoordinator(OrbitOSSettings live, Func<OrbitOSSett
     /// <summary>Applies and saves <paramref name="draft"/>. False: it was not saved, and only its opt-outs are in effect.</summary>
     /// <param name="draft">The settings wanted.</param>
     /// <param name="countToggles">Count the features it switches in the usage statistics, as the Settings dialog does.</param>
+    /// <remarks>The passphrase and the UEX keys are not in the file: a draft that may change them goes to <see cref="TryApplyAsync"/>.</remarks>
     public bool TryApply(SettingsDraft draft, bool countToggles)
+    {
+        var (before, optOuts) = StopWhatIsTakenBack(draft);
+        return Finish(before, optOuts, draft, countToggles, mayWrite: true);
+    }
+
+    /// <summary>
+    /// The same for a draft that may change the secrets. What the player takes back stops first here too. Then the
+    /// secrets are stored, and the file is only written once they all are. A secret that was stored stays stored when a
+    /// later step fails; applying the draft again does the rest.
+    /// </summary>
+    /// <param name="draft">The settings wanted.</param>
+    /// <param name="countToggles">As in <see cref="TryApply"/>.</param>
+    /// <param name="storeSecrets">Stores the secrets of the draft.</param>
+    public async Task<SettingsApplied> TryApplyAsync(SettingsDraft draft, bool countToggles, Func<SettingsDraft, Task<SecretOutcome>> storeSecrets)
+    {
+        var (before, optOuts) = StopWhatIsTakenBack(draft);
+        var secrets = await storeSecrets(draft);
+        return new(Finish(before, optOuts, draft, countToggles, mayWrite: secrets == SecretOutcome.Ok), secrets);
+    }
+
+    private (SettingsDraft Before, SettingsDraft OptOuts) StopWhatIsTakenBack(SettingsDraft draft)
     {
         var before = SettingsDraft.From(live);
         var optOuts = draft.OptOutsFrom(before);
         Commit(before, optOuts);
         if (optOuts != before) effects.OptedOut();
+        return (before, optOuts);
+    }
 
-        var saved = TrySaveWith(draft);
+    private bool Finish(SettingsDraft before, SettingsDraft optOuts, SettingsDraft draft, bool countToggles, bool mayWrite)
+    {
+        var saved = mayWrite && TrySaveWith(draft);
         if (saved) Commit(optOuts, draft);
-
         CountFeatures(before, countToggles);
         return saved;
     }
 
     /// <summary>
     /// Writes the live settings with <paramref name="draft"/> in them, from a copy: background work reads the live
-    /// ones, and must not see a consent that may not get saved. Anything stored outside the file belongs here too.
+    /// ones, and must not see a consent that may not get saved.
     /// </summary>
     private bool TrySaveWith(SettingsDraft draft)
     {

@@ -24,10 +24,22 @@ public sealed class OrbitOSSettings : NexusSettings
     public bool ReadPassphraseFromGame { get; set; } = true;
 
     /// <summary>
-    /// The telemetry passphrase pasted from the game (Options &gt; Comms, FOIP, VR &amp; Head Tracking), kept in
-    /// the settings file on this machine like the Inara key and removed from crash reports. Null: none.
+    /// The telemetry passphrase pasted from the game (Options &gt; Comms, FOIP, VR &amp; Head Tracking). Only in memory:
+    /// <see cref="AppSecrets"/> keeps it in the computer's credential store. Removed from crash reports. Null: none.
     /// </summary>
+    [JsonIgnore]
     public string? TelemetryPassphrase { get; set; }
+
+    /// <summary>There may be a stored passphrase, but the credential store did not give it. Never say "none" then.</summary>
+    [JsonIgnore]
+    public bool PassphraseUnreadable { get; internal set; }
+
+    /// <summary>
+    /// The passphrase as a version before #37 or the import from EDNexus put it in the settings file. Written back only
+    /// while the credential store does not take it. Only <see cref="AppSecrets"/> reads it.
+    /// </summary>
+    [JsonInclude, JsonPropertyName(nameof(TelemetryPassphrase)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal string? PassphraseInFile { get; set; }
 
     /// <summary>A Game.log to follow instead of the auto-detected one. Null: auto-detect.</summary>
     public string? GameLogPath { get; set; }
@@ -297,11 +309,27 @@ public sealed class UexTradeLogSettings
     /// <summary>Send them marked as tests (<c>is_production: 0</c>). On until the player turns it off.</summary>
     public bool TestMode { get; set; } = true;
 
-    /// <summary>The bearer token of a UEX app the player created. Kept in this file and removed from crash reports. Null: none.</summary>
+    /// <summary>The bearer token of a UEX app the player created. In memory only, as <see cref="OrbitOSSettings.TelemetryPassphrase"/>. Null: none.</summary>
+    [JsonIgnore]
     public string? AppToken { get; set; }
 
-    /// <summary>The secret key from the player's UEX profile. Kept in this file and removed from crash reports. Null: none.</summary>
+    /// <summary>The secret key from the player's UEX profile. In memory only, as <see cref="OrbitOSSettings.TelemetryPassphrase"/>. Null: none.</summary>
+    [JsonIgnore]
     public string? SecretKey { get; set; }
+
+    /// <summary>A key may be stored, but the credential store did not give it. Never say "add your keys" then.</summary>
+    [JsonIgnore]
+    public bool KeysUnreadable => AppTokenUnreadable || SecretKeyUnreadable;
+
+    internal bool AppTokenUnreadable, SecretKeyUnreadable;
+
+    /// <summary>See <see cref="OrbitOSSettings.PassphraseInFile"/>.</summary>
+    [JsonInclude, JsonPropertyName(nameof(AppToken)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal string? AppTokenInFile { get; set; }
+
+    /// <summary>See <see cref="OrbitOSSettings.PassphraseInFile"/>.</summary>
+    [JsonInclude, JsonPropertyName(nameof(SecretKey)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal string? SecretKeyInFile { get; set; }
 
     /// <summary>Both keys are filled in.</summary>
     [JsonIgnore]

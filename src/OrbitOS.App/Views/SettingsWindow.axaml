@@ -67,6 +67,17 @@
   <DockPanel>
     <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,1,0,0" Padding="24,14">
       <StackPanel Spacing="10">
+        <StackPanel x:Name="SecretsPanel" IsVisible="False" Spacing="8">
+          <TextBlock x:Name="SecretsNotice" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Warning}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <WrapPanel ItemSpacing="10" LineSpacing="10">
+            <Button x:Name="UnlockButton" Content="Unlock and try again" Click="OnUnlockSecrets" Padding="16,8" />
+            <Button x:Name="ResetKeyFileButton" Content="Delete a damaged key file" Click="OnResetKeyFile" Padding="16,8"
+                    ToolTip.Tip="Only deletes the file if it is damaged. You then enter your keys again." />
+            <Button x:Name="UseBackupKeysButton" Content="Use the backup's keys" Click="OnUseBackupKeys" Padding="16,8" />
+            <Button x:Name="ForgetBackupKeysButton" Content="Forget them" Click="OnForgetBackupKeys" Padding="16,8" />
+          </WrapPanel>
+        </StackPanel>
         <TextBlock x:Name="SaveProblem" IsVisible="False" TextWrapping="Wrap" FontSize="13"
                    Foreground="{StaticResource Warning}" AutomationProperties.LiveSetting="Assertive" />
         <!-- Wraps, so Save is in reach at the window's narrowest too. -->
@@ -74,6 +85,7 @@
           <Button Content="Send feedback" Click="OnSendFeedback" Padding="16,8" />
           <Button Content="Open logs" Click="OnOpenLogs" Padding="16,8" />
           <Button Content="Close" Click="OnClose" Padding="16,8" />
+          <Button x:Name="SaveUnencryptedButton" Content="Save the keys in a plain file" Click="OnSaveUnencrypted" Padding="16,8" IsVisible="False" />
           <Button x:Name="SaveButton" Content="Save" Click="OnSave" Padding="16,8"
                   Background="{StaticResource AmberBrush}" Foreground="{StaticResource OnBrand}" FontWeight="SemiBold" />
         </WrapPanel>
@@ -129,7 +141,8 @@
               <TextBox x:Name="ScPassphraseBox" PasswordChar="•" PlaceholderText="Or paste the Game Telemetry Passphrase here"
                        MaxLength="128" />
               <TextBlock Classes="hint"
-                         Text="Star Citizen 5.0 asks every telemetry client for a passphrase. Turn on Game Telemetry in the game under Options > Comms, FOIP, VR &amp; Head Tracking; the game then saves a passphrase in your profile and OrbitOS reads it from there. If that fails, copy it with the Game Telemetry Passphrase button and paste it above. It stays in your settings file on this PC." />
+                         Text="Star Citizen 5.0 asks every telemetry client for a passphrase. Turn on Game Telemetry in the game under Options > Comms, FOIP, VR &amp; Head Tracking; the game then saves a passphrase in your profile and OrbitOS reads it from there. If that fails, copy it with the Game Telemetry Passphrase button and paste it above. It stays on this PC." />
+              <TextBlock x:Name="PassphraseStorage" Classes="hint" />
             </StackPanel>
           </Border>
         </StackPanel>
@@ -312,7 +325,8 @@
               <TextBlock Classes="hint" Text="Leave this on for a first trade to see that your keys work, then turn it off to log for real." />
               <TextBox x:Name="UexTokenBox" PasswordChar="•" PlaceholderText="App token (create an app under My Apps on uexcorp.space)" MaxLength="512" />
               <TextBox x:Name="UexKeyBox" PasswordChar="•" PlaceholderText="Secret key (from your UEX profile)" MaxLength="128" />
-              <TextBlock Classes="hint" Text="UEX needs your RSI account verified in your UEX profile. Both keys stay in your settings file on this PC and are sent only to UEX." />
+              <TextBlock Classes="hint" Text="UEX needs your RSI account verified in your UEX profile. Both keys stay on this PC and are sent only to UEX." />
+              <TextBlock x:Name="UexKeyStorage" Classes="hint" />
             </StackPanel>
           </Border>
         </StackPanel>

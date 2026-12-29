@@ -139,7 +139,7 @@ public sealed class EdNexusSettingsImporter : ISettingsImporter
     {
         target.TelemetryPort = sc.TelemetryPort;
         target.ReadPassphraseFromGame = sc.ReadPassphraseFromGame;
-        target.TelemetryPassphrase = Blank(sc.TelemetryPassphrase);
+        target.PassphraseInFile = Blank(sc.TelemetryPassphrase);   // AppSecrets moves it on
         target.GameLogPath = Blank(sc.GameLogPath);
         target.SpeakAlerts = sc.SpeakAlerts;
         target.UseCommunityData = sc.UseCommunityData;

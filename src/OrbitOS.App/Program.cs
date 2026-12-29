@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Avalonia;
+using Nexus.Core.Secrets;
 using Nexus.Core.Telemetry;
 using Nexus.UI.Services;
 using OrbitOS.App.Settings;
@@ -34,7 +35,8 @@ internal static class Program
         // Does nothing unless the player opted in and this build has a DSN.
         crash.TryStart(settings);
 
-        Services = new Bootstrap(store, settings, crash, sampleData: args.Contains("--sample", StringComparer.OrdinalIgnoreCase));
+        Services = new Bootstrap(store, settings, crash, SecretStores.Create(OrbitOSApp.Identity),
+            sampleData: args.Contains("--sample", StringComparer.OrdinalIgnoreCase));
         AutoUpdateService.Initialize(OrbitOSApp.Identity, typeof(Program).Assembly);
         if (settings.AutoDownloadUpdates) CheckForUpdatesInBackground();
 

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Nexus.Core.Secrets;
 using Nexus.Core.Telemetry;
 using OrbitOS.App.Views;
 
@@ -83,6 +84,47 @@ public sealed class SettingsWindowUiTests(HeadlessUi ui)
         {
             UserPrompts.Clear("Settings: save"); // shared with the other tests
         }
+    });
+
+    [Fact]
+    public Task A_locked_keyring_says_so_and_unlocking_fills_in_the_keys_but_not_over_what_was_typed() => ui.Run(() =>
+    {
+        using var app = new UiApp();
+        app.Vault.Values["uex-app-token"] = "stored-token";
+        app.Vault.Values["uex-secret-key"] = "stored-key";
+        app.Vault.State = SecretOutcome.Locked;
+        var window = new SettingsWindow(app.Boot, app.Main).Open(400, 720);
+        var (token, key) = (window.FindControl<TextBox>("UexTokenBox")!, window.FindControl<TextBox>("UexKeyBox")!);
+        Assert.False(token.IsEnabled);
+
+        app.LoadSecrets();
+        Assert.True(token.IsEnabled);
+        var notice = window.FindControl<TextBlock>("SecretsNotice")!;
+        Assert.True(notice.IsEffectivelyVisible);
+        Assert.StartsWith("Your keyring is locked.", notice.Text, StringComparison.Ordinal);
+        AssertInWidth(notice, window);
+        Assert.True(new Rect(window.ClientSize).Contains(ActionButton(window, "Save").BoundsIn(window)));
+
+        token.Text = "typed-token";
+        app.Vault.UnlocksWhenAsked = true;
+        ActionButton(window, "Unlock and try again").Focus(NavigationMethod.Tab);
+        window.Press(PhysicalKey.Enter);
+        Assert.True(SpinWait.SpinUntil(() => { UiWindowExtensions.Settle(); return !notice.IsEffectivelyVisible; }, TimeSpan.FromSeconds(30)));
+        Assert.Equal(("typed-token", "stored-key"), (token.Text, key.Text));
+        window.Close();
+    });
+
+    [Fact]
+    public Task Saving_before_the_keys_were_read_leaves_them_alone() => ui.Run(() =>
+    {
+        using var app = new UiApp();
+        app.Vault.Values["uex-app-token"] = "stored-token";
+        var window = new SettingsWindow(app.Boot, app.Main).Open(880, 720);
+        ActionButton(window, "Save").Focus(NavigationMethod.Tab);
+        window.Press(PhysicalKey.Enter);
+        app.LoadSecrets();
+        Assert.Equal("stored-token", app.Boot.Settings.UexTradeLog.AppToken);
+        Assert.Equal("stored-token", app.Vault.Values["uex-app-token"]);
     });
 
     private static Button ActionButton(Window window, string content)

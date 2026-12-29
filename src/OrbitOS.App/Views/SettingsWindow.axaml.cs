@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Nexus.Core.Backup;
+using Nexus.Core.Secrets;
 using Nexus.Core.Telemetry;
 using Nexus.UI.Services;
 using Nexus.UI.Views;
@@ -17,12 +18,13 @@ namespace OrbitOS.App.Views;
 /// <summary>
 /// OrbitOS's settings dialog: the Star Citizen page moved out of EDNexus's Settings, plus the shared sections
 /// (online lookups, Discord, overlay and voice, keybind backup, updates). Save applies and saves
-/// everything at once through <see cref="Bootstrap.TryApply"/>, and only closes the dialog when that worked; Close discards.
+/// everything at once through <see cref="Bootstrap.TryApplyAsync"/>, and only closes the dialog when that worked; Close discards.
 /// </summary>
 public partial class SettingsWindow : Window
 {
     private readonly Bootstrap? _boot;
     private readonly MainWindowViewModel? _main;
+    private bool _saving;
 
     /// <summary>For the XAML previewer only.</summary>
     public SettingsWindow() => InitializeComponent();
@@ -36,7 +38,6 @@ public partial class SettingsWindow : Window
         var s = boot.Settings;
 
         ReadScPassphraseToggle.IsChecked = s.ReadPassphraseFromGame;
-        ScPassphraseBox.Text = s.TelemetryPassphrase;
         ShieldAdviceToggle.IsChecked = s.ShieldAdvice;
         GameActionsToggle.IsChecked = s.GameActionsEnabled;
         ReplayToggle.IsChecked = s.SaveReplayOnDeath;
@@ -64,8 +65,8 @@ public partial class SettingsWindow : Window
 
         UexLogToggle.IsChecked = s.UexTradeLog.Enabled;
         UexTestToggle.IsChecked = s.UexTradeLog.TestMode;
-        UexTokenBox.Text = s.UexTradeLog.AppToken;
-        UexKeyBox.Text = s.UexTradeLog.SecretKey;
+        ShowSecrets();
+        boot.Secrets.Changed += ShowSecrets;
 
         DiscordToggle.IsChecked = s.Discord.Enabled;
         DiscordLocationBox.SelectedIndex = (int)s.Discord.LocationDetail;
@@ -112,10 +113,40 @@ public partial class SettingsWindow : Window
         Height = Math.Min(Height, MaxHeight);
     }
 
-    private void OnSave(object? sender, RoutedEventArgs e)
+    private async void OnSave(object? sender, RoutedEventArgs e) => await SaveAsync(allowUnencrypted: false);
+
+    /// <summary>The player read that the keys will not be encrypted, and wants them saved all the same.</summary>
+    private async void OnSaveUnencrypted(object? sender, RoutedEventArgs e) => await SaveAsync(allowUnencrypted: true);
+
+    private async Task SaveAsync(bool allowUnencrypted)
     {
-        if (_boot is null) return;
-        if (!_boot.TryApply(ReadDraft(_boot.Settings)))
+        // The desktop may be asking for the keyring's password. The button is not disabled, which would lose the focus.
+        if (_boot is null || _saving) return;
+        SettingsApplied result;
+        try
+        {
+            _saving = true;
+            result = await _boot.TryApplyAsync(ReadDraft(_boot.Settings), allowUnencrypted);
+        }
+        catch (Exception ex)
+        {
+            Failures.Report("Settings: save", ex);
+            result = new(false, SecretOutcome.Failed);
+        }
+        finally { _saving = false; }
+
+        SaveUnencryptedButton.IsVisible = result.Secrets == SecretOutcome.WouldBeUnencrypted;
+        if (result.Secrets != SecretOutcome.Ok)
+        {
+            SaveProblem.Text = $"Not saved: your keys could not be stored. {AppSecrets.Explain(result.Secrets)} "
+                + "What you turned off stays off until OrbitOS closes; your other changes are not in effect. "
+                + (result.Secrets == SecretOutcome.WouldBeUnencrypted
+                    ? "Start your keyring and press Save again, or save the keys in a plain file that only your user account can read."
+                    : "Press Save to try again.");
+            SaveProblem.IsVisible = true;
+            return;
+        }
+        if (!result.Saved)
         {
             // Everything stays as the player left it here, so pressing Save again is the retry.
             SaveProblem.Text = "Not saved: OrbitOS could not write its settings file. Anything you stopped it from sending, "
@@ -128,6 +159,51 @@ public partial class SettingsWindow : Window
         Close();
     }
 
+    /// <summary>Fills in the secrets and says where they are kept, or what keeps OrbitOS from reading them.</summary>
+    private void ShowSecrets()
+    {
+        if (_boot is null) return;
+        var (secrets, s) = (_boot.Secrets, _boot.Settings);
+        foreach (var (box, value) in new[] { (ScPassphraseBox, s.TelemetryPassphrase), (UexTokenBox, s.UexTradeLog.AppToken), (UexKeyBox, s.UexTradeLog.SecretKey) })
+        {
+            box.IsEnabled = secrets.IsLoaded;
+            // What the player typed since it was last filled in stays.
+            if ((box.Text ?? "") == (box.Tag as string ?? "")) box.Text = value;
+            box.Tag = value;
+        }
+        PassphraseStorage.Text = UexKeyStorage.Text = secrets.IsLoaded ? $"Kept in {secrets.Storage}." : "Reading your saved keys…";
+        SecretsNotice.Text = secrets.Notice;
+        SecretsPanel.IsVisible = secrets.Notice.Length > 0;
+        UnlockButton.IsVisible = secrets.Problem != SecretOutcome.Ok && !secrets.NeedsBackupChoice;
+        ResetKeyFileButton.IsVisible = secrets.Problem == SecretOutcome.Failed && !secrets.NeedsBackupChoice;
+        UseBackupKeysButton.IsVisible = ForgetBackupKeysButton.IsVisible = secrets.NeedsBackupChoice;
+    }
+
+    private async void OnUnlockSecrets(object? sender, RoutedEventArgs e) => await RepairSecretsAsync(s => s.UnlockAsync());
+
+    private async void OnResetKeyFile(object? sender, RoutedEventArgs e) => await RepairSecretsAsync(s => s.ResetDamagedFileAsync());
+
+    private async void OnUseBackupKeys(object? sender, RoutedEventArgs e) => await RepairSecretsAsync(s => s.ResolveBackupAsync(use: true));
+
+    private async void OnForgetBackupKeys(object? sender, RoutedEventArgs e) => await RepairSecretsAsync(s => s.ResolveBackupAsync(use: false));
+
+    private async Task RepairSecretsAsync(Func<AppSecrets, Task> repair)
+    {
+        if (_boot is null) return;
+        try
+        {
+            SecretsPanel.IsEnabled = false;
+            await repair(_boot.Secrets);
+            if (SecretsPanel.IsVisible) SecretsNotice.Text += " Trying again did not help.";
+        }
+        catch (Exception ex)
+        {
+            Failures.Report("Settings: read the secrets", ex);
+            SecretsNotice.Text = AppSecrets.Explain(SecretOutcome.Failed);
+        }
+        finally { SecretsPanel.IsEnabled = true; }
+    }
+
     /// <summary>What the dialog shows now, on every tab.</summary>
     private SettingsDraft ReadDraft(OrbitOSSettings saved) => new()
     {
@@ -136,7 +212,7 @@ public partial class SettingsWindow : Window
         UseCommunityData = CommunityDataToggle.IsChecked == true,
         CommunityDataPrompted = true,
         ReadPassphraseFromGame = ReadScPassphraseToggle.IsChecked == true,
-        TelemetryPassphrase = ScPassphraseBox.Text,
+        TelemetryPassphrase = _boot?.Secrets.IsLoaded == true ? ScPassphraseBox.Text : saved.TelemetryPassphrase,
         ShieldAdvice = ShieldAdviceToggle.IsChecked == true,
         GameActionsEnabled = GameActionsToggle.IsChecked == true,
         SaveReplayOnDeath = ReplayToggle.IsChecked == true,
@@ -148,8 +224,8 @@ public partial class SettingsWindow : Window
         TabFollowDelaySeconds = (int)(FollowDelayBox.Value ?? 0),
         UexEnabled = UexLogToggle.IsChecked == true,
         UexTestMode = UexTestToggle.IsChecked == true,
-        UexAppToken = UexTokenBox.Text,
-        UexSecretKey = UexKeyBox.Text,
+        UexAppToken = _boot?.Secrets.IsLoaded == true ? UexTokenBox.Text : saved.UexTradeLog.AppToken,
+        UexSecretKey = _boot?.Secrets.IsLoaded == true ? UexKeyBox.Text : saved.UexTradeLog.SecretKey,
         // An opt-in to send data is never kept alive behind a disabled checkbox: the privacy choices only
         // matter while Discord is on, and are saved as they are shown.
         DiscordEnabled = DiscordToggle.IsChecked == true,
@@ -220,6 +296,7 @@ public partial class SettingsWindow : Window
     {
         // While it can be dragged the overlay is not click-through; never leave it so over the game.
         if (MoveOverlayButton.IsChecked == true) _boot?.Overlay.SetArrangeMode(false);
+        if (_boot is not null) _boot.Secrets.Changed -= ShowSecrets;
         base.OnClosed(e);
     }
 

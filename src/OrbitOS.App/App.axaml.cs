@@ -34,6 +34,7 @@ public partial class App : Application
             // Dispose is idempotent: shutdown reaches both.
             desktop.ShutdownRequested += (_, _) => vm.Dispose();
             desktop.Exit += (_, _) => vm.Dispose();
+            boot.Secrets.LoadAsync().Forget("Settings: read the secrets");
             vm.Start();
 
             // First run: say what OrbitOS does with data and ask about the optional transfers it makes on its

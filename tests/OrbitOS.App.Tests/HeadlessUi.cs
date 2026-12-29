@@ -60,7 +60,7 @@ internal sealed class UiApp : IDisposable
         settings.Voice.Enabled = false;
         settings.KeybindBackup.Enabled = false;
         configure?.Invoke(settings);
-        Boot = new Bootstrap(store, settings, new CrashReporting(), sampleData: true);
+        Boot = new Bootstrap(store, settings, new CrashReporting(), Vault, sampleData: true);
         Main = new MainWindowViewModel(Boot);
         Dashboard.Start();
         // The same scenario every run: aboard a ship, in a fight, so the cards that come and go are there.
@@ -75,6 +75,17 @@ internal sealed class UiApp : IDisposable
     }
 
     public Bootstrap Boot { get; }
+
+    /// <summary>The credential store. Set it up, then call <see cref="LoadSecrets"/>.</summary>
+    public FakeSecretStore Vault { get; } = new();
+
+    /// <summary>Reads the secrets, as the app does when it starts.</summary>
+    public void LoadSecrets()
+    {
+        var load = Boot.Secrets.LoadAsync();
+        Assert.True(SpinWait.SpinUntil(() => { UiWindowExtensions.Settle(); return load.IsCompleted; }, TimeSpan.FromSeconds(30)));
+        load.GetAwaiter().GetResult();
+    }
 
     public MainWindowViewModel Main { get; }
 

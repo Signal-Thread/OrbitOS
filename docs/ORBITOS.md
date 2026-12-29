@@ -89,7 +89,12 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
 - **Feedback** (only when you press Send in the feedback form, opened from Settings or About, to Sentry): what you wrote, your email
   address if you gave one, the app's name and version, and your operating system. No logs, no install id and nothing
   from the game are attached, so leave your passphrase out of the message.
-- Settings (including a pasted passphrase and your UEX keys) stay in your settings file on this PC. OrbitOS keeps no
+- A pasted passphrase and your UEX keys are kept in the Windows Credential Manager or your Linux keyring. Without
+  one, they are in an unencrypted file (`secrets.json`) that only your user account can read; Settings says which.
+  Emptying a box in Settings and saving deletes that key. Keys an older version kept in `settings.json` are moved at the
+  next start, and removed from the copies OrbitOS made of that file. Backups made by other programs are out of its
+  reach: replace the key on UEX if one worries you. An older OrbitOS does not find the moved keys.
+- Settings stay in your settings file on this PC. OrbitOS keeps no
   telemetry history on disk (its own log records errors only) and runs no server that receives game data, so
   there is nothing to retain or delete.
 - Game actions (the opt-in Action pad) are sent only when you press a button; telemetry, alerts and timers

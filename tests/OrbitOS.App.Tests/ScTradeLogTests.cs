@@ -235,6 +235,12 @@ public sealed class ScTradeLogTests
         Assert.Contains("keys are missing", h.Trade(Ashland).Message);
         h.Log.Refresh();
         Assert.Contains("secret key in Settings", h.Log.Status);
+
+        // Not "add your keys" when they may well be there.
+        h.Settings.UexTradeLog.SecretKeyUnreadable = true;
+        Assert.Contains("can't be read", h.Trade(Ashland).Message);
+        h.Log.Refresh();
+        Assert.Contains("unlock your keyring", h.Log.Status);
         Assert.Empty(h.Posts);
     }
 

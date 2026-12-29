@@ -10,6 +10,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The UI tests lay out and render the real windows off-screen. Not Avalonia.Headless.XUnit: it stops short of
+         xunit.v3 4.0, so HeadlessUi drives the session itself. -->
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
     <PackageReference Include="coverlet.collector" Version="10.1.1" />
     <!-- GameActionsTests parses the view models to prove game actions are only sent from a click. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />

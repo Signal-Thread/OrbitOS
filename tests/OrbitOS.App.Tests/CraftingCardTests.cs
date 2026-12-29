@@ -19,12 +19,13 @@ public sealed class CraftingCardTests
         public int Lookups { get; private set; }
         public string? Bought { get; set; }
         public CraftingChoice? Saved { get; private set; }
+        public HashSet<string> Owned { get; } = [];
         public List<string> Opened { get; } = [];
         public TaskCompletionSource? Hold { get; set; }
         public ScCraftingViewModel Vm { get; }
 
         public Rig() => Vm = new ScCraftingViewModel(new ScCraftingLookups(
-            text => Task.FromResult<IReadOnlyList<ScBlueprint>?>(WikiDown ? null : [new("rifle", "Rifle", "FPS Weapon", 1, false), new("other", "Other", null, 1, false)]),
+            text => Task.FromResult<IReadOnlyList<ScBlueprint>?>(WikiDown ? null : [new("rifle", "Rifle", "FPS Weapon", 1, false), new("other", "Other", null, 1, false), new("start", "Starter", null, 0, true)]),
             async id =>
             {
                 Lookups++;
@@ -36,7 +37,7 @@ public sealed class CraftingCardTests
             _ => Task.FromResult<IReadOnlyList<ScShopOffer>?>(WikiDown ? null : [new(5000, "Shop")]),
             () => Task.FromResult<IReadOnlyList<UexCommodityPrice>>(UexDown ? [] : [new(1, "Gold", null, 1, "TDD", null, null, null, 25_000, 0, null, null, null, null)]),
             () => Task.FromResult<IReadOnlyList<UexMarketPrice>>(UexDown ? [] : [new(42, "rifle", null, 5, true, "unit", 2_000_000, 3)])),
-            () => Blocked, c => Saved = c, id => id == Gold ? Bought : null, (url, _) => Opened.Add(url));
+            () => Blocked, c => Saved = c, id => id == Gold ? Bought : null, Owned.Contains, (url, _) => Opened.Add(url));
 
         public async Task Pick(string id)
         {
@@ -74,6 +75,32 @@ public sealed class CraftingCardTests
         vm.Quantity = "lots";
         Assert.Contains("how many", vm.Status);
         Assert.Equal(100, rig.Saved.Quantity);
+    }
+
+    [Fact]
+    public async Task Search_results_say_which_blueprints_are_owned()
+    {
+        var rig = new Rig { Vm = { Query = "ri" } };
+        rig.Owned.Add("Other");
+        await rig.Vm.SearchCommand.ExecuteAsync(null);
+        Assert.Equal(["Rifle (Not Owned)", "Other (Owned)", "Starter (Owned)"], rig.Vm.Hits.Select(h => $"{h.Name} {h.Mark}"));
+
+        rig.Owned.Add("Rifle");
+        rig.Vm.ShowHits();
+        Assert.Equal("(Owned)", rig.Vm.Hits[0].Mark);
+    }
+
+    [Fact]
+    public async Task A_blueprint_received_while_searching_becomes_owned()
+    {
+        using var vm = new StarCitizenViewModel(() => new OrbitOSSettings(), () => true);
+        vm.Start();
+        vm.Crafting.Query = "rifle";
+        await vm.Crafting.SearchCommand.ExecuteAsync(null);
+        Assert.Equal(["(Not Owned)", "(Owned)"], vm.Crafting.Hits.Select(h => h.Mark));
+
+        vm.Blueprints.AddOwnedCommand.Execute("Parallax Energy Assault Rifle");
+        Assert.Equal(["(Owned)", "(Owned)"], vm.Crafting.Hits.Select(h => h.Mark));
     }
 
     [Fact]

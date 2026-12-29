@@ -190,6 +190,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         {
             _tailer = new GameLogTailer(path);
             GameLogStatus = "Game.log: " + path;
+            ReadSavedLogs(path, ct);
         }
         else
         {
@@ -207,6 +208,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _telemetry = null;
         _tailer = null;
         _sample = null;
+        _savedLogs = null;
+        Fabricator.Set(false);
         StopActions();
         TelemetryStatus = "Telemetry: off";
         TelemetryLive = false;
@@ -257,6 +260,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         ShowPerformance(snap);
         ShowActions(snap);
         ShowTradeLog();
+        PumpBlueprints();
         foreach (var card in _allCards)
             if (card.IsCollapsed) card.RefreshCollapsedSummary();
     }

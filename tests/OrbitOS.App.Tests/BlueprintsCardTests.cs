@@ -1,4 +1,5 @@
 using Nexus.Core.Dashboard;
+using OrbitOS.App.Services.Blueprints;
 using OrbitOS.App.Settings;
 using OrbitOS.App.ViewModels;
 using SignalThread.Orbit.GameLog;
@@ -28,7 +29,7 @@ public sealed class BlueprintsCardTests
         public List<string> Asked { get; } = [];
         public string? Blocked { get; set; }
         public bool Down { get; set; }
-        public string? Received { get; set; }
+        public OwnedBlueprints Owned { get; } = new([], () => { });
         public IReadOnlyList<WantedBlueprint> Saved { get; private set; } = [];
         public ScBlueprintsViewModel Vm { get; }
 
@@ -42,8 +43,8 @@ public sealed class BlueprintsCardTests
                     Asked.Add(name);
                     return Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(Down ? null : World.Where(m => m.Blueprints.Contains(name)).ToList());
                 },
-                () => Blocked, s => Saved = s, n => n == Received);
-            Vm.Load(wanted);
+                () => Blocked, s => Saved = s, new BlueprintCatalog(["Arms", "Helmet", "Rifle", "Rifle Battery"])) { Clock = () => T0 };
+            Vm.Load(wanted, Owned);
         }
 
         public async Task Choose(string name)
@@ -88,13 +89,13 @@ public sealed class BlueprintsCardTests
         var rig = new Rig(new WantedBlueprint { Name = "Arms" }, new WantedBlueprint { Name = "Rifle" });
         await rig.Vm.LoadMissionsAsync();
 
-        rig.Vm.NoteReceived("arms ");
+        rig.Owned.Received([("arms ", T0)]);
 
         Assert.Equal("1 of 2 received", rig.Vm.Summary);
         Assert.Equal([true, false], rig.Saved.Select(w => w.Have));
         Assert.Equal("Foxwell", Assert.Single(rig.Vm.Givers).Giver);
         Assert.All(rig.Vm.Givers[0].Missions, m => Assert.Equal("Can give: Rifle", m.Rewards));
-        rig.Vm.NoteReceived("Rifle");
+        rig.Owned.Received([("Rifle", T0)]);
         Assert.Empty(rig.Vm.Givers);
         Assert.Equal("You have every blueprint you chose.", rig.Vm.Status);
     }
@@ -108,9 +109,10 @@ public sealed class BlueprintsCardTests
     }
 
     [Fact]
-    public async Task A_blueprint_already_received_this_session_is_added_as_received()
+    public async Task A_blueprint_the_player_has_is_added_as_received()
     {
-        var rig = new Rig { Received = "Arms" };
+        var rig = new Rig();
+        rig.Owned.Received([("Arms", T0)]);
         await rig.Choose("Arms");
         Assert.True(rig.Vm.Wanted.Single().Have);
     }
@@ -146,7 +148,7 @@ public sealed class BlueprintsCardTests
     {
         var found = Enumerable.Range(0, ScWikiClient.MaxBlueprints).Select(i => new ScBlueprint("" + i, "B" + i, null, 1, false)).ToList();
         var vm = new ScBlueprintsViewModel(_ => Task.FromResult<IReadOnlyList<ScBlueprint>?>(found), _ => Task.FromResult<IReadOnlyList<ScBlueprintMission>?>([]),
-            () => null, _ => { }, _ => false) { Query = "arms" };
+            () => null, _ => { }, new BlueprintCatalog([])) { Query = "arms" };
         await vm.SearchCommand.ExecuteAsync(null);
         Assert.StartsWith("Only the first 50 matches", vm.SearchStatus);
     }
@@ -156,8 +158,8 @@ public sealed class BlueprintsCardTests
     {
         var many = Enumerable.Range(0, 8).Select(i => Mission("M" + i, "Foxwell", "Stanton", i, 5, "Arms")).ToList();
         var vm = new ScBlueprintsViewModel(_ => Task.FromResult<IReadOnlyList<ScBlueprint>?>([]), _ => Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(many),
-            () => null, _ => { }, _ => false);
-        vm.Load([new WantedBlueprint { Name = "Arms" }]);
+            () => null, _ => { }, new BlueprintCatalog([]));
+        vm.Load([new WantedBlueprint { Name = "Arms" }], new OwnedBlueprints([], () => { }));
         await vm.LoadMissionsAsync();
         Assert.True(vm.HasMore);
         Assert.Equal(ScBlueprintsViewModel.ShortList, vm.Givers[0].Missions.Count);
@@ -172,10 +174,15 @@ public sealed class BlueprintsCardTests
         var saves = 0;
         var vm = new StarCitizenViewModel(() => settings, saveSettings: () => saves++) { Clock = () => T0 };
         vm.ApplyLogEvent(new BlueprintReceived(T0, "Something else"));
-        Assert.Equal(0, saves);
+        Assert.False(settings.WantedBlueprints.Single().Have);
         vm.ApplyLogEvent(new BlueprintReceived(T0, "Demeco “Sand” LMG"));
         Assert.True(settings.WantedBlueprints.Single().Have);
-        Assert.Equal(1, saves);
+        Assert.Equal(["Something else", "Demeco “Sand” LMG"], settings.OwnedBlueprints.Select(o => o.Name));
+
+        // The same lines are read again at the next start.
+        saves = 0;
+        vm.ApplyLogEvent(new BlueprintReceived(T0, "Something else"));
+        Assert.Equal(0, saves);
     }
 
     [Fact]

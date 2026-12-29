@@ -79,6 +79,8 @@ foreach (var market in new[] { vm.StarCitizen.MiningMarket, vm.StarCitizen.Salva
 
 vm.StarCitizen.Blueprints.Query = "antium";
 vm.StarCitizen.Blueprints.SearchCommand.Execute(null);
+vm.StarCitizen.Crafting.Query = "rifle";
+vm.StarCitizen.Crafting.SearchCommand.Execute(null);
 
 for (var tab = 2; tab <= vm.StarCitizen.WorkspaceTabs.Tabs.Count; tab++)
 {

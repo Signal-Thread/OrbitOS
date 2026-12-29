@@ -7,15 +7,16 @@ namespace OrbitOS.App.Services;
 /// <summary>Developer mode: a rifle with made-up prices and mining places. No network.</summary>
 internal static class ScSampleCrafting
 {
-    private const string Id = "sample-rifle", Name = "Parallax Energy Assault Rifle";
+    private const string Id = "sample-rifle", Name = "Parallax Energy Assault Rifle", Owned = "Karna Rifle";
 
     /// <summary>The blueprint the card starts with.</summary>
     public static CraftingChoice Choice => new() { BlueprintId = Id, Name = Name };
 
     public static Task<IReadOnlyList<ScBlueprint>?> Search(string text)
-        => Task.FromResult<IReadOnlyList<ScBlueprint>?>(Name.Contains(text, StringComparison.OrdinalIgnoreCase) ? [new(Id, Name, "FPS Weapon", 4, false)] : []);
+        => Task.FromResult<IReadOnlyList<ScBlueprint>?>(new ScBlueprint[] { new(Id, Name, "FPS Weapon", 4, false), new(Owned, Owned, "FPS Weapon", 2, false) }
+            .Where(b => b.Name.Contains(text, StringComparison.OrdinalIgnoreCase)).ToList());
 
-    public static Task<ScRecipe?> Recipe(string id) => Task.FromResult<ScRecipe?>(new(Id, Name, Guid.Empty, TimeSpan.FromMinutes(3),
+    public static Task<ScRecipe?> Recipe(string id) => Task.FromResult<ScRecipe?>(new(id, id == Owned ? Owned : Name, Guid.Empty, TimeSpan.FromMinutes(3),
         [new("Tungsten", null, 0.04, null, "tungsten"), new("Gold", null, 0.02, null, "gold"), new("Hadanite", null, null, 7, "hadanite"), new("Carinite", null, null, 1, "carinite")]));
 
     public static Task<ScMaterialSource?> Source(string key) => Task.FromResult<ScMaterialSource?>(key switch

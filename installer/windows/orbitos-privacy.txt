@@ -4,6 +4,7 @@ OrbitOS reads Star Citizen's local telemetry and Game.log on this computer. That
 
 Off until you turn them on:
 - Online lookups: the ship's class name and the blueprint names you search for and choose (for crafting, also the ids of the item and its materials) go to the Star Citizen Wiki API, and prices are downloaded from UEX Corp
+- Reading the fabricator's screen: OrbitOS watches the game's window for the fabricator and reads which blueprint you select there. The pictures are read on this computer, never saved or sent, and thrown away at once
 - UEX trade log: your commodity trades (commodity, terminal, buy or sell, amount and price) go to your own UEX Corp account with the keys you enter, and the commodity's game id goes to the Star Citizen Wiki API
 - Discord presence
 - Automatic update downloads

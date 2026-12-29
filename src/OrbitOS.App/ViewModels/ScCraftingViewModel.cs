@@ -10,7 +10,11 @@ using StarCitizen.Community.Wiki;
 namespace OrbitOS.App.ViewModels;
 
 /// <summary>A blueprint found by the search on the Crafting card.</summary>
-public sealed record ScCraftHit(string Id, string Name, string Detail);
+/// <param name="Id">The Wiki's id for it.</param>
+/// <param name="Name">The item it makes.</param>
+/// <param name="Mark">"(Owned)" or "(Not Owned)".</param>
+/// <param name="Detail">What kind of item it is, or "".</param>
+public sealed record ScCraftHit(string Id, string Name, string Mark, string Detail);
 
 /// <summary>A material the blueprint needs.</summary>
 /// <param name="Name">"Agricium".</param>
@@ -65,8 +69,10 @@ public sealed partial class ScCraftingViewModel : ObservableObject
     private readonly Func<string?> _blocked;
     private readonly Action<CraftingChoice> _save;
     private readonly Func<Guid, string?> _lastBought;
+    private readonly Func<string, bool> _owned;
     private readonly Action<string, string> _open;
 
+    private IReadOnlyList<ScBlueprint> _found = [];
     private CraftingChoice _choice = new();
     private ScRecipe? _recipe;
     private Dictionary<string, ScMaterialSource?> _sources = new(StringComparer.OrdinalIgnoreCase);
@@ -82,11 +88,12 @@ public sealed partial class ScCraftingViewModel : ObservableObject
     /// <param name="blocked">Why a lookup is not allowed right now, or null.</param>
     /// <param name="save">Keeps the blueprint and amount.</param>
     /// <param name="lastBought">Where the player last bought a material, by its game id, or null.</param>
+    /// <param name="owned">Whether the player has the blueprint of this name.</param>
     /// <param name="open">Opens a web address; the second argument says what it is.</param>
     public ScCraftingViewModel(ScCraftingLookups lookups, Func<string?> blocked, Action<CraftingChoice> save, Func<Guid, string?> lastBought,
-        Action<string, string> open)
+        Func<string, bool> owned, Action<string, string> open)
     {
-        (_lookups, _blocked, _save, _lastBought, _open) = (lookups, blocked, save, lastBought, open);
+        (_lookups, _blocked, _save, _lastBought, _owned, _open) = (lookups, blocked, save, lastBought, owned, open);
         Pricings = [new(null, "Terminal prices"), .. Enumerable.Range(1, UexMarketPrice.TopTier).Select(t => new ScCraftPricing(t, $"Players, quality {UexMarketPrice.QualityName(t)}"))];
         _pricing = Pricings[0];
         _system = Systems[0];
@@ -194,8 +201,8 @@ public sealed partial class ScCraftingViewModel : ObservableObject
         {
             var found = await _lookups.Search(text).ConfigureAwait(true);
             if (generation != _generation) return;
-            Hits.Clear();
-            foreach (var b in found ?? []) Hits.Add(new(b.Id, b.Name, b.Type ?? ""));
+            _found = found ?? [];
+            ShowHits();
             SearchStatus = found is null ? "The Star Citizen Wiki did not answer; try again later."
                 : found.Count == 0 ? $"No blueprint is called “{text}”."
                 : found.Count >= ScWikiClient.MaxBlueprints ? $"Only the first {ScWikiClient.MaxBlueprints} matches are shown. Type more of the name to narrow it down."
@@ -208,8 +215,16 @@ public sealed partial class ScCraftingViewModel : ObservableObject
     [RelayCommand]
     private void CloseSearch()
     {
-        Hits.Clear();
+        _found = [];
+        ShowHits();
         Query = SearchStatus = "";
+    }
+
+    /// <summary>The player's list of owned blueprints changed: mark the search results to match.</summary>
+    internal void ShowHits()
+    {
+        Hits.Clear();
+        foreach (var b in _found) Hits.Add(new(b.Id, b.Name, b.IsDefault || _owned(b.Name) ? "(Owned)" : "(Not Owned)", b.Type ?? ""));
     }
 
     [RelayCommand]

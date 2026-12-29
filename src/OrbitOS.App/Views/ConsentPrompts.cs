@@ -35,4 +35,13 @@ public static class ConsentPrompts
         "• Which OrbitOS features are switched on or off (overlay, voice, Discord, online lookups and so on)\n• Counts of trade route searches, price downloads and opening Settings\n• App version and a random install id (not linked to your RSI account)",
         "• Anything from the game: your telemetry, Game.log, ship, location, balance or RSI handle\n• What you typed or picked\n• Your Windows/user name or file paths that contain it",
         "Share statistics");
+
+    /// <summary>Reading the fabricator's screen (<see cref="Settings.OrbitOSSettings.WatchFabricatorScreen"/>).</summary>
+    public static ConsentPrompt FabricatorReader { get; } = new(
+        "Detect blueprints at the fabricator",
+        "Let OrbitOS watch your screen for the fabricator?",
+        Resources.StarCitizenStrings.FabricatorReaderExplained,
+        "• Nothing. The pictures are read on this PC, stay in memory and are thrown away at once",
+        "• Pictures of your screen, or any text read from them\n• The names of the blueprints it finds, or your list of owned ones",
+        "Watch my screen");
 }

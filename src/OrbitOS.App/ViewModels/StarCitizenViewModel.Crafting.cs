@@ -32,6 +32,7 @@ public sealed partial class StarCitizenViewModel
                 saveSettings?.Invoke();
             },
             LastBought,
+            name => _owned.Has(name),
             (url, what) => SystemShell.Open(url, what));
         Crafting.Load(_settings().Crafting);
     }

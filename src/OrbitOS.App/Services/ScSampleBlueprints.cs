@@ -25,6 +25,13 @@ internal static class ScSampleBlueprints
     /// <summary>The choice the card starts with.</summary>
     public static List<WantedBlueprint> Wanted() => [new() { Name = Rifle }, new() { Name = AvesArms }, new() { Name = AntiumArms, Have = true }];
 
+    /// <summary>The blueprints the sample player has.</summary>
+    public static List<OwnedBlueprint> Owned()
+        => [.. new[] { AntiumArms, Undersuit, "Karna Rifle", "Lawson Mining Laser", "S00 Hofstede" }.Select(n => new OwnedBlueprint { Name = n })];
+
+    /// <summary>What the fabricator reader would ask about.</summary>
+    public static IReadOnlyList<string> Seen() => ["ORC-mkX Arms Woodland", "F55 LMG Magazine (150 cap)"];
+
     /// <summary>Sample blueprints whose name contains <paramref name="text"/>.</summary>
     public static IReadOnlyList<ScBlueprint> Search(string text)
         => new[] { AntiumArms, AntiumCore, AvesArms, Undersuit, Rifle, Battery }

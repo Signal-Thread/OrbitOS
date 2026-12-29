@@ -35,7 +35,13 @@
   <p>OrbitOS reads Star Citizen's local telemetry service (on <code>127.0.0.1</code>) and its <code>Game.log</code>
   on your computer. That data stays on your computer unless you turn on online lookups, the UEX trade log or Discord presence below. It is not
   pooled across players and not used for tracking or profiling, and crash reports and usage statistics never include it.</p>
-  <p>Settings (including a telemetry passphrase or UEX keys you paste in), logs and downloaded updates are kept in OrbitOS's own folder:
+  <p><strong>Reading the fabricator's screen</strong> (opt-in, off by default, Windows only): to see which blueprint you select,
+  OrbitOS watches your screen. While Star Citizen is the window in front, it takes a picture of the top left part of the game's window
+  about every 3 seconds to look for the fabricator's heading, and only while that is there, of the part with the blueprint's name, about
+  once a second. Anything in front of the game in those parts, such as an overlay or a chat, is in the picture too. The pictures are
+  read on your computer, are never saved or sent, and are thrown away at once. Only the name of a blueprint is kept, and it goes on your list
+  only when you say so. You can turn it off on the Blueprints card or in Settings.</p>
+  <p>Settings (including a telemetry passphrase or UEX keys you paste in, and your list of owned blueprints), logs and downloaded updates are kept in OrbitOS's own folder:
   <code>%LOCALAPPDATA%\OrbitOS</code> on Windows, or the standard per-user data folders on Linux. The Windows uninstaller offers
   to delete them.</p>
   <p>On its first run, OrbitOS copies the Star Citizen settings you had in EDNexus, our Elite Dangerous app, if you used it for

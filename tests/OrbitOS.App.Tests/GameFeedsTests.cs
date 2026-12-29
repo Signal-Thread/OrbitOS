@@ -100,6 +100,53 @@ public sealed class GameFeedsTests
     }
 
     [Fact]
+    public void A_search_that_fails_does_not_end_the_watch()
+    {
+        var searches = 0;
+        using var feeds = Create();
+        feeds.GameLogSearchInterval = TimeSpan.FromMilliseconds(1);
+        feeds.FindGameLog = _ => Interlocked.Increment(ref searches) switch
+        {
+            1 => null,
+            2 => throw new IOException("The drive is not ready."),
+            _ => "Game.log",
+        };
+        feeds.Start();
+        Assert.True(SpinWait.SpinUntil(() => feeds.GameLogMoved, TimeSpan.FromSeconds(30)));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task A_reading_says_what_the_log_brought_and_whether_it_can_be_read()
+    {
+        Func<Stream> open = () => throw new FileNotFoundException();
+        using var feeds = Create();
+        feeds.OpenGameLog = path => new GameLogTailer(path, _ => open());
+        feeds.Start();
+        async Task<FeedReading> NextAsync()
+        {
+            var before = feeds.Read()!.LogEvents;
+            await feeds.Log!.Reading!.WaitAsync(TestContext.Current.CancellationToken);
+            var reading = feeds.Read()!;
+            return reading with { LogEvents = [.. before, .. reading.LogEvents] };
+        }
+
+        var missing = await NextAsync();
+        Assert.False(missing.LogExists || missing.LogFailing);
+
+        open = () => throw new UnauthorizedAccessException();
+        FeedReading unreadable;
+        do unreadable = await NextAsync(); while (!unreadable.LogFailing);
+        Assert.True(unreadable.LogExists);
+
+        open = () => new MemoryStream(Encoding.UTF8.GetBytes("<2026-12-29T12:00:00.000Z> Log started on Tue Dec 29 12:00:00 2026\n"));
+        FeedReading good;
+        do good = await NextAsync(); while (good.LogFailing);
+        Assert.True(good.LogExists);
+        Assert.False(good.LogFailing);
+        Assert.IsType<LogStarted>(Assert.Single(good.LogEvents));
+    }
+
+    [Fact]
     public void A_reading_does_not_change_when_the_feed_goes_on()
     {
         using var feeds = Create();

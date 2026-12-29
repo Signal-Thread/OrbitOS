@@ -90,6 +90,44 @@ public sealed class ScSessionBoundaryTests
         finally { folder.Delete(recursive: true); }
     }
 
+    /// <summary>Test servers have their own money and prices, and the player's UEX trade log is real.</summary>
+    [Theory]
+    [InlineData("LIVE", 1)]
+    [InlineData("PTU", 0)]
+    public void Only_a_trade_on_the_live_servers_goes_to_the_trade_log(string channel, int trades)
+    {
+        var folder = Directory.CreateTempSubdirectory("orbitos-game-");
+        try
+        {
+            string Log(string name, int minutes, string text)
+            {
+                var log = Path.Combine(folder.CreateSubdirectory(name).FullName, "Game.log");
+                File.WriteAllText(log, text);
+                File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddMinutes(minutes));
+                return log;
+            }
+
+            var settings = new OrbitOSSettings { GameLogPath = folder.FullName, TelemetryPort = 1, UseCommunityData = false };
+            settings.UexTradeLog.Enabled = true;
+            Log("HOTFIX", -10, "");
+            using var vm = new StarCitizenViewModel(() => settings) { Clock = () => T0 };
+            vm.TradeLog = new ScTradeLogViewModel(() => settings.UexTradeLog, () => throw new InvalidOperationException("No network in tests"),
+                () => throw new InvalidOperationException("No network in tests"), () => T0);
+            vm.Feeds.GameLogSearchInterval = TimeSpan.FromMilliseconds(5);
+            vm.Start();
+
+            var log = Log(channel, 0, "<2026-12-29T12:00:01.000Z> Log started on Tue Dec 29 12:00:01 2026\n"
+                + "<2026-12-29T12:00:02.000Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommoditySellRequest> Sending SShopCommoditySellRequest - playerId[1] shopId[4] shopName[SCShop_Trdpst] kioskId[5] amount[215908.000000] resourceGUID[a] autoLoading[0] quantity[28] transactionMode[ResourceContainer] Cargo Box Data:  [boxSize[2] | unitAmount[14]] [Team_CoreGameplayFeatures][Shops][UI]\n"
+                + Blueprint("After the trade"));
+            Assert.True(SpinWait.SpinUntil(() => { vm.Refresh(); return vm.EventLines.Any(l => l.EndsWith("Blueprint: After the trade", StringComparison.Ordinal)); },
+                TimeSpan.FromSeconds(30)));
+
+            Assert.Equal("Game.log: " + log, vm.GameLogStatus);
+            Assert.Equal(trades, vm.TradeLog.Entries.Count);
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
     private static string Blueprint(string name)
         => $"<2026-12-29T12:00:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification \"Received Blueprint: {name}: \" [1] to queue. New queue size: 1, MissionId: [00000000-0000-0000-0000-000000000000], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]\n";
 

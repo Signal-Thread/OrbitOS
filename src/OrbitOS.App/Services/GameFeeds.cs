@@ -147,7 +147,11 @@ internal sealed class GameFeeds(Func<OrbitOSSettings> settings, Func<bool> devMo
         public async Task RunAsync(Func<string?> find, TimeSpan interval, CancellationToken ended)
         {
             using var timer = new PeriodicTimer(interval);
-            while (!_moved && await WaitAsync(timer, ended)) _moved = find() is { } found && Replaces(found);
+            while (!_moved && await WaitAsync(timer, ended))
+            {
+                try { _moved = find() is { } found && Replaces(found); }
+                catch (Exception ex) { Failures.Report("Game.log: look for a newer one", ex); }   // a drive that is not ready now may be later
+            }
         }
 
         // Two games that run side by side both keep writing, and must not take turns.

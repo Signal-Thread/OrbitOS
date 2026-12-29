@@ -37,7 +37,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     private readonly Func<Func<SettingsDraft, SettingsDraft>, bool> _changeSettings;
     private readonly ScTimeline _timeline = new();
     private long _telemetryEventsSeen = -1;
-    private int _telemetryDeaths, _telemetryDowns;
+    private readonly List<DateTimeOffset> _telemetryDeaths = [], _telemetryDowns = [];   // when
     private string _contractsKey = "", _timelineKey = "", _alertsKey = "", _earningsKey = "", _partyKey = "";
 
     /// <summary>Creates the dashboard; nothing runs until <see cref="Start"/>.</summary>
@@ -77,6 +77,9 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
 
     /// <summary>Whether the cards show sample data (developer mode); it stays true after a stop, like the cards.</summary>
     private bool OnSample => _feeds.IsSample;
+
+    /// <summary>The log being followed is of a test server (PTU, EPTU, TECH-PREVIEW), where nothing is the player's to keep.</summary>
+    private bool OnTestServer => _feeds.LogPath is { } log && Services.Blueprints.SavedLogBlueprints.IsTestChannel(log);
 
     // --- status
     [ObservableProperty] private string _telemetryStatus = "Telemetry: off";
@@ -226,7 +229,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         if (!IsRunning) return;
         if (_feeds.ModeChanged || _feeds.GameLogMoved)
         {
-            // Another feed or another Game.log: Start drops everything the other feed produced.
+            // Another feed: Start drops everything the other one produced. Another Game.log: its beginning does (ApplyLog).
             Stop();
             Start();
         }
@@ -266,7 +269,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _feedProblems = [];
         _timeline.Clear();
         _telemetryEventsSeen = -1;
-        _telemetryDeaths = _telemetryDowns = 0;
+        _telemetryDeaths.Clear();
+        _telemetryDowns.Clear();
         ResetPerformance();
         ResetJourney();
     }
@@ -296,8 +300,9 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     {
         if (e is LogStarted)
         {
-            _timeline.ClearEntries();
-            _telemetryDeaths = _telemetryDowns = 0;
+            _timeline.StartLog(e.Timestamp);
+            _telemetryDeaths.RemoveAll(at => at < e.Timestamp);
+            _telemetryDowns.RemoveAll(at => at < e.Timestamp);
         }
         _session.Apply(e);
         NoteTrade(e);   // both before the earnings, which may confirm it at once
@@ -344,8 +349,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         {
             foreach (var e in snap.EventsSince(_telemetryEventsSeen))
             {
-                if (e.Kind == ScTelemetryEventKind.Died) _telemetryDeaths++;
-                if (e.Kind == ScTelemetryEventKind.Downed) _telemetryDowns++;
+                if (e.Kind == ScTelemetryEventKind.Died) _telemetryDeaths.Add(e.At);
+                if (e.Kind == ScTelemetryEventKind.Downed) _telemetryDowns.Add(e.At);
                 if (e.Kind != ScTelemetryEventKind.Other) _timeline.Add(e.At, e.Description);
                 ReplayOnTelemetry(e);
             }
@@ -461,9 +466,9 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         Crime = s.Crimes.Count == 0 && s.CrimeStatDelta == 0 ? "Clean" :
             $"{string.Join(", ", s.Crimes.Distinct())} (CrimeStat {s.CrimeStatDelta.ToString("+0;-0;0", Inv)})".TrimStart(' ');
         Injuries = s.Injuries.Count == 0 ? "None" : string.Join(", ", s.Injuries.Select(kv => $"{kv.Key} {kv.Value}"));
-        var deaths = Math.Max(s.Deaths, _telemetryDeaths);
+        var deaths = Math.Max(s.Deaths, _telemetryDeaths.Count);
         var parts = new List<string> { $"{deaths} deaths" };
-        if (_telemetryDowns > 0) parts.Add($"{_telemetryDowns} downed");
+        if (_telemetryDowns.Count > 0) parts.Add($"{_telemetryDowns.Count} downed");
         Deaths = string.Join(" · ", parts);
         Money = $"+{s.FundsReceived.ToString("N0", Inv)} received · −{s.ShopSpend.ToString("N0", Inv)} shops";
 

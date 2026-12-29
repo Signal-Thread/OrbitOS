@@ -47,13 +47,21 @@ public sealed class ScTimelineTests
     }
 
     [Fact]
-    public void A_new_log_clears_the_entries_and_a_new_session_everything()
+    public void A_new_log_drops_what_was_before_it_and_a_new_session_everything()
     {
         _timeline.AddOnce("arrived", T0, "Arrived", fromTelemetry: false);
-        _timeline.ClearEntries();
-        Assert.Empty(Texts);
-        Assert.True(_timeline.LogReported("arrived", T0));
-        _timeline.Clear();
+        _timeline.AddOnce("armistice", T0.AddMinutes(1), "Armistice zone", fromTelemetry: true);
+        _timeline.StartLog(T0.AddSeconds(50));
+        Assert.Equal(["Armistice zone"], Texts);
         Assert.False(_timeline.LogReported("arrived", T0));
+
+        // The log, read from its beginning, tells of the same moment.
+        _timeline.AddOnce("armistice", T0.AddSeconds(61), "Entered armistice zone", fromTelemetry: false);
+        Assert.Equal(["Armistice zone"], Texts);
+
+        _timeline.Clear();
+        Assert.Empty(Texts);
+        _timeline.AddOnce("armistice", T0.AddSeconds(61), "Entered armistice zone", fromTelemetry: false);
+        Assert.Equal(["Entered armistice zone"], Texts);
     }
 }

@@ -55,7 +55,7 @@ public sealed partial class StarCitizenViewModel
 
     private void NoteBlueprint(GameLogEvent e)
     {
-        if (e is BlueprintReceived b && !(_feeds.LogPath is { } log && SavedLogBlueprints.IsTestChannel(log)))
+        if (e is BlueprintReceived b && !OnTestServer)
             _owned.Received([(b.Blueprint, b.Timestamp)]);
     }
 

@@ -11,7 +11,6 @@ namespace OrbitOS.App.Services;
 internal sealed class ScTimeline
 {
     private const int Limit = 200;
-    private const int KindsKept = 64;
     private const string DiedText = "Died"; // also ScTelemetryEvent.Description
     private const string KilledByPrefix = "Killed by ";
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -29,12 +28,19 @@ internal sealed class ScTimeline
     /// <summary>Another session: nothing of the one before counts.</summary>
     public void Clear()
     {
-        ClearEntries();
+        _entries.Clear();
         _kinds.Clear();
     }
 
-    /// <summary>The game started a new log, which is read from its beginning.</summary>
-    public void ClearEntries() => _entries.Clear();
+    /// <summary>
+    /// The game started a new log at this time, which is read from its beginning. What was before it goes; what
+    /// telemetry reported since then stays, because the log may be read long after it was started.
+    /// </summary>
+    public void StartLog(DateTimeOffset at)
+    {
+        _entries.RemoveAll(x => x.At < at);
+        _kinds.RemoveAll(k => k.At < at);
+    }
 
     /// <summary>Adds what a Game.log event says, if it says something worth an entry.</summary>
     public void Add(GameLogEvent e)
@@ -69,7 +75,7 @@ internal sealed class ScTimeline
         {
             if (Reported(kind, at, !fromTelemetry)) return;
             _kinds.Add((at, kind, fromTelemetry));
-            if (_kinds.Count > KindsKept) _kinds.RemoveAt(0);
+            if (_kinds.Count > Limit) _kinds.RemoveAt(0);
         }
         Add(at, text);
     }

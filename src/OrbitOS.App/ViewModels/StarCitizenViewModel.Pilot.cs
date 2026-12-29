@@ -82,8 +82,8 @@ public sealed partial class StarCitizenViewModel
             _pilotEventsSeen = snap.EventCount;
         }
         if (_telemetryRespawns == 0) return;
-        var parts = new List<string> { $"{Math.Max(_session.Deaths, _telemetryDeaths)} deaths" };
-        if (_telemetryDowns > 0) parts.Add($"{_telemetryDowns} downed");
+        var parts = new List<string> { $"{Math.Max(_session.Deaths, _telemetryDeaths.Count)} deaths" };
+        if (_telemetryDowns.Count > 0) parts.Add($"{_telemetryDowns.Count} downed");
         parts.Add($"{_telemetryRespawns} respawns");
         Deaths = string.Join(" · ", parts);
     }

@@ -30,11 +30,12 @@ public sealed partial class StarCitizenViewModel
 
     /// <summary>
     /// A trade made while OrbitOS runs. The log is read from its beginning at every start, and an older trade in it may
-    /// have been sent before, so those are left out.
+    /// have been sent before, so those are left out. So are trades on a test server: its money and prices are not the
+    /// real ones.
     /// </summary>
     private void NoteTrade(GameLogEvent e)
     {
-        if (e is CommodityTradeRequested trade && !OnSample && trade.Timestamp >= _startedAt)
+        if (e is CommodityTradeRequested trade && !OnSample && trade.Timestamp >= _startedAt && !OnTestServer)
         {
             var place = _places.At(trade.Timestamp);
             TradeLog.Add(trade, place ?? _tradeLocation, placeIsLive: place is not null);

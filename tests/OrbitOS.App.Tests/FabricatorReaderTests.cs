@@ -170,20 +170,21 @@ public sealed class FabricatorReaderTests
         Assert.Equal("", vm.Blueprints.ReaderStatus);
     }
 
+    /// <summary>
+    /// The picture is a file because text drawn here would depend on the PC: with no usable default font, Skia draws nothing.
+    /// It is not from the game: white "FABRICATION KIOSK" at (60, 120) on black, 900 × 300, drawn with SkiaSharp in
+    /// 44 px Barlow Semi Condensed Medium (OFL 1.1, from Nexus.UI).
+    /// </summary>
     [Fact]
     public void The_shipped_text_recognition_reads_a_picture()
     {
-        using var picture = new SKBitmap(900, 300);
-        using (var canvas = new SKCanvas(picture))
-        using (var paint = new SKPaint { Color = SKColors.White, IsAntialias = true })
-        using (var typeface = SKTypeface.FromFamilyName(null))
-        using (var font = new SKFont(typeface, 44))
-        {
-            canvas.Clear(SKColors.Black);
-            canvas.DrawText("FABRICATION KIOSK", 60, 120, font, paint);
-        }
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "synthetic-heading.png");
+        using var picture = SKBitmap.Decode(path);
+        Assert.True(picture is not null, $"Could not decode {path}");
         using var recognizer = new TextRecognizer();
-        Assert.True(FabricatorScreen.IsOpen(recognizer.Read(picture)));
+        var lines = recognizer.Read(picture);
+        Assert.True(FabricatorScreen.IsOpen(lines),
+            lines.Count == 0 ? "No text was found in the picture" : $"Read instead: {string.Join(" | ", lines.Select(l => l.Text))}");
     }
 
     [Fact]

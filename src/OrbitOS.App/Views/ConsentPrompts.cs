@@ -14,7 +14,7 @@ public static class ConsentPrompts
         "Welcome to OrbitOS",
         "Look up ship specs, blueprints and trade prices online?",
         Resources.StarCitizenStrings.ModeDisclosure,
-        "• The ship's class name (for example DRAK_Cutlass_Black) to the Star Citizen Wiki API when you board a ship\n• The names of blueprints you search for or choose, and the ids of the one you pick to craft, its item and its materials, to the Star Citizen Wiki API\n• A plain download of UEX Corp's prices, terminals and commodities when you press Find trade routes, and of its prices when you pick a blueprint to craft",
+        "• The ship's class name (for example DRAK_Cutlass_Black) to the Star Citizen Wiki API when you board a ship\n• The names of ships you look up on the Cargo grid card to the Star Citizen Wiki API\n• The names of blueprints you search for or choose, and the ids of the one you pick to craft, its item and its materials, to the Star Citizen Wiki API\n• A plain download of UEX Corp's prices, terminals and commodities when you press Find trade routes, and of its prices when you pick a blueprint to craft",
         "• Your position, aUEC balance or RSI handle\n• Your telemetry, Game.log or anything about your PC",
         "Turn on lookups");
 

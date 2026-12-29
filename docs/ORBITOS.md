@@ -22,7 +22,7 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   (contracts, party, crime, shard and so on).
 - **The logs the game saved of earlier sessions** (`logbackups`, next to `Game.log`), once each, for the blueprints you received.
 - **The fabricator's screen, optional and off by default** (Windows only): which blueprint you select there, read off the screen.
-- **Community data, optional and off by default**: ship specs, blueprints, the missions that reward them, their materials and where those are mined from the
+- **Community data, optional and off by default**: ship specs and cargo grids, blueprints, the missions that reward them, their materials and where those are mined from the
   Star Citizen Wiki API (`api.star-citizen.wiki`), and commodity and player marketplace prices from UEX Corp (`api.uexcorp.uk`). The UEX trade log, a separate
   opt-in, reads UEX's terminal and commodity lists and commodity names from the wiki.
 
@@ -37,7 +37,7 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   and then asks you whether to add that blueprint to the Owned list. Anything in front of the game in those parts is in the
   picture too. The pictures are read on your PC and never saved. It needs the game in English, in Borderless or Windowed mode.
 - **Online lookups** (opt-in, default off): the ship's class name (e.g. `DRAK_Cutlass_Black`) to the Star
-  Citizen Wiki API for specs, and the blueprint names you search for and choose on the Blueprints card for the missions that
+  Citizen Wiki API for specs and cargo grids, the ship names you look up on the Cargo grid card, and the blueprint names you search for and choose on the Blueprints card for the missions that
   reward them (chosen ones again when OrbitOS starts), and the ids of the blueprint you pick on the Crafting card, the item it makes and
   its materials (again when OrbitOS starts), all cached in memory for 24 h; plain downloads of UEX Corp's full price, terminal and
   commodity lists for the Trade routes card (with *Only trade in armistice zones*, its station, city and outpost

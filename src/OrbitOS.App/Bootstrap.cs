@@ -1,4 +1,5 @@
 using Nexus.Core.Overlay;
+using Nexus.Core.Secrets;
 using Nexus.Core.Telemetry;
 using Nexus.Core.Voice;
 using Nexus.UI.Overlay;
@@ -21,6 +22,9 @@ public sealed class Bootstrap : ISettingsEffects
 
     /// <summary>The live settings; edited on the UI thread and saved through the Try* methods.</summary>
     public OrbitOSSettings Settings { get; }
+
+    /// <summary>The passphrase and the UEX keys, kept outside <see cref="Settings"/>.</summary>
+    public AppSecrets Secrets { get; }
 
     /// <summary>Opt-in crash reports.</summary>
     public CrashReporting Crash { get; }
@@ -58,12 +62,14 @@ public sealed class Bootstrap : ISettingsEffects
     /// <param name="store">Where <paramref name="settings"/> came from and are saved to.</param>
     /// <param name="settings">The loaded settings.</param>
     /// <param name="crash">Opt-in crash reports and usage statistics, already started when the player agreed to either.</param>
+    /// <param name="vault">Where the passphrase and the UEX keys are kept.</param>
     /// <param name="sampleData">Start in developer mode (sample data).</param>
-    public Bootstrap(OrbitOSSettingsStore store, OrbitOSSettings settings, CrashReporting crash, bool sampleData = false)
+    public Bootstrap(OrbitOSSettingsStore store, OrbitOSSettings settings, CrashReporting crash, ISecretStore vault, bool sampleData = false)
     {
         Store = store;
         Settings = settings;
         Crash = crash;
+        Secrets = new AppSecrets(settings, store, vault);
         _sampleData = sampleData;
         Usage = new UsageStats(() => crash.IsUsageActive && !SampleData);
         _coordinator = new SettingsCoordinator(settings, store.TrySave, this, Usage);
@@ -96,33 +102,39 @@ public sealed class Bootstrap : ISettingsEffects
     public event Action? OptedOut;
 
     /// <summary>
-    /// Applies the Settings dialog and writes the file once. False: the file could not be written, so only what the
+    /// Applies the Settings dialog: stores the secrets, then writes the file once. When either fails, only what the
     /// player turned off is in effect (until OrbitOS closes) and everything else is as it was. It can be tried again.
     /// </summary>
-    public bool TryApply(SettingsDraft draft) => _coordinator.TryApply(draft, countToggles: true);
+    /// <param name="draft">The settings wanted.</param>
+    /// <param name="allowUnencrypted">See <see cref="AppSecrets.TryStoreAsync"/>.</param>
+    /// <param name="edits">See <see cref="SettingsCoordinator.TryApplyAsync"/>.</param>
+    public async Task<SettingsApplied> TryApplyAsync(SettingsDraft draft, bool allowUnencrypted = false, SecretEdits? edits = null)
+    {
+        var result = await _coordinator.TryApplyAsync(draft, countToggles: true, d => Secrets.TryStoreAsync(d, allowUnencrypted, edits ?? default), edits);
+        if (result.Saved) Secrets.CleanUpOldCopies();
+        return result;
+    }
 
-    /// <summary>Saves the answer to the first-run online-lookups prompt. False as in <see cref="TryApply"/>.</summary>
+    /// <summary>Saves the answer to the first-run online-lookups prompt. False: only an opt-out in it is in effect, as in <see cref="TryApplyAsync"/>.</summary>
     public bool TryApplyCommunityDataChoice(bool enabled)
-        => TryAnswer(SettingsDraft.From(Settings) with { UseCommunityData = enabled, CommunityDataPrompted = true });
+        => TryChange(d => d with { UseCommunityData = enabled, CommunityDataPrompted = true });
 
-    /// <summary>Saves the crash-report choice and starts or stops reporting to match. False as in <see cref="TryApply"/>.</summary>
+    /// <summary>Saves the crash-report choice and starts or stops reporting to match. False: only an opt-out in it is in effect, as in <see cref="TryApplyAsync"/>.</summary>
     public bool TryApplyCrashReportingChoice(bool enabled)
-        => TryAnswer(SettingsDraft.From(Settings) with { CrashReportingEnabled = enabled });
+        => TryChange(d => d with { CrashReportingEnabled = enabled });
 
     /// <summary>
     /// Saves the usage-statistics choice and starts or stops them to match. Opting in also sends the current feature
-    /// states, as a launch would, so they are known without waiting for a restart. False as in <see cref="TryApply"/>.
+    /// states, as a launch would, so they are known without waiting for a restart. False: only an opt-out in it is in effect, as in <see cref="TryApplyAsync"/>.
     /// </summary>
     public bool TryApplyUsageStatsChoice(bool enabled)
-        => TryAnswer(SettingsDraft.From(Settings) with { UsageStatsEnabled = enabled });
+        => TryChange(d => d with { UsageStatsEnabled = enabled });
 
     /// <summary>
     /// Changes and saves a setting that has its own switch on the dashboard, by the same rules as the Settings dialog.
-    /// False as in <see cref="TryApply"/>.
+    /// False: only an opt-out in it is in effect, as in <see cref="TryApplyAsync"/>.
     /// </summary>
-    public bool TryChange(Func<SettingsDraft, SettingsDraft> edit) => TryAnswer(edit(SettingsDraft.From(Settings)));
-
-    private bool TryAnswer(SettingsDraft draft) => _coordinator.TryApply(draft, countToggles: false);
+    public bool TryChange(Func<SettingsDraft, SettingsDraft> edit) => _coordinator.TryApply(edit, countToggles: false);
 
     /// <summary>
     /// Puts the overlay where the player dragged it (nulls: back in its default place) and saves that. False: it was

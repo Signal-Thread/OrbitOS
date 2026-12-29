@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Nexus.Core.Secrets;
 using Nexus.Core.Voice;
 using Nexus.UI.Telemetry;
 using OrbitOS.App.Settings;
@@ -30,7 +31,10 @@ public class SettingsCoordinatorTests
         }
 
         public bool Save(Func<SettingsDraft, SettingsDraft> edit, bool countToggles = true)
-            => _coordinator.TryApply(edit(SettingsDraft.From(Live)), countToggles);
+            => _coordinator.TryApply(edit, countToggles);
+
+        public Task<SettingsApplied> Save(SettingsDraft draft, Func<SettingsDraft, Task<SecretOutcome>> storeSecrets, SecretEdits? edits = null)
+            => _coordinator.TryApplyAsync(draft, true, storeSecrets, edits);
 
         private bool TrySave(OrbitOSSettings settings)
         {
@@ -96,6 +100,95 @@ public class SettingsCoordinatorTests
     };
 
     public static TheoryData<string> OptOutNames => [.. OptOuts.Keys];
+
+    [Theory]
+    [MemberData(nameof(OptOutNames))]
+    public async Task Opting_out_while_an_earlier_save_waits_for_the_keyring_works_at_once_and_stays(string name)
+    {
+        var h = new Harness(AllOn());
+        var keyring = new TaskCompletionSource<SecretOutcome>();
+        var first = h.Save(AllOnDraft with { TelemetryPassphrase = "other" }, _ => keyring.Task);
+        var optOut = OptOuts[name](AllOnDraft with { TelemetryPassphrase = "other" });
+
+        List<SettingsDraft> stored = [];
+        var second = h.Save(optOut, d => { stored.Add(d); return Task.FromResult(SecretOutcome.Ok); });
+        Assert.Equal(Json(optOut with { TelemetryPassphrase = AllOnDraft.TelemetryPassphrase }), Json(SettingsDraft.From(h.Live)));
+        Assert.Empty(stored);
+
+        keyring.SetResult(SecretOutcome.Ok);
+        Assert.True((await first).Saved);
+        Assert.True((await second).Saved);
+        Assert.All(h.Written, w => Assert.Equal(h.Written[^1], w));   // the first save did not turn it on again
+        Assert.Equal(Json(optOut), Json(SettingsDraft.From(h.Live)));
+        Assert.Equal(Json(optOut), Json(Assert.Single(stored)));
+    }
+
+    [Fact]
+    public async Task Of_several_saves_waiting_only_the_newest_is_stored()
+    {
+        var h = new Harness();
+        var keyring = new TaskCompletionSource<SecretOutcome>();
+        var none = new SettingsDraft();
+        List<string?> stored = [];
+        Task<SettingsApplied> Save(string? token, bool wait = false) => h.Save(none with { UexAppToken = token }, d =>
+        {
+            stored.Add(d.UexAppToken);
+            return wait ? keyring.Task : Task.FromResult(SecretOutcome.Ok);
+        }, new SecretEdits(false, UexAppToken: true, false));
+
+        var saves = new[] { Save("first", wait: true), Save("second"), Save(null), Save(null) };
+        keyring.SetResult(SecretOutcome.Ok);
+        var results = await Task.WhenAll(saves);
+
+        // The first was stored, so it has to be removed again, though the settings in use never held it.
+        Assert.Equal(["first", null], stored);
+        Assert.Equal([true, false, false, true], results.Select(r => r.Saved));
+        Assert.Null(h.Live.UexTradeLog.AppToken);
+    }
+
+    [Fact]
+    public async Task A_switch_on_the_dashboard_while_a_save_waits_keeps_that_save_and_itself()
+    {
+        var h = new Harness();
+        var keyring = new TaskCompletionSource<SecretOutcome>();
+        var save = h.Save(new SettingsDraft { UexEnabled = true, UexAppToken = "typed" }, _ => keyring.Task);
+
+        Assert.True(h.Save(d => d with { SpeakAlerts = true }));
+        keyring.SetResult(SecretOutcome.Ok);
+
+        Assert.True((await save).Saved);
+        Assert.True(h.Live.UexTradeLog.Enabled && h.Live.SpeakAlerts);
+    }
+
+    [Fact]
+    public async Task A_save_that_leaves_an_empty_box_alone_keeps_the_key_an_earlier_one_is_storing()
+    {
+        var h = new Harness();
+        var keyring = new TaskCompletionSource<SecretOutcome>();
+        var first = h.Save(new SettingsDraft { UexAppToken = "typed" }, _ => keyring.Task);
+        // Settings was closed and opened again: the box shows no key yet.
+        var second = h.Save(new SettingsDraft { ShieldAdvice = true }, _ => Task.FromResult(SecretOutcome.Ok));
+        keyring.SetResult(SecretOutcome.Ok);
+
+        Assert.True((await first).Saved && (await second).Saved);
+        Assert.Equal("typed", h.Live.UexTradeLog.AppToken);
+        Assert.True(h.Live.ShieldAdvice);
+    }
+
+    [Fact]
+    public async Task A_first_run_answer_given_while_a_save_waits_keeps_the_keys_of_that_save()
+    {
+        var h = new Harness();
+        var keyring = new TaskCompletionSource<SecretOutcome>();
+        var save = h.Save(new SettingsDraft { UexAppToken = "typed", UsageStatsEnabled = true }, _ => keyring.Task);
+
+        Assert.True(h.Save(d => d with { UsageStatsEnabled = false }));
+        keyring.SetResult(SecretOutcome.Ok);
+
+        Assert.True((await save).Saved);
+        Assert.Equal("typed", h.Live.UexTradeLog.AppToken);
+        Assert.False(h.Live.UsageStatsEnabled);
+    }
 
     /// <summary>What <paramref name="s"/> says, comparable.</summary>
     private static string Json(OrbitOSSettings s) => JsonSerializer.Serialize(s);
@@ -351,7 +444,7 @@ public class SettingsCoordinatorTests
             var aside = folder + ".aside";
             Directory.Move(folder, aside);
             File.WriteAllText(folder, "");
-            Assert.False(coordinator.TryApply(wanted, countToggles: true));
+            Assert.False(coordinator.TryApply(_ => wanted, countToggles: true));
             Assert.False(live.UseCommunityData);
             Assert.True(live.ShieldAdvice);
 
@@ -361,7 +454,7 @@ public class SettingsCoordinatorTests
             Assert.True(onDisk.UseCommunityData);
             Assert.True(onDisk.ShieldAdvice);
 
-            Assert.True(coordinator.TryApply(wanted, countToggles: true));
+            Assert.True(coordinator.TryApply(_ => wanted, countToggles: true));
             Assert.Equal(Json(live), Json(new OrbitOSSettingsStore(store.Path).Load()));
             Assert.Equal(Json(wanted), Json(SettingsDraft.From(live)));
         }

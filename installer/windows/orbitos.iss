@@ -88,17 +88,31 @@ Name: "{autodesktop}\OrbitOS"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 Filename: "{app}\{#AppExe}"; Description: "Launch OrbitOS"; Flags: nowait postinstall skipifsilent
 
 [Code]
-// Offer to remove settings, logs and the downloaded-update cache. Default
+// One of the keys OrbitOS keeps in the Windows Credential Manager (AppSecrets names them). A missing one is no error.
+procedure DeleteCredential(Name: String);
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\cmdkey.exe'), '/delete:OrbitOS/' + Name, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+// Offer to remove settings, keys, logs and the downloaded-update cache. Default
 // No (keep), silent uninstalls always keep, and the exact path is shown because an elevated uninstall
 // may resolve {localappdata} to the approving admin's profile.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if (CurUninstallStep = usPostUninstall) and (not UninstallSilent()) then
   begin
-    if MsgBox('Also delete your OrbitOS settings, logs and downloaded updates?' + #13#10 + #13#10 +
+    if MsgBox('Also delete your OrbitOS settings, saved keys, logs and downloaded updates?' + #13#10 + #13#10 +
               ExpandConstant('{localappdata}\OrbitOS') + #13#10 + #13#10 +
+              'This is for the Windows account in that path. If it is not yours, your own settings and keys stay: empty the keys in OrbitOS''s Settings before you uninstall, or delete them in the Windows Credential Manager.' + #13#10 + #13#10 +
               'Choose No to keep them (recommended if you plan to reinstall).',
               mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    begin
       DelTree(ExpandConstant('{localappdata}\OrbitOS'), True, True, True);
+      DeleteCredential('telemetry-passphrase');
+      DeleteCredential('uex-app-token');
+      DeleteCredential('uex-secret-key');
+    end;
   end;
 end;

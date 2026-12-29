@@ -74,7 +74,8 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
         foreach (var e in Entries.ToList()) Decide(e);
         var s = _settings();
         var waiting = Entries.Count(e => e.NeedsPlayer);
-        Status = !s.HasKeys ? "Add your UEX app token and secret key in Settings."
+        Status = !s.HasKeys && s.KeysUnreadable ? "Your UEX keys can't be read: open Settings to unlock your keyring."
+            : !s.HasKeys ? "Add your UEX app token and secret key in Settings."
             : waiting > 0 ? $"{waiting.ToString(CultureInfo.InvariantCulture)} to check"
             : s.TestMode ? "Test mode: trades go to UEX marked as tests." : "Trades are added to your UEX trade log.";
     }
@@ -216,7 +217,7 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
         if (e.Trade.Scu is null) doubts.Add("the log gave no amount");
         else if (!e.Trade.ScuMatchesBoxes || e.Trade.Scu != e.Scu) doubts.Add("the amount in SCU may be off");
         if (!s.Enabled) doubts.Add("the trade log is off");
-        else if (!s.HasKeys) doubts.Add("your UEX keys are missing in Settings");
+        else if (!s.HasKeys) doubts.Add(s.KeysUnreadable ? "your UEX keys can't be read" : "your UEX keys are missing in Settings");
 
         if (doubts.Count > 0) e.Ask("Check this trade: " + string.Join("; ", doubts) + ".");
         else SendAsync(e).Forget("UEX trade log: send by itself");
@@ -227,7 +228,12 @@ public sealed partial class ScTradeLogViewModel : ObservableObject
         var s = _settings();
         if (e.IsSending || e.IsFinished || !Entries.Contains(e)) return;
         if (!s.Enabled) { e.Ask(Off); return; }
-        if (!s.HasKeys) { e.Ask("Add your UEX app token and secret key in Settings, then press Send."); return; }
+        if (!s.HasKeys)
+        {
+            e.Ask(s.KeysUnreadable ? "Your UEX keys can't be read. Open Settings to unlock your keyring, then press Send."
+                : "Add your UEX app token and secret key in Settings, then press Send.");
+            return;
+        }
         if (e.Commodity is not { } commodity || e.Terminal is not { } terminal) { e.Ask("Pick the commodity and the terminal, then press Send."); return; }
         if (e.Scu is not { } scu || e.PricePerScu is not { } price) { e.Ask("The log gave no amount, so this trade can't be sent."); return; }
 

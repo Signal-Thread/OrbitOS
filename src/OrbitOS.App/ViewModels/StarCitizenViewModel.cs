@@ -430,6 +430,8 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             ScTelemetryStatus.Connected when snap.IsStale => "Telemetry: stale, the game has stopped sending new frames (last values shown)",
             ScTelemetryStatus.Connected => $"Telemetry: live ({snap.Frames.ToString("N0", Inv)} frames)" + (snap.Game is { MenuOpen: true } ? ", menu open" : ""),
             ScTelemetryStatus.Connecting => $"Telemetry: waiting for the game on port {_telemetryPort}",
+            ScTelemetryStatus.Unauthenticated when LastPassphrase is null && _settings().PassphraseUnreadable =>
+                "Telemetry: the game wants its passphrase, and the one you saved can't be read. Open Settings to unlock your keyring",
             ScTelemetryStatus.Unauthenticated when LastPassphrase is null =>
                 "Telemetry: the game wants its passphrase. Turn on Game Telemetry in the game, or paste the passphrase in Settings",
             ScTelemetryStatus.Unauthenticated => "Telemetry: " + (_telemetry?.LastError ?? ScTelemetryPassphrase.Hint) + " Paste it in Settings",

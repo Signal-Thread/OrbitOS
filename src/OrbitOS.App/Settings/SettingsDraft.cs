@@ -4,6 +4,17 @@ using Nexus.Core.Voice;
 namespace OrbitOS.App.Settings;
 
 /// <summary>
+/// Which secrets the player typed or emptied. An empty box says nothing by itself: the key may be unreadable, or still on
+/// its way to the store.
+/// </summary>
+public readonly record struct SecretEdits(bool Passphrase, bool UexAppToken, bool UexSecretKey)
+{
+    /// <summary>The secrets that differ between two drafts.</summary>
+    public static SecretEdits Between(SettingsDraft before, SettingsDraft after)
+        => new(before.TelemetryPassphrase != after.TelemetryPassphrase, before.UexAppToken != after.UexAppToken, before.UexSecretKey != after.UexSecretKey);
+}
+
+/// <summary>
 /// Everything the settings dialog and the first-run prompts edit, as one value that never changes. Each property
 /// tidies what it is given (blank is none, numbers are kept in range), so a draft is always fit to be saved and
 /// nothing else has to check it. Settings the dialog does not edit are not in it.
@@ -231,6 +242,14 @@ public sealed record SettingsDraft
         VoiceEnabled = before.VoiceEnabled && VoiceEnabled,
         KeybindBackupEnabled = before.KeybindBackupEnabled && KeybindBackupEnabled,
         AutoDownloadUpdates = before.AutoDownloadUpdates && AutoDownloadUpdates,
+    };
+
+    /// <summary>This draft with the passphrase and the UEX keys the player did not edit taken from <paramref name="other"/>.</summary>
+    public SettingsDraft WithUneditedSecretsFrom(SettingsDraft other, SecretEdits edits) => this with
+    {
+        TelemetryPassphrase = (edits.Passphrase ? this : other).TelemetryPassphrase,
+        UexAppToken = (edits.UexAppToken ? this : other).UexAppToken,
+        UexSecretKey = (edits.UexSecretKey ? this : other).UexSecretKey,
     };
 
     /// <summary>

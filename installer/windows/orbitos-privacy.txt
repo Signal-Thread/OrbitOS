@@ -11,6 +11,8 @@ Off until you turn them on:
 - Crash reports, sent to Sentry: the app version, operating system, basic details of the PC (memory, language, time zone), type of error and where in the code it happened, and a random install id
 - Usage statistics, sent to Sentry: which OrbitOS features are on, counts of trade route searches, price downloads and opening Settings, the app version and the same install id. Never anything from the game
 
+The telemetry passphrase and UEX keys you enter are kept in the Windows Credential Manager on this computer. If that stops working, OrbitOS asks before it keeps them in an unencrypted file that only your user account can read.
+
 The feedback form sends only when you press Send: what you wrote, your email address if you gave one, the app version and your operating system, to Sentry.
 
 This is a summary. The full privacy policy:

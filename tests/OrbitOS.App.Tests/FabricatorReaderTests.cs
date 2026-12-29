@@ -170,7 +170,7 @@ public sealed class FabricatorReaderTests
         var effects = new StopOnOptOut(() => vm!.StopWhatWasTurnedOff());
         var coordinator = new SettingsCoordinator(settings, trySave, effects, new UsageStats(() => false));
         return vm = new StarCitizenViewModel(() => settings,
-            changeSettings: edit => coordinator.TryApply(edit(SettingsDraft.From(settings)), countToggles: false))
+            changeSettings: edit => coordinator.TryApply(edit, countToggles: false))
         { Fabricator = new(screen, BlueprintCatalog.Default) };
     }
 

@@ -39,7 +39,7 @@ public sealed class EdNexusSettingsImporterTests : IDisposable
         Assert.NotNull(s.ImportedFromEDNexus);
         Assert.Equal(3001, s.TelemetryPort);
         Assert.False(s.ReadPassphraseFromGame);
-        Assert.Equal("hunter2-passphrase", s.TelemetryPassphrase);
+        Assert.Equal("hunter2-passphrase", s.PassphraseInFile);
         Assert.Equal(@"C:\Games\StarCitizen\LIVE\Game.log", s.GameLogPath);
         Assert.False(s.SpeakAlerts);
         Assert.True(s.UseCommunityData);

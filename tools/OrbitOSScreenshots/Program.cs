@@ -33,7 +33,7 @@ settings.Discord.Enabled = false;
 settings.Overlay.Enabled = false;
 settings.Voice.Enabled = false;
 
-var vm = new MainWindowViewModel(new Bootstrap(store, settings, new OrbitOS.App.Telemetry.CrashReporting(), sampleData: true));
+var vm = new MainWindowViewModel(new Bootstrap(store, settings, new OrbitOS.App.Telemetry.CrashReporting(), new NoSecrets(), sampleData: true));
 var window = new MainWindow { DataContext = vm, Width = 1440, Height = 1000 };
 window.Show();
 vm.Start();
@@ -66,8 +66,8 @@ foreach (var (name, wanted) in new (string, Func<bool>)[]
 }
 
 // Fill the Trade routes, Mining and Salvage cards (sample prices, no network).
-vm.StarCitizen.TradeArmisticeOnly = true;
-vm.StarCitizen.FindTradeRoutesCommand.Execute(null);
+vm.StarCitizen.TradeRoutes.ArmisticeOnly = true;
+vm.StarCitizen.TradeRoutes.FindCommand.Execute(null);
 vm.StarCitizen.RockSignature = "10,755";
 vm.StarCitizen.WreckSignature = "12,000";
 vm.StarCitizen.MiningMarket.Material = "Gold";

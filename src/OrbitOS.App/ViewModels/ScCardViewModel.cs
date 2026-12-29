@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using OrbitOS.App.Resources;
 using OrbitOS.App.Settings;
 using Nexus.UI.Dashboard;
 
@@ -33,6 +35,23 @@ public abstract class ScCardViewModel : DashboardCard
 
     /// <summary>The Star Citizen state the card's body binds to.</summary>
     public StarCitizenViewModel Sc { get; }
+
+    /// <summary>What a screen reader calls the card's move button. The buttons show only a glyph.</summary>
+    public string MoveName => StarCitizenStrings.MoveName(Title);
+
+    /// <summary>What a screen reader calls the collapse toggle: what pressing it does now.</summary>
+    public string CollapseName => IsCollapsed ? StarCitizenStrings.ExpandName(Title) : StarCitizenStrings.CollapseName(Title);
+
+    /// <summary>What a screen reader calls the width toggle: what pressing it does now.</summary>
+    public string WidthName => IsWide ? StarCitizenStrings.NarrowName(Title) : StarCitizenStrings.WidenName(Title);
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName == nameof(CollapseGlyph)) OnPropertyChanged(nameof(CollapseName));
+        else if (e.PropertyName == nameof(WidthGlyph)) OnPropertyChanged(nameof(WidthName));
+    }
 
     /// <summary>Re-evaluate <see cref="DashboardCard.IsApplicable"/> from the dashboard state.</summary>
     public void RefreshApplicable() => IsApplicable = _applies?.Invoke(Sc) ?? true;

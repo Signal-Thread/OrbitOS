@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:OrbitOS.App.ViewModels"
+             xmlns:views="clr-namespace:OrbitOS.App.Views"
+             x:Class="OrbitOS.App.Views.Cards.CargoGridCardView"
+             x:DataType="vm:ScCargoGridCard">
+  <StackPanel DataContext="{Binding Sc.CargoGrid}">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+      <TextBox Classes="field" Text="{Binding Query}" PlaceholderText="Ship, e.g. Caterpillar" VerticalAlignment="Center"
+               AutomationProperties.Name="Ship to look up" ToolTip.Tip="Leave it empty to go back to the ship you fly.">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding FindCommand}" />
+        </TextBox.KeyBindings>
+      </TextBox>
+      <Button Grid.Column="1" Classes="mini" Content="Show" Command="{Binding FindCommand}" VerticalAlignment="Center" />
+    </Grid>
+    <TextBlock Classes="label" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,6,0,0"
+               IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <StackPanel IsVisible="{Binding Load, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,10,0,0">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="scvalue" Text="{Binding Ship}" />
+        <TextBlock Grid.Column="1" Classes="scvalue" Text="{Binding Capacity}" />
+      </Grid>
+      <ProgressBar Value="{Binding Percent}" Maximum="100" MinHeight="6" Height="6" Margin="0,4,0,10" Foreground="{StaticResource AmberBrush}"
+                   Background="{StaticResource GaugeTrack}" AutomationProperties.Name="Cargo space used" />
+      <views:CargoGridView Load="{Binding Load}" Small="{StaticResource GaugeTrack}" Large="{StaticResource AmberBrush}"
+                           Floor="{StaticResource SurfaceRaised}" Edge="{StaticResource HoloTint}" />
+      <ItemsControl ItemsSource="{Binding Counts}" Margin="0,10,0,0">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ScCargoCount">
+            <StackPanel Margin="0,0,6,6">
+              <TextBlock Classes="label" FontSize="11" Text="{Binding Label}" />
+              <TextBox Classes="field" Text="{Binding Text}" MinWidth="0" Margin="0,2,0,0"
+                       AutomationProperties.Name="{Binding Label, StringFormat='Boxes of {0}'}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Text="{Binding LeftOver}" Foreground="{StaticResource Warning}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"
+                 IsVisible="{Binding LeftOver, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="mini" Content="Fill the ship" Command="{Binding FillCommand}" />
+        <Button Classes="mini" Content="Empty" Command="{Binding ClearCommand}" />
+      </StackPanel>
+    </StackPanel>
+    <TextBlock Classes="label" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
+               Text="Data: api.star-citizen.wiki. An estimate from each grid's size, not checked in the game: a few ships may refuse their largest boxes. Grids are drawn side by side, not where they sit in the ship." />
+  </StackPanel>
+</UserControl>

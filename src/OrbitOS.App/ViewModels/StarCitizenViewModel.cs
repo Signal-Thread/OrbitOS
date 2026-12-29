@@ -68,6 +68,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         NewEarnings();
         InitMaterials();
         InitBlueprints(saveSettings);
+        InitCrafting(saveSettings);
         InitCargoGrid();
         InitCards(saveSettings);
     }
@@ -167,6 +168,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _startedAt = Clock();
         IsSampleData = _runningDev;
         ShowBlueprints();
+        ShowCrafting();
         ShowCargoGrid();
         if (_runningDev)
         {
@@ -349,6 +351,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _earnings.Apply(e);
         NoteRefinery(e);
         NoteBlueprint(e);
+        NoteMaterial(e);
         ReplayOnLog(e);
         if (Describe(e) is { } text) AddTimelineOnce(TimelineKind(e), e.Timestamp, text, fromTelemetry: false);
     }

@@ -14,7 +14,7 @@ public sealed partial class StarCitizenViewModel
 {
     /// <summary>Default workspace ids. Stable: they are persisted.</summary>
     internal const string OverviewTab = "sc-overview", FlightTab = "sc-flight", FootTab = "sc-foot", TradeTab = "sc-trade",
-        SessionTab = "sc-session";
+        SessionTab = "sc-session", CraftingTab = "sc-crafting";
 
     private List<ScCardViewModel> _allCards = null!;
     private WorkspaceSession _layoutSession = null!;
@@ -36,7 +36,7 @@ public sealed partial class StarCitizenViewModel
         _allCards =
         [
             new ScPilotCard(this), new ScVitalsCard(this), new ScFlightCard(this), new ScShipStatusCard(this), new ScCombatCard(this),
-            new ScEarningsCard(this), new ScLocationCard(this), new ScContractsCard(this), new ScBlueprintsCard(this), new ScTradeCard(this), new ScTradeLogCard(this), new ScCargoGridCard(this),
+            new ScEarningsCard(this), new ScLocationCard(this), new ScContractsCard(this), new ScBlueprintsCard(this), new ScCraftingCard(this), new ScTradeCard(this), new ScTradeLogCard(this), new ScCargoGridCard(this),
             new ScSpecsCard(this), new ScHealthCard(this), new ScPartyCard(this), new ScTimelineCard(this),
             new ScPerformanceCard(this),
             new ScMiningCard(this), new ScSalvageCard(this),
@@ -110,8 +110,8 @@ public sealed partial class StarCitizenViewModel
     private IEnumerable<CardDefaults> CardDefaultsList() => _allCards.Select(c => new CardDefaults(c.Id, c.DefaultWidth));
 
     /// <summary>
-    /// The tabs a new install starts with: everything on Overview, plus Flight, Combat, On foot, Trading, Session, Mining
-    /// and Salvage holding the cards for that kind of play. The player can rename, rearrange or delete them.
+    /// The tabs a new install starts with: everything on Overview, plus Flight, Combat, On foot, Trading, Session, Mining,
+    /// Salvage and Crafting holding the cards for that kind of play. The player can rename, rearrange or delete them.
     /// </summary>
     internal static DashboardSettings DefaultDashboard()
     {
@@ -129,7 +129,7 @@ public sealed partial class StarCitizenViewModel
             [
                 Tab(OverviewTab, StarCitizenStrings.TabOverview,
                     "sc.pilot", "sc.vitals", "sc.flight", "sc.status", "sc.combat", "sc.earnings", "sc.location",
-                    "sc.contracts", "sc.blueprints", "sc.trade", "sc.tradelog", "sc.cargo", "sc.specs", "sc.health", "sc.party", "sc.timeline", "sc.performance",
+                    "sc.contracts", "sc.blueprints", "sc.crafting", "sc.trade", "sc.tradelog", "sc.cargo", "sc.specs", "sc.health", "sc.party", "sc.timeline", "sc.performance",
                     "sc.mining", "sc.salvage", "sc.actions"),
                 Tab(FlightTab, StarCitizenStrings.TabFlight,
                     "sc.flight", "sc.combat", "sc.vitals", "sc.location", "sc.specs", "sc.contracts", "sc.timeline", "sc.actions"),
@@ -145,6 +145,7 @@ public sealed partial class StarCitizenViewModel
                     "sc.mining", "sc.flight", "sc.location", "sc.earnings", "sc.contracts", "sc.vitals", "sc.timeline"),
                 Tab(SalvageTab, StarCitizenStrings.TabSalvage,
                     "sc.salvage", "sc.flight", "sc.location", "sc.earnings", "sc.contracts", "sc.vitals", "sc.timeline"),
+                Tab(CraftingTab, StarCitizenStrings.TabCrafting, "sc.crafting", "sc.blueprints"),
             ],
         };
     }

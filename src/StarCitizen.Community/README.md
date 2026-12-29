@@ -6,9 +6,11 @@ No dependency on OrbitOS. Nothing here touches the game.
 
 | Type | Purpose |
 |---|---|
-| `Wiki.ScWikiClient` | `GetVehicleAsync(nameOrClass)` → `ScShipSpecs` (or null), `GetCommodityNameAsync(gameId)` → name (or null), `SearchBlueprintsAsync(text)` → blueprints, `GetBlueprintMissionsAsync(name)` → the missions that can reward one, from the Star Citizen Wiki API |
+| `Wiki.ScWikiClient` | `GetVehicleAsync(nameOrClass)` → `ScShipSpecs` (or null), `GetCommodityNameAsync(gameId)` → name (or null), `SearchBlueprintsAsync(text)` → blueprints, `GetBlueprintMissionsAsync(name)` → the missions that can reward one, `GetRecipeAsync(id)` → its materials, `GetMaterialSourceAsync(key)` → where one is mined, `GetShopOffersAsync(itemId)` → shops that sell an item, from the Star Citizen Wiki API |
 | `Wiki.ScCargoLoader` | `Fill(grids)` and `Load(grids, wanted)` place cargo boxes in `ScShipSpecs.CargoGrids`; pure, no network |
 | `Uex.UexClient` | Commodity prices (one terminal or one commodity, or everything), raw-ore prices, terminals, commodities from UEX Corp API 2.0; `AddUserTradeAsync` adds a trade to a player's own trade log |
+| `Crafting.CraftCost` | `Of(recipe, prices, market, qualityTier)` prices a recipe's materials; `AskingPrices` is what players ask for the item |
+| `Crafting.MiningPlan` | `For(materials, system)` picks the fewest places in a star system that have them all |
 | `Uex.UexTradeAdvisor` | `BestRoutes(prices, cargoScu, budget, top)` ranks single-hop buy→sell runs; `BestOreSellTerminals(prices, ore, top, scu)` for mining |
 | `Uex.UexRoutePlanner` | `Plan(prices, terminals, request)` chains trades from a location until they loop |
 
@@ -33,6 +35,12 @@ and `app/Http/Resources/Game/Vehicle/VehicleResource.php`, read December 2026):
 - `GET /api/missions?filter[blueprint_name]=...&page[size]=200`: exact match on the crafted item's name. In a mission's
   `blueprints[]`, `uuid` is the item's, not the blueprint's, so blueprints are matched by name. The Wiki also gives a
   `chance` per blueprint, but it is 1 for every item of a pool of several, so it is not read.
+- `GET /api/blueprints/{uuid}`: materials from `aspects.aspects[]`. Slots with the same `selection_group` are a choice
+  (`required_count` of `option_count`); the plain `ingredients[]` list doesn't say so.
+- `GET /api/commodities/{uuid or slug}`: `locations[]`, only on the unrefined commodity (a bulk material's `web_url` has the ore's
+  id; gems are found by slug, as their item record has no locations). Megabytes of JSON, a few KB compressed. The
+  chance shown is the sum of `resources[].relative_probability_max` over the kinds of deposit there. 404 means no known place.
+- `GET /api/items/{uuid}`: `uex_prices.purchase[]`. Gems are 0.001 SCU each (`dimension.volume`), which UEX's price per SCU needs.
 
 Fields read for vehicles: `name`, `class_name`, `manufacturer.{name,code}`, `career`, `role`, `foci[]`, `size_class`, `size`,
 `crew.{min,max}`, `cargo_capacity`, `speed.{scm,max}`, `quantum.quantum_fuel_capacity`, `fuel.capacity`
@@ -61,6 +69,7 @@ Endpoints used. All are documented with no authorization requirement.
 | `GetRefineryYieldsAsync()` | `refineries_yields` | yield bonus in percent per raw commodity and refinery |
 | `GetTerminalsAsync(type = "commodity")` | `terminals?type=` | |
 | `GetPlacesAsync()` | `space_stations`, `cities`, `outposts` | for `is_armistice`, which `terminals` lacks; `UexPlace.MarkArmistice` joins them |
+| `GetMarketPricesAsync()` | `marketplace_prices_averages_all` | what players ask and offer, by quality tier (0 is none given, 1 to 7 are 1–499 up to 950–1000); `unit` varies, and for bulk goods only `scu` and `cscu` say how much |
 | `GetCommoditiesAsync()` | `commodities` | raw/refined/mineral flags |
 
 Every response is the envelope `{"status": "ok", "http_code": 200, "data": [...]}`. Any other `status`

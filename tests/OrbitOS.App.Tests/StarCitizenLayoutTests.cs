@@ -19,19 +19,19 @@ public sealed class StarCitizenLayoutTests
     }
 
     [Fact]
-    public void A_new_install_starts_on_Overview_with_every_card_and_seven_more_tabs()
+    public void A_new_install_starts_on_Overview_with_every_card_and_eight_more_tabs()
     {
         var (vm, _, _) = Create();
 
         Assert.Equal(
             [StarCitizenViewModel.OverviewTab, StarCitizenViewModel.FlightTab, StarCitizenViewModel.CombatTab, StarCitizenViewModel.FootTab,
              StarCitizenViewModel.TradeTab, StarCitizenViewModel.SessionTab, StarCitizenViewModel.MiningTab,
-             StarCitizenViewModel.SalvageTab],
+             StarCitizenViewModel.SalvageTab, StarCitizenViewModel.CraftingTab],
             vm.WorkspaceTabs.Tabs.Select(t => t.Id));
         Assert.True(vm.WorkspaceTabs.Tabs[0].IsActive);
         Assert.Equal(vm.AllCards.Count, vm.Cards.Count);
         Assert.Equal(vm.AllCards.Select(c => c.Id).OrderBy(x => x), vm.Cards.Select(c => c.Id).OrderBy(x => x));
-        Assert.Equal(20, vm.AllCards.Select(c => c.Id).Distinct().Count());
+        Assert.Equal(21, vm.AllCards.Select(c => c.Id).Distinct().Count());
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public sealed class StarCitizenLayoutTests
         Assert.Equal("Bounties", settings.Dashboard.Workspaces.Single(w => w.Id == added.Id).Name);
 
         Assert.True(vm.WorkspaceTabs.Delete(added.Id));
-        Assert.Equal(8, vm.WorkspaceTabs.Tabs.Count);
+        Assert.Equal(9, vm.WorkspaceTabs.Tabs.Count);
     }
 
     [Fact]

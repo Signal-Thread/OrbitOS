@@ -36,6 +36,7 @@ public sealed partial class StarCitizenViewModel
         ResetContract();
         ResetTrade();
         TradeLog.Clear();
+        _bought.Clear();
     }
 
     /// <summary>

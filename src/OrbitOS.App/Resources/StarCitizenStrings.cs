@@ -38,6 +38,8 @@ public static class StarCitizenStrings
     public static string CardSalvage => Get(nameof(CardSalvage));
     /// <summary>Card title: chosen blueprints and the missions that reward them.</summary>
     public static string CardBlueprints => Get(nameof(CardBlueprints));
+    /// <summary>Card title: what a blueprint needs, what that costs and where to mine it.</summary>
+    public static string CardCrafting => Get(nameof(CardCrafting));
     /// <summary>Card title: aUEC earned this session.</summary>
     public static string CardEarnings => Get(nameof(CardEarnings));
     /// <summary>Card title: location and jurisdiction.</summary>
@@ -77,6 +79,8 @@ public static class StarCitizenStrings
     public static string TabMining => Get(nameof(TabMining));
     /// <summary>Default tab for salvage.</summary>
     public static string TabSalvage => Get(nameof(TabSalvage));
+    /// <summary>Default tab for blueprints and crafting.</summary>
+    public static string TabCrafting => Get(nameof(TabCrafting));
     /// <summary>Name a commander can give a tab to have combat switch to it.</summary>
     public static string TabCombat => Get(nameof(TabCombat));
     /// <summary>Name a commander can give a tab to have scanning switch to it.</summary>

@@ -185,6 +185,27 @@ public sealed record UexCommodity(
     public Guid? GameId { get; init; }
 }
 
+/// <summary>What players on the UEX marketplace ask or offer for an item of one quality, averaged by UEX.</summary>
+/// <param name="IdItem">UEX item id.</param>
+/// <param name="ItemName">The item's or material's name.</param>
+/// <param name="GameId">The game's id for it; UEX leaves it out for most materials.</param>
+/// <param name="QualityTier">0 (no quality given) to 7; see <see cref="QualityName"/>.</param>
+/// <param name="Selling">True for what sellers ask, false for what buyers offer.</param>
+/// <param name="Unit">What the price is for: "unit", "scu", "cscu", "box"...</param>
+/// <param name="Price">The average price in aUEC per <paramref name="Unit"/>.</param>
+/// <param name="Listings">How many listings are open now; 0 when the average is from past ones.</param>
+public sealed record UexMarketPrice(int IdItem, string ItemName, Guid? GameId, int QualityTier, bool Selling, string Unit, double Price, int Listings)
+{
+    /// <summary>The highest <see cref="QualityTier"/>.</summary>
+    public const int TopTier = 7;
+
+    /// <summary>The quality a tier stands for, "800–899"; "" for tier 0, which has none given.</summary>
+    public static string QualityName(int tier) => tier switch
+    {
+        1 => "1–499", 2 => "500–599", 3 => "600–699", 4 => "700–799", 5 => "800–899", 6 => "900–949", 7 => "950–1000", _ => "",
+    };
+}
+
 /// <summary>One purchase or sale for a player's own UEX trade log.</summary>
 /// <param name="IdTerminal">UEX terminal id.</param>
 /// <param name="IdCommodity">UEX commodity id.</param>

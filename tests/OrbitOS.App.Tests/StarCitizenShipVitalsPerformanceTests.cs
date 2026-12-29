@@ -119,7 +119,20 @@ public class StarCitizenShipVitalsPerformanceTests
     {
         var settings = new OrbitOSSettings();
         var saves = 0;
-        using var vm = new StarCitizenViewModel(() => settings, saveSettings: () => saves++);
+        var works = false;
+        using var vm = new StarCitizenViewModel(() => settings, changeSettings: edit =>
+        {
+            saves++;
+            if (works) edit(SettingsDraft.From(settings)).ApplyTo(settings);
+            return works;
+        });
+        var told = 0;
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.OverlayShowsNetwork)) told++; };
+        vm.OverlayShowsNetwork = true;
+        Assert.False(settings.OverlayShowsNetwork);
+        Assert.Equal(1, told); // so that the box goes back
+
+        (works, saves) = (true, 0);
         vm.OverlayShowsNetwork = true;
         Assert.True(settings.OverlayShowsNetwork);
         Assert.Equal(1, saves);

@@ -116,6 +116,12 @@ public sealed class Bootstrap : ISettingsEffects
     public bool TryApplyUsageStatsChoice(bool enabled)
         => TryAnswer(SettingsDraft.From(Settings) with { UsageStatsEnabled = enabled });
 
+    /// <summary>
+    /// Changes and saves a setting that has its own switch on the dashboard, by the same rules as the Settings dialog.
+    /// False as in <see cref="TryApply"/>.
+    /// </summary>
+    public bool TryChange(Func<SettingsDraft, SettingsDraft> edit) => TryAnswer(edit(SettingsDraft.From(Settings)));
+
     private bool TryAnswer(SettingsDraft draft) => _coordinator.TryApply(draft, countToggles: false);
 
     /// <summary>

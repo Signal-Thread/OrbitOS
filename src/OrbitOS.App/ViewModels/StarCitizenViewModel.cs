@@ -45,6 +45,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     private bool _runningDev;
     private DateTimeOffset? _lastFrameBeforeDrop;   // reconnected, the client still holds this frame until a new one arrives
     private IReadOnlyList<GameLogEvent> _pendingLog = [];
+    private readonly Func<Func<SettingsDraft, SettingsDraft>, bool> _changeSettings;
     private readonly object _logLock = new();
     private readonly List<(DateTimeOffset At, string Text)> _timeline = new();
     private long _telemetryEventsSeen = -1;
@@ -57,9 +58,12 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
     /// <param name="onAlert">Called on the UI thread for each newly raised alert (e.g. to speak it). Optional.</param>
     /// <param name="saveSettings">Persists the settings after the dashboard layout changes. Optional.</param>
     /// <param name="usage">Opt-in usage statistics, for the buttons worth counting; never for anything the game reports. Optional.</param>
+    /// <param name="changeSettings">Changes a setting the Settings dialog also has, and saves it; false when that failed. Optional.</param>
     public StarCitizenViewModel(Func<OrbitOSSettings> settings, Func<bool>? devMode = null, Action<ScAlert>? onAlert = null,
-        Action? saveSettings = null, UsageStats? usage = null)
+        Action? saveSettings = null, UsageStats? usage = null,
+        Func<Func<SettingsDraft, SettingsDraft>, bool>? changeSettings = null)
     {
+        _changeSettings = changeSettings ?? (_ => false);
         _settings = settings;
         _devMode = devMode ?? (() => false);
         _onAlert = onAlert;

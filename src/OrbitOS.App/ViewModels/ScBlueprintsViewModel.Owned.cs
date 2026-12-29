@@ -19,6 +19,8 @@ public sealed partial class ScBlueprintsViewModel
     [ObservableProperty] private string _ownedTitle = "";
     /// <summary>What the fabricator reader is doing, or "" while it is off.</summary>
     [ObservableProperty] private string _readerStatus = "";
+    /// <summary>Why the last choice made on the card did not fully take; empty when it did.</summary>
+    [ObservableProperty] private string _readerProblem = "";
     /// <summary>The reader is off and could be turned on.</summary>
     [ObservableProperty] private bool _canTurnOnReader;
 

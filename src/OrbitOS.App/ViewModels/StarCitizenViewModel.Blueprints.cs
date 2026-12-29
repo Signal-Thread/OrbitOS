@@ -98,8 +98,21 @@ public sealed partial class StarCitizenViewModel
     /// <summary>The player turned the fabricator reader on or off on the card.</summary>
     internal void SetFabricatorReader(bool on)
     {
-        _settings().WatchFabricatorScreen = on;
-        _saveSettings?.Invoke();
+        var saved = _changeSettings(d => d with { WatchFabricatorScreen = on });
+        Blueprints.ReaderProblem = saved ? ""
+            : on ? "Your choice was not saved, so the screen is not watched. Check the disk and try again."
+            : "The screen is not watched any more, but that was not saved: it may be on again when OrbitOS restarts.";
         PumpBlueprints();
+    }
+
+    /// <summary>
+    /// The player took something back: stop now what works on its own thread, instead of at the next tick. The settings
+    /// already say so, but may not be written yet.
+    /// </summary>
+    internal void StopWhatWasTurnedOff()
+    {
+        if (_settings().WatchFabricatorScreen || Fabricator.State == FabricatorWatch.Off) return;
+        Fabricator.Set(false);
+        Blueprints.ClearSeen();
     }
 }

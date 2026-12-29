@@ -27,6 +27,7 @@ public partial class SettingsWindow : Window
     private readonly MainWindowViewModel? _main;
     private int _saves;
     private int _gameLogSearch;
+    private readonly HashSet<TextBox> _editedSecrets = [];
 
     /// <summary>For the XAML previewer only.</summary>
     public SettingsWindow() => InitializeComponent();
@@ -133,7 +134,7 @@ public partial class SettingsWindow : Window
         SettingsApplied result;
         try
         {
-            result = await _boot.TryApplyAsync(ReadDraft(_boot.Settings), allowUnencrypted);
+            result = await _boot.TryApplyAsync(ReadDraft(_boot.Settings), allowUnencrypted, ReadSecretEdits());
         }
         catch (Exception ex)
         {
@@ -175,7 +176,8 @@ public partial class SettingsWindow : Window
         {
             box.IsEnabled = secrets.IsLoaded;
             // What the player typed since it was last filled in stays.
-            if ((box.Text ?? "") == (box.Tag as string ?? "")) box.Text = value;
+            if (IsEdited(box)) continue;
+            box.Text = value;
             box.Tag = value;
         }
         PassphraseStorage.Text = UexKeyStorage.Text = secrets.IsLoaded ? $"Kept in {secrets.Storage}." : "Reading your saved keys…";
@@ -188,6 +190,15 @@ public partial class SettingsWindow : Window
         ForgetBackupKeysButton.Content = secrets.FileDiffersFromStore ? "Keep the stored keys" : "Forget them";
         DeleteOldCopiesButton.IsVisible = secrets.OldCopyMayHoldKeys && secrets.Problem == SecretOutcome.Ok && !secrets.NeedsBackupChoice;
     }
+
+    /// <summary>The player changed what the box was filled with, in this save or an earlier one of this window.</summary>
+    private bool IsEdited(TextBox box)
+    {
+        if ((box.Text ?? "") != (box.Tag as string ?? "")) _editedSecrets.Add(box);
+        return _editedSecrets.Contains(box);
+    }
+
+    private SecretEdits ReadSecretEdits() => new(IsEdited(ScPassphraseBox), IsEdited(UexTokenBox), IsEdited(UexKeyBox));
 
     private async void OnUnlockSecrets(object? sender, RoutedEventArgs e) => await RepairSecretsAsync(s => s.UnlockAsync());
 
@@ -224,7 +235,7 @@ public partial class SettingsWindow : Window
         UseCommunityData = CommunityDataToggle.IsChecked == true,
         CommunityDataPrompted = true,
         ReadPassphraseFromGame = ReadScPassphraseToggle.IsChecked == true,
-        TelemetryPassphrase = _boot?.Secrets.IsLoaded == true ? ScPassphraseBox.Text : saved.TelemetryPassphrase,
+        TelemetryPassphrase = ScPassphraseBox.Text,
         GameLogPath = GameLogBox.Text,
         TelemetryPort = (int)(TelemetryPortBox.Value ?? ScTelemetryProbe.DefaultPort),
         ShieldAdvice = ShieldAdviceToggle.IsChecked == true,
@@ -238,8 +249,8 @@ public partial class SettingsWindow : Window
         TabFollowDelaySeconds = (int)(FollowDelayBox.Value ?? 0),
         UexEnabled = UexLogToggle.IsChecked == true,
         UexTestMode = UexTestToggle.IsChecked == true,
-        UexAppToken = _boot?.Secrets.IsLoaded == true ? UexTokenBox.Text : saved.UexTradeLog.AppToken,
-        UexSecretKey = _boot?.Secrets.IsLoaded == true ? UexKeyBox.Text : saved.UexTradeLog.SecretKey,
+        UexAppToken = UexTokenBox.Text,
+        UexSecretKey = UexKeyBox.Text,
         // An opt-in to send data is never kept alive behind a disabled checkbox: the privacy choices only
         // matter while Discord is on, and are saved as they are shown.
         DiscordEnabled = DiscordToggle.IsChecked == true,

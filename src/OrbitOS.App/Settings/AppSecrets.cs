@@ -22,7 +22,7 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
     private const string BackupArea = "Settings: keys in the backup";
 
     /// <summary>One secret: its name in the store, where an older version kept it, and where it is read from.</summary>
-    private sealed record Slot(string Label, LegacySecret<OrbitOSSettings> InFile, Func<OrbitOSSettings, string?> Get,
+    private sealed record Slot(string Label, LegacySecret<OrbitOSSettings> InFile, Action<OrbitOSSettings, string> PutInFile, Func<OrbitOSSettings, string?> Get,
         Action<OrbitOSSettings, string?> Set, Action<OrbitOSSettings, bool> SetUnreadable, Func<SettingsDraft, string?> Wanted)
     {
         public string Name => InFile.Name;
@@ -31,13 +31,13 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
     private static readonly Slot[] Slots =
     [
         new("the telemetry passphrase",
-            new("telemetry-passphrase", nameof(OrbitOSSettings.TelemetryPassphrase), s => s.PassphraseInFile, s => s.PassphraseInFile = null),
+            new("telemetry-passphrase", nameof(OrbitOSSettings.TelemetryPassphrase), s => s.PassphraseInFile, s => s.PassphraseInFile = null), (s, v) => s.PassphraseInFile = v,
             s => s.TelemetryPassphrase, (s, v) => s.TelemetryPassphrase = v, (s, no) => s.PassphraseUnreadable = no, d => d.TelemetryPassphrase),
         new("the UEX app token",
-            new("uex-app-token", "UexTradeLog.AppToken", s => s.UexTradeLog.AppTokenInFile, s => s.UexTradeLog.AppTokenInFile = null),
+            new("uex-app-token", "UexTradeLog.AppToken", s => s.UexTradeLog.AppTokenInFile, s => s.UexTradeLog.AppTokenInFile = null), (s, v) => s.UexTradeLog.AppTokenInFile = v,
             s => s.UexTradeLog.AppToken, (s, v) => s.UexTradeLog.AppToken = v, (s, no) => s.UexTradeLog.AppTokenUnreadable = no, d => d.UexAppToken),
         new("the UEX secret key",
-            new("uex-secret-key", "UexTradeLog.SecretKey", s => s.UexTradeLog.SecretKeyInFile, s => s.UexTradeLog.SecretKeyInFile = null),
+            new("uex-secret-key", "UexTradeLog.SecretKey", s => s.UexTradeLog.SecretKeyInFile, s => s.UexTradeLog.SecretKeyInFile = null), (s, v) => s.UexTradeLog.SecretKeyInFile = v,
             s => s.UexTradeLog.SecretKey, (s, v) => s.UexTradeLog.SecretKey = v, (s, no) => s.UexTradeLog.SecretKeyUnreadable = no, d => d.UexSecretKey),
     ];
 
@@ -94,7 +94,8 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
         {
             if (FileDiffersFromStore)
                 return $"The settings file holds {Labels(_backupChoice)}, but others are stored in {Storage}. An older settings file was put back, or an older version of OrbitOS saved newer keys. "
-                    + "Use the ones in the settings file, or keep the stored ones? Until you choose, no setting can be saved.";
+                    + "Use the ones in the settings file, or keep the stored ones? Until you choose, no setting can be saved."
+                    + (Problem == SecretOutcome.Ok ? "" : " " + Explain(Problem));
             if (NeedsBackupChoice)
                 return $"The settings file was damaged, so OrbitOS uses its backup. That still holds {Labels(_backupChoice)}, maybe not the latest. "
                     + "Use them, or forget them and enter them again? Until you choose, no setting can be saved."
@@ -137,11 +138,22 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
     {
         if (!NeedsBackupChoice) return;
         // From the disk again: the live settings no longer hold what the choice is about.
-        await FetchAsync(file.Load, mayPrompt: true, use ? BackupSecretRecovery.RestoreWhenAbsent : BackupSecretRecovery.DiscardWhenAbsent,
+        await FetchAsync(LoadWithoutGivenUp, mayPrompt: true, use ? BackupSecretRecovery.RestoreWhenAbsent : BackupSecretRecovery.DiscardWhenAbsent,
             use ? SecretConflictChoice.UseFile : SecretConflictChoice.KeepStored);
         // Nothing could be saved until now, so what changed since the start is only in memory.
-        if (!NeedsBackupChoice) file.Save(live);
+        if (NeedsBackupChoice || !file.TrySave(live)) return;
+        _cleanUp = true;
+        CleanUpOldCopies();
+        Changed?.Invoke();
     });
+
+    /// <summary>The settings on disk, but a key the player replaced or removed since must not come back from them.</summary>
+    private OrbitOSSettings LoadWithoutGivenUp()
+    {
+        var settings = file.Load();
+        foreach (var slot in Slots.Where(s => _givenUp.Contains(s.Name) || _removed.Contains(s.Name))) slot.InFile.Clear(settings);
+        return settings;
+    }
 
     /// <summary>Deletes the damaged copies of the settings file, which the player agreed to (<see cref="OldCopyMayHoldKeys"/>).</summary>
     public Task DeleteOldCopiesAsync() => InTurnAsync(async () =>
@@ -229,10 +241,10 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
         var rewrite = false;
         foreach (var slot in Slots)
         {
-            var inFile = slot.InFile.Get(live);
-            if (NeedsBackupChoice || inFile is null || migration.Pending.GetValueOrDefault(slot.Name) is SecretOutcome.Ok)
+            var kept = NeedsBackupChoice || migration.Pending.GetValueOrDefault(slot.Name) is SecretOutcome.Ok ? null : slot.InFile.Get(from);
+            if (kept is null)
             {
-                rewrite |= inFile is not null;
+                rewrite |= slot.InFile.Get(live) is not null;
                 var found = read[slot.Name];
                 if (found.Status == SecretReadStatus.Unavailable) Fail(slot, found.Outcome);
                 else Settle(slot, found.Value, apply: true);
@@ -240,9 +252,10 @@ public sealed class AppSecrets(OrbitOSSettings live, OrbitOSSettingsStore file, 
             else
             {
                 // The store did not take it, so the file keeps it and it is used from there.
-                slot.Set(live, inFile);
+                slot.PutInFile(live, kept);
+                slot.Set(live, _removed.Contains(slot.Name) ? null : kept);
                 slot.SetUnreadable(live, false);
-                _stored[slot.Name] = inFile;
+                _stored[slot.Name] = kept;
                 _problems[slot.Name] = migration.Pending[slot.Name];
             }
         }

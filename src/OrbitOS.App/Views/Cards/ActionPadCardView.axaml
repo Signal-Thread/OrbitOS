@@ -36,7 +36,7 @@
     <ItemsControl ItemsSource="{Binding Sc.ActionChoices}" IsVisible="{Binding Sc.IsEditingPad}" Margin="0,8,0,0">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:ScActionChoice">
-          <CheckBox IsChecked="{Binding IsPinned}" Foreground="{StaticResource Ink}" Margin="0,2">
+          <CheckBox IsChecked="{Binding IsPinned}" AutomationProperties.Name="{Binding Label}" Foreground="{StaticResource Ink}" Margin="0,2">
             <StackPanel>
               <TextBlock Text="{Binding Label}" />
               <TextBlock Classes="label" FontSize="11" Text="{Binding Detail}" />

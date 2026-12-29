@@ -267,6 +267,45 @@ public sealed partial class StarCitizenViewModel
         SaveLayout();
     }
 
+    /// <summary>
+    /// Move a card past the next one above (<paramref name="up"/>) or below it on screen. <paramref name="renderedColumns"/>
+    /// is as for <see cref="PlaceCard"/>. UI thread only.
+    /// </summary>
+    /// <returns>False when the card is already first or last in its column.</returns>
+    public bool StepCard(string id, bool up, IReadOnlyDictionary<string, int> renderedColumns)
+    {
+        if (StepTarget(id, up, renderedColumns) is not { } past) return false;
+        var before = up ? past : Cards.ElementAtOrDefault(Cards.IndexOf(past) + 1);
+
+        // A window with room for one column says nothing about which column a card belongs in on a wider one.
+        IEnumerable<CardLayout> layout = CurrentLayout();
+        if (renderedColumns.Values.Any(c => c > 0)) layout = DashboardLayout.Pin(layout, renderedColumns);
+        var column = layout.First(c => IsCard(c.Id, id)).Column;
+        var moved = DashboardLayout.MoveTo(layout, id, Math.Max(column, 0), before?.Id);
+        moved.First(c => IsCard(c.Id, id)).Column = column;
+        Rearrange(moved);
+        SaveLayout();
+        return true;
+    }
+
+    /// <summary>Whether <see cref="StepCard"/> would move the card.</summary>
+    public bool CanStepCard(string id, bool up, IReadOnlyDictionary<string, int> renderedColumns)
+        => StepTarget(id, up, renderedColumns) is not null;
+
+    /// <summary>The nearest card above or below that shares a column with this one: cards stack in list order.</summary>
+    private ScCardViewModel? StepTarget(string id, bool up, IReadOnlyDictionary<string, int> renderedColumns)
+    {
+        int Column(ScCardViewModel c) => renderedColumns.GetValueOrDefault(c.Id, CardLayout.AutoColumn);
+
+        if (Cards.FirstOrDefault(c => IsCard(c.Id, id)) is not { } card || Column(card) is var column && column < 0) return null;
+        var at = Cards.IndexOf(card);
+        var ahead = up ? Cards.Take(at).Reverse() : Cards.Skip(at + 1);
+        return ahead.FirstOrDefault(c => Column(c) is var other && other >= 0
+            && other < column + card.ColumnSpan && column < other + c.ColumnSpan);
+    }
+
+    private static bool IsCard(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Tab strip: show a tab.</summary>
     [RelayCommand]
     private void SelectTab(string? id)

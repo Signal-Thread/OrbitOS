@@ -203,7 +203,8 @@ Not available from either source: anything about the rock, laser, scraper or hop
 - **Look**: the Blue palette from `Nexus.UI` (blues on near-black). The header shows the RSI handle and aUEC.
 - **Layout**: the shared card system from `Nexus.UI` (the same one EDNexus uses). Cards collapse (▾) and switch between one and two columns
   (▬), are packed into as many masonry columns as the window fits (each only as tall as its content), and are dragged
-  by the title to another column or position. Workspace tabs: click or Ctrl+1..9; right-click to
+  by the title to another column or position. Without a pointer: Tab to one of a card's three header buttons and press
+  Ctrl+Shift+arrow, or open the ⋯ menu. Workspace tabs: click or Ctrl+1..9; right-click to
   rename, pick the cards on the tab, move or delete; + adds one). A new install starts with **Overview** (every card),
   **Flight**, **Combat**, **On foot**, **Trading**, **Session**, **Mining**, **Salvage** and **Crafting** (a saved layout
   that still has a built-in tab gains the ones added since, once, and its Mining and Salvage tabs gain their own card, once). While

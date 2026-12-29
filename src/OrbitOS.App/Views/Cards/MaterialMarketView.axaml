@@ -10,7 +10,7 @@
       <ComboBox ItemsSource="{Binding Materials}" SelectedItem="{Binding Material}" HorizontalAlignment="Stretch"
                 AutomationProperties.Name="Material" />
       <TextBox Grid.Column="1" Classes="field" Text="{Binding Load}" PlaceholderText="SCU" VerticalAlignment="Center"
-               ToolTip.Tip="Your load in SCU, to see what it is worth" />
+               AutomationProperties.Name="Your load in SCU" ToolTip.Tip="Your load in SCU, to see what it is worth" />
       <Button Grid.Column="2" Classes="mini" Content="Get prices" Command="{Binding GetPricesCommand}"
               IsEnabled="{Binding !Busy}" VerticalAlignment="Center" />
     </Grid>

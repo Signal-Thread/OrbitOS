@@ -4,6 +4,7 @@
              xmlns:dash="clr-namespace:Nexus.UI.Dashboard;assembly=Nexus.UI"
              xmlns:controls="clr-namespace:Nexus.UI.Controls;assembly=Nexus.UI"
              xmlns:res="clr-namespace:OrbitOS.App.Resources"
+             xmlns:views="clr-namespace:OrbitOS.App.Views"
              xmlns:cards="clr-namespace:OrbitOS.App.Views.Cards"
              xmlns:uex="clr-namespace:StarCitizen.Community.Uex;assembly=StarCitizen.Community"
              x:Class="OrbitOS.App.Views.StarCitizenDashboard"
@@ -11,7 +12,8 @@
 
   <!-- The Star Citizen dashboard: telemetry (pilot, vitals, flight, earnings) + Game.log (location,
        contracts, health & crime, party) and a timeline merging both. Workspace tabs, collapsible cards packed
-       into masonry columns, dragged by the title. The card frame and header come from the shared
+       into masonry columns, dragged by the title or moved with
+       the "⋯" button. The card frame and header come from the shared
        DashboardStyles the main window includes; the Blue palette colours them. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.scHeader">
@@ -101,16 +103,21 @@
     <!-- Workspace tabs: click to switch, Ctrl+1..9, right-click for the tab menu. -->
     <Border DockPanel.Dock="Top" Background="{StaticResource Surface100}" BorderBrush="{StaticResource CardBorder}"
             BorderThickness="0,0,0,1" Padding="16,4,16,0">
-      <StackPanel Orientation="Horizontal" Spacing="2">
+      <!-- The tabs wrap in a narrow window. The "+" is docked first so that they leave it room, and TabIndex puts it
+           back after them for the keyboard. -->
+      <DockPanel HorizontalAlignment="Left" HorizontalSpacing="2" KeyboardNavigation.TabNavigation="Local">
+        <Button DockPanel.Dock="Right" VerticalAlignment="Top" TabIndex="1" Classes="tab" Content="+" Command="{Binding AddTabCommand}"
+                ToolTip.Tip="{x:Static res:WorkspaceStrings.AddTabTip}"
+                AutomationProperties.Name="{x:Static res:WorkspaceStrings.AddTabTip}" />
         <ItemsControl ItemsSource="{Binding WorkspaceTabs.Tabs}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <StackPanel Orientation="Horizontal" Spacing="2" />
+              <WrapPanel ItemSpacing="2" />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="dash:WorkspaceTabViewModel">
-              <Button Classes="tab" Classes.active="{Binding IsActive}" Content="{Binding Name}"
+              <Button TabIndex="0" Classes="tab" Classes.active="{Binding IsActive}" Content="{Binding Name}"
                       AutomationProperties.Name="{Binding AccessibleName}"
                       Command="{Binding $parent[ItemsControl].((vm:StarCitizenViewModel)DataContext).SelectTabCommand}"
                       CommandParameter="{Binding Id}">
@@ -132,10 +139,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Button Classes="tab" Content="+" Command="{Binding AddTabCommand}"
-                ToolTip.Tip="{x:Static res:WorkspaceStrings.AddTabTip}"
-                AutomationProperties.Name="{x:Static res:WorkspaceStrings.AddTabTip}" />
-      </StackPanel>
+      </DockPanel>
     </Border>
 
     <!-- Feed status: where the data comes from. A problem with it is an alert, above the cards. -->
@@ -195,11 +199,25 @@
               <DataTemplate DataType="vm:ScCardViewModel">
                 <controls:CardFrame Classes="card">
                   <StackPanel>
-                    <Grid ColumnDefinitions="*,Auto,Auto">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                       <TextBlock Grid.Column="0" Classes="cardHeader" Text="{Binding Title}" />
-                      <Button Grid.Column="1" Classes="collapse" Content="{Binding WidthGlyph}" Margin="0,0,6,0"
+                      <!-- Ctrl+Shift+arrow on any of the three moves the card as well (OnCardKeyDown). -->
+                      <Button Grid.Column="1" Classes="overflow cardButton" Content="⋯" Margin="0,0,6,0" VerticalAlignment="Top"
+                              AutomationProperties.Name="{Binding MoveName}" ToolTip.Tip="{x:Static res:StarCitizenStrings.MoveTip}">
+                        <Button.Flyout>
+                          <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnMoveMenuOpening">
+                            <MenuItem Header="{x:Static res:StarCitizenStrings.MoveUp}" InputGesture="Ctrl+Shift+Up" Tag="{x:Static views:CardMove.Up}" Click="OnMoveCard" />
+                            <MenuItem Header="{x:Static res:StarCitizenStrings.MoveDown}" InputGesture="Ctrl+Shift+Down" Tag="{x:Static views:CardMove.Down}" Click="OnMoveCard" />
+                            <MenuItem Header="{x:Static res:StarCitizenStrings.MoveLeft}" InputGesture="Ctrl+Shift+Left" Tag="{x:Static views:CardMove.Left}" Click="OnMoveCard" />
+                            <MenuItem Header="{x:Static res:StarCitizenStrings.MoveRight}" InputGesture="Ctrl+Shift+Right" Tag="{x:Static views:CardMove.Right}" Click="OnMoveCard" />
+                          </MenuFlyout>
+                        </Button.Flyout>
+                      </Button>
+                      <Button Grid.Column="2" Classes="collapse cardButton" Content="{Binding WidthGlyph}" Margin="0,0,6,0"
+                              AutomationProperties.Name="{Binding WidthName}"
                               Command="{Binding ToggleWidthCommand}" ToolTip.Tip="{x:Static res:StarCitizenStrings.WidthTip}" />
-                      <Button Grid.Column="2" Classes="collapse" Content="{Binding CollapseGlyph}"
+                      <Button Grid.Column="3" Classes="collapse cardButton" Content="{Binding CollapseGlyph}"
+                              AutomationProperties.Name="{Binding CollapseName}"
                               Command="{Binding ToggleCollapseCommand}" ToolTip.Tip="{x:Static res:StarCitizenStrings.CollapseTip}" />
                     </Grid>
                     <TextBlock Classes="cardSummary" Text="{Binding CollapsedSummary}" ToolTip.Tip="{Binding CollapsedSummary}"
@@ -377,9 +395,9 @@
                             <TextBlock Classes="label" Text="{Binding Message}" TextWrapping="Wrap" />
                             <StackPanel IsVisible="{Binding NeedsPlayer}" Spacing="6">
                               <ComboBox ItemsSource="{Binding Commodities}" SelectedItem="{Binding Commodity}" HorizontalAlignment="Stretch"
-                                        PlaceholderText="Commodity" DisplayMemberBinding="{Binding Name, DataType=uex:UexCommodity}" />
+                                        AutomationProperties.Name="Commodity" PlaceholderText="Commodity" DisplayMemberBinding="{Binding Name, DataType=uex:UexCommodity}" />
                               <ComboBox ItemsSource="{Binding Terminals}" SelectedItem="{Binding Terminal}" HorizontalAlignment="Stretch"
-                                        PlaceholderText="Terminal" DisplayMemberBinding="{Binding Name, DataType=uex:UexTerminal}" />
+                                        AutomationProperties.Name="Terminal" PlaceholderText="Terminal" DisplayMemberBinding="{Binding Name, DataType=uex:UexTerminal}" />
                               <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button Classes="mini" Content="Send to UEX" Command="{Binding SendCommand}" />
                                 <Button Classes="mini" Content="Don't log" Command="{Binding DropCommand}" />
@@ -398,6 +416,7 @@
                       <TextBlock Grid.Row="0" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.MiningTime}" />
                       <TextBlock Grid.Row="1" Classes="label" Text="Signature" VerticalAlignment="Center" />
                       <TextBox Grid.Row="1" Grid.Column="1" Classes="field" Text="{Binding Sc.RockSignature}" PlaceholderText="RS from the scanner, e.g. 10,755"
+                               AutomationProperties.Name="Signature of the rocks"
                                ToolTip.Tip="Type the RS number the scanner shows to see which ore it is and how many rocks. From community tables; a patch can change them." />
                       <TextBlock Grid.Row="2" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.RockResult}" FontWeight="SemiBold"
                                  IsVisible="{Binding Sc.RockResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -422,6 +441,7 @@
                       <TextBlock Grid.Row="0" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.SalvageTime}" />
                       <TextBlock Grid.Row="1" Classes="label" Text="Signature" VerticalAlignment="Center" />
                       <TextBox Grid.Row="1" Grid.Column="1" Classes="field" Text="{Binding Sc.WreckSignature}" PlaceholderText="RS from the scanner, e.g. 12,000"
+                               AutomationProperties.Name="Signature of the wreck"
                                ToolTip.Tip="Type the RS number the scanner shows to see how many salvageable panels it is. From community tables; a patch can change them." />
                       <TextBlock Grid.Row="2" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.WreckResult}" FontWeight="SemiBold"
                                  IsVisible="{Binding Sc.WreckResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -544,7 +564,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:ScWantedBlueprint">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                              <CheckBox IsChecked="{Binding Have}" ToolTip.Tip="You have it. Ticked by itself when Game.log says you received it.">
+                              <CheckBox IsChecked="{Binding Have}" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="You have it. Ticked by itself when Game.log says you received it.">
                                 <StackPanel>
                                   <TextBlock Classes="scvalue" Text="{Binding Name}" />
                                   <TextBlock Classes="label" FontSize="11" Text="{Binding Note}" TextWrapping="Wrap"

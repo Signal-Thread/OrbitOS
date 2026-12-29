@@ -77,6 +77,9 @@ foreach (var market in new[] { vm.StarCitizen.MiningMarket, vm.StarCitizen.Salva
     market.GetPricesCommand.Execute(null);
 }
 
+vm.StarCitizen.Blueprints.Query = "antium";
+vm.StarCitizen.Blueprints.SearchCommand.Execute(null);
+
 for (var tab = 2; tab <= vm.StarCitizen.WorkspaceTabs.Tabs.Count; tab++)
 {
     vm.SelectTabByIndexCommand.Execute(tab.ToString(System.Globalization.CultureInfo.InvariantCulture));

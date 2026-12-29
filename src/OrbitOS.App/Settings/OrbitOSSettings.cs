@@ -38,10 +38,10 @@ public sealed class OrbitOSSettings : NexusSettings
     public bool SpeakAlerts { get; set; } = true;
 
     /// <summary>
-    /// Look up ship specs on the Star Citizen Wiki API and commodity prices on UEX Corp (the only outbound
+    /// Look up ship specs and blueprint missions on the Star Citizen Wiki API and commodity prices on UEX Corp (the only outbound
     /// requests OrbitOS makes besides the trade log, see <see cref="UexTradeLog"/>, Discord, see <see cref="Discord"/>, and the update check). Specs load when
     /// you board a ship; prices only when asked. Only static identifiers leave the PC: the ship's class name
-    /// for specs, nothing at all for prices (every price is fetched and filtered here). Never a position,
+    /// for specs, the blueprint names the player searches for and chooses, nothing at all for prices (every price is fetched and filtered here). Never a position,
     /// balance or handle.
     /// </summary>
     /// <remarks>
@@ -62,6 +62,10 @@ public sealed class OrbitOSSettings : NexusSettings
 
     /// <summary>Plan trade routes only between places in an armistice zone. Off by default.</summary>
     public bool TradeArmisticeOnly { get; set; }
+
+    /// <summary>The blueprints the player chose on the Blueprints card, in the order they were added.</summary>
+    public List<WantedBlueprint> WantedBlueprints { get => _wantedBlueprints; set => _wantedBlueprints = value ?? new(); }
+    private List<WantedBlueprint> _wantedBlueprints = new();
 
     /// <summary>
     /// Whether the first-run prompt about online lookups (<see cref="UseCommunityData"/>) has been answered.
@@ -140,6 +144,16 @@ public sealed class OrbitOSSettings : NexusSettings
     /// the import never runs again (see <see cref="EdNexusSettingsImporter"/>).
     /// </summary>
     public DateTimeOffset? ImportedFromEDNexus { get; set; }
+}
+
+/// <summary>A blueprint the player is after.</summary>
+public sealed class WantedBlueprint
+{
+    /// <summary>The name of the item it makes, as the Star Citizen Wiki and Game.log write it.</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>The player has it: ticked by hand, or Game.log reported it received.</summary>
+    public bool Have { get; set; }
 }
 
 /// <summary>

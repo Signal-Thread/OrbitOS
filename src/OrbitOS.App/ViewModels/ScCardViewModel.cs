@@ -87,6 +87,10 @@ public sealed class ScMiningCard(StarCitizenViewModel sc) : ScCardViewModel(sc, 
 public sealed class ScSalvageCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.salvage", Resources.StarCitizenStrings.CardSalvage,
         s => [Labelled("Salvaging", s.SalvageTime), s.SalvageMarket.Best]);
 
+/// <summary>Chosen blueprints and the missions that reward them.</summary>
+public sealed class ScBlueprintsCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.blueprints", Resources.StarCitizenStrings.CardBlueprints,
+        s => [s.Blueprints.Summary]);
+
 /// <summary>aUEC earned this session, by activity.</summary>
 public sealed class ScEarningsCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.earnings", Resources.StarCitizenStrings.CardEarnings,
         s => s.EarningsNet == "—" ? [s.EarningsDetail] : [s.EarningsNet, s.EarningsRate]);

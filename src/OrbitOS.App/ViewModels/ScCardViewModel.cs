@@ -79,6 +79,10 @@ public sealed class ScSpecsCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "
 public sealed class ScTradeCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.trade", Resources.StarCitizenStrings.CardTrade,
         s => [s.TradeLoopTitle.Length > 0 ? s.TradeLoopTitle : s.TradeStatus]);
 
+/// <summary>A ship's cargo grids, filled with boxes.</summary>
+public sealed class ScCargoGridCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.cargo", Resources.StarCitizenStrings.CardCargoGrid,
+        s => [s.CargoGrid.Summary]);
+
 /// <summary>Rock signature lookup, ore prices and refinery yields.</summary>
 public sealed class ScMiningCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.mining", Resources.StarCitizenStrings.CardMining,
         s => [Labelled("Mining", s.MiningTime), s.MiningMarket.Best]);

@@ -70,6 +70,9 @@
   <data name="CardTradeLog" xml:space="preserve">
     <value>TRADE LOG</value>
   </data>
+  <data name="CardCargoGrid" xml:space="preserve">
+    <value>CARGO GRID</value>
+  </data>
   <data name="CardMining" xml:space="preserve">
     <value>MINING</value>
   </data>

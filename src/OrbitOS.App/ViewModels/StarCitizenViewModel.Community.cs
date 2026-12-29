@@ -97,6 +97,7 @@ public sealed partial class StarCitizenViewModel
         if (_specsFor != ship) return; // the player changed ships meanwhile
         _specs = specs;
         if (specs is null) { SpecsStatus = "No specs found for " + ship + " (or the Wiki is unreachable)."; return; }
+        CargoGrid.UseOwnShip(specs);
         SpecsStatus = $"{specs.Manufacturer} {specs.Name}".Trim() + (specs.GameVersion is { } gv ? $" · data for {gv}" : "");
         var lines = new List<string>();
         void Add(string label, string? value) { if (!string.IsNullOrWhiteSpace(value)) lines.Add($"{label}: {value}"); }

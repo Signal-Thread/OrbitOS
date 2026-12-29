@@ -7,6 +7,7 @@ No dependency on OrbitOS. Nothing here touches the game.
 | Type | Purpose |
 |---|---|
 | `Wiki.ScWikiClient` | `GetVehicleAsync(nameOrClass)` → `ScShipSpecs` (or null), `GetCommodityNameAsync(gameId)` → name (or null), `SearchBlueprintsAsync(text)` → blueprints, `GetBlueprintMissionsAsync(name)` → the missions that can reward one, from the Star Citizen Wiki API |
+| `Wiki.ScCargoLoader` | `Fill(grids)` and `Load(grids, wanted)` place cargo boxes in `ScShipSpecs.CargoGrids`; pure, no network |
 | `Uex.UexClient` | Commodity prices (one terminal or one commodity, or everything), raw-ore prices, terminals, commodities from UEX Corp API 2.0; `AddUserTradeAsync` adds a trade to a player's own trade log |
 | `Uex.UexTradeAdvisor` | `BestRoutes(prices, cargoScu, budget, top)` ranks single-hop buy→sell runs; `BestOreSellTerminals(prices, ore, top, scu)` for mining |
 | `Uex.UexRoutePlanner` | `Plan(prices, terminals, request)` chains trades from a location until they loop |

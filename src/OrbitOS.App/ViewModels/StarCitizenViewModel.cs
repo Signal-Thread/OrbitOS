@@ -68,6 +68,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         NewEarnings();
         InitMaterials();
         InitBlueprints(saveSettings);
+        InitCargoGrid();
         InitCards(saveSettings);
     }
 
@@ -166,6 +167,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _startedAt = Clock();
         IsSampleData = _runningDev;
         ShowBlueprints();
+        ShowCargoGrid();
         if (_runningDev)
         {
             _sample = new ScSampleFeed();

@@ -67,4 +67,6 @@ public sealed record ScShipSpecs(
     public int? GunCount { get; init; }
     /// <summary>Stock missiles carried (<c>weapon_snapshot.missile_count</c>, else <c>missiles.count</c>).</summary>
     public int? MissileCount { get; init; }
+    /// <summary>The cargo grids (<c>cargo_grids</c>); empty when the vehicle has none.</summary>
+    public IReadOnlyList<ScCargoGrid> CargoGrids { get; init; } = [];
 }

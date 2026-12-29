@@ -56,7 +56,9 @@ public sealed partial class StarCitizenViewModel
         _lookupsBlocked = blocked;
         if (blocked is not null)
         {
+            var ship = Specs.Ship;   // ending its lookup forgets it
             _lookups.CancelAll();
+            Specs.FollowAsync(ship, OnSample).Forget("Star Citizen: ship specs");   // asks nothing now, and says why
             CargoGrid.LookupsOff(blocked);
         }
         // The same as at the start: load what the player chose, or say why it is not loaded.

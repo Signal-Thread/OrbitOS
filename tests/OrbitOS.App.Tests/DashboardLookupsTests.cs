@@ -31,23 +31,52 @@ public sealed class DashboardLookupsTests
         }
     }
 
-    [Fact]
-    public void Nothing_is_asked_until_the_player_allows_it_and_then_only_the_ship_s_class()
+    [Fact(Timeout = 30_000)]
+    public async Task What_was_found_goes_as_soon_as_the_player_takes_the_permission_back()
     {
-        var settings = new OrbitOSSettings { GameLogPath = Path.Combine(Path.GetTempPath(), "no-such-Game.log"), UseCommunityData = false };
+        var settings = new OrbitOSSettings { GameLogPath = Path.Combine(Path.GetTempPath(), "no-such-Game.log"), UseCommunityData = true };
         using var requests = new Requests();
         using var http = new HttpClient(requests);
+        using var vm = Dashboard(settings, http);
+        vm.Start();
+        vm.Refresh();
+        while (!vm.Specs.Status.StartsWith("No specs found", StringComparison.Ordinal))
+        {
+            TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
+            await Task.Yield();
+        }
+
+        var asked = requests.Urls.Count;
+        settings.UseCommunityData = false;
+        vm.StopWhatWasTurnedOff();   // no tick in between
+        Assert.Equal("Online lookups are off in Settings.", vm.Specs.Status);
+        Assert.Equal("AEGS_Gladius", vm.Specs.Ship);
+        Assert.Equal(asked, requests.Urls.Count);
+    }
+
+    private static StarCitizenViewModel Dashboard(OrbitOSSettings settings, HttpClient http)
+    {
         var snapshot = ScTelemetrySnapshot.Empty with
         {
             Frames = 1,
             ReceivedAt = DateTimeOffset.UtcNow,
             Vehicle = new ScVehicle("My Secret Name", "AEGS_Gladius", "", "", 1, 1, 0, 1, 1, null, false, null, null, null, true, false),
         };
-        using var vm = new StarCitizenViewModel(() => settings)
+        var vm = new StarCitizenViewModel(() => settings)
         {
             Community = new CommunityClients(() => new ScWikiClient(http), () => new UexClient(null, http)),
         };
         vm.Feeds.OpenTelemetry = _ => new Stream(snapshot);
+        return vm;
+    }
+
+    [Fact]
+    public void Nothing_is_asked_until_the_player_allows_it_and_then_only_the_ship_s_class()
+    {
+        var settings = new OrbitOSSettings { GameLogPath = Path.Combine(Path.GetTempPath(), "no-such-Game.log"), UseCommunityData = false };
+        using var requests = new Requests();
+        using var http = new HttpClient(requests);
+        using var vm = Dashboard(settings, http);
         vm.Start();
         vm.Refresh();
         Assert.True(vm.HasShip);

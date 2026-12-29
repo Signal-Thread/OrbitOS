@@ -60,6 +60,8 @@ internal sealed class GameFeeds(Func<OrbitOSSettings> settings, Func<bool> devMo
     /// <summary>The Game.log being followed, or null.</summary>
     public string? LogPath { get; private set; }
 
+    internal GameLogFeed? Log => _log;
+
     public int Port => _port ?? GameConnection.Port(settings());
     public bool IsConnected => _telemetry?.Status == ScTelemetryStatus.Connected;
 

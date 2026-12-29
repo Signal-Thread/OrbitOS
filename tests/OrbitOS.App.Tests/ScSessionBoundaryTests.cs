@@ -81,6 +81,7 @@ public sealed class ScSessionBoundaryTests
         vm.Start();
         vm.Refresh();
         await old.Reading;
+        var retired = vm.Feeds.Log!.Reading!;
 
         vm.Stop();
         if (switchMode)
@@ -95,6 +96,7 @@ public sealed class ScSessionBoundaryTests
         vm.Refresh();
         await next.Reading;
         old.Release();
+        await retired;   // it has handed over what it read before the next one can
         next.Release();
         while (settings.OwnedBlueprints.Count == 0)
         {

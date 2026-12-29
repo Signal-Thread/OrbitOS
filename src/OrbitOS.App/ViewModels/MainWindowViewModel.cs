@@ -29,10 +29,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public MainWindowViewModel(Bootstrap boot)
     {
         _boot = boot;
-        StarCitizen = new StarCitizenViewModel(() => _boot.Settings, () => _boot.SampleData, SpeakStarCitizenAlert, _boot.Save, _boot.Usage)
+        StarCitizen = new StarCitizenViewModel(() => _boot.Settings, () => _boot.SampleData, SpeakStarCitizenAlert, _boot.Save, _boot.Usage, _boot.TryChange)
         {
             SaveReplay = _boot.Replay.SaveAsync,
         };
+        _boot.OptedOut += StarCitizen.StopWhatWasTurnedOff;
     }
 
     /// <summary>The Star Citizen dashboard.</summary>

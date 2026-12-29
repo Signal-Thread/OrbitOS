@@ -95,8 +95,6 @@ public partial class SettingsWindow : Window
         DevTab.IsVisible = Bootstrap.DeveloperToolsAvailable;
         SampleDataToggle.IsChecked = boot.SampleData;
 
-        boot.OptedOut += StopScreenReader;
-
         FitToScreen();
     }
 
@@ -173,15 +171,6 @@ public partial class SettingsWindow : Window
         AutoDownloadUpdates = AutoDownloadToggle.IsChecked == true,
     };
 
-    /// <summary>The screen reader works on its own thread, so it is stopped here instead of at the dashboard's next tick.</summary>
-    private void StopScreenReader()
-    {
-        if (_main is null || _boot is null || _boot.Settings.WatchFabricatorScreen) return;
-        if (_main.StarCitizen.Fabricator.State == FabricatorWatch.Off) return;
-        _main.StarCitizen.Fabricator.Set(false);
-        _main.StarCitizen.Blueprints.ClearSeen();
-    }
-
     private void OnClose(object? sender, RoutedEventArgs e) => Close();
 
     /// <summary>The tab-follow checkboxes, by activity id.</summary>
@@ -231,7 +220,6 @@ public partial class SettingsWindow : Window
     {
         // While it can be dragged the overlay is not click-through; never leave it so over the game.
         if (MoveOverlayButton.IsChecked == true) _boot?.Overlay.SetArrangeMode(false);
-        if (_boot is not null) _boot.OptedOut -= StopScreenReader;
         base.OnClosed(e);
     }
 
@@ -259,25 +247,17 @@ public partial class SettingsWindow : Window
     private async void OnBackUpKeybindsNow(object? sender, RoutedEventArgs e)
     {
         if (_boot is null) return;
-        // Back up to what is typed now, so the button works before Save; Save then keeps it.
-        var saved = _boot.Settings.KeybindBackup.Folder;
-        _boot.Settings.KeybindBackup.Folder = string.IsNullOrWhiteSpace(KeybindBackupFolderBox.Text) ? null : KeybindBackupFolderBox.Text.Trim();
         KeybindBackupStatus.Text = "Backing up…";
-        SaveButton.IsEnabled = false; // the folder is put back afterwards, which would undo a save made meanwhile
         try
         {
-            await _boot.KeybindBackup.RunAsync();
+            // To what is typed now, so the button works before Save; Save then keeps it.
+            await _boot.KeybindBackup.RunToAsync(KeybindBackupFolderBox.Text);
         }
         catch (Exception ex)
         {
             Failures.Report("Keybind backup", ex);
             KeybindBackupStatus.Text = $"Backup failed: {ex.Message}";
             return;
-        }
-        finally
-        {
-            _boot.Settings.KeybindBackup.Folder = saved;
-            SaveButton.IsEnabled = true;
         }
         ShowKeybindBackupStatus();
     }

@@ -45,7 +45,7 @@ public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog cat
     public bool IsSupported => screen.IsSupported;
 
     /// <summary>What it is doing.</summary>
-    public FabricatorWatch State => _state;
+    public FabricatorWatch State => _running is null ? FabricatorWatch.Off : _state;
 
     /// <summary>Turns it on or off. Turning it off and on again retries after a failure.</summary>
     public void Set(bool on)
@@ -64,7 +64,6 @@ public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog cat
         {
             _running!.Cancel();
             _running = null;
-            _state = FabricatorWatch.Off;
             _seen.Clear();
         }
     }
@@ -105,6 +104,7 @@ public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog cat
             _last = _reported = null;
             return false;
         }
+        if (ct.IsCancellationRequested) return false; // turned off meanwhile: don't look again
         var name = screen.Read(FabricatorScreen.Details) is { } details ? FabricatorScreen.SelectedBlueprint(details, catalog) : null;
         // Read the same twice in a row: the first look can catch the screen as it changes.
         if (name is not null && name == _last && name != _reported && !ct.IsCancellationRequested)

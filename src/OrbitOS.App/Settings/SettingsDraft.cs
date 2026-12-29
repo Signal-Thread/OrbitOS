@@ -239,5 +239,8 @@ public sealed record SettingsDraft
     /// </summary>
     public static bool? Answer(bool? saved, bool ticked) => saved is null && !ticked ? null : ticked;
 
+    /// <summary>Only the type's name: the text a record gets by itself would hold the passphrase and the UEX keys.</summary>
+    public override string ToString() => nameof(SettingsDraft);
+
     private static string? Tidy(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }

@@ -47,9 +47,8 @@ public sealed partial class StarCitizenViewModel
         set
         {
             if (_settings().OverlayShowsNetwork == value) return;
-            _settings().OverlayShowsNetwork = value;
-            OnPropertyChanged();
-            _saveSettings?.Invoke();
+            _changeSettings(d => d with { OverlayShowsNetwork = value });
+            OnPropertyChanged(); // also when it wasn't saved: the box goes back
         }
     }
 

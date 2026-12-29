@@ -143,6 +143,15 @@ public class SettingsCoordinatorTests
     }
 
     [Fact]
+    public void The_text_of_a_draft_never_holds_a_secret()
+    {
+        var text = $"{AllOnDraft} {AllOnDraft with { UexEnabled = false }}";
+        Assert.DoesNotContain("test-passphrase", text);
+        Assert.DoesNotContain("test-token", text);
+        Assert.DoesNotContain("test-key", text);
+    }
+
+    [Fact]
     public void An_unticked_consent_never_asked_for_stays_unanswered()
     {
         Assert.Null(SettingsDraft.Answer(saved: null, ticked: false));

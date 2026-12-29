@@ -1,3 +1,4 @@
+using Nexus.UI.Telemetry;
 using OrbitOS.App.Services.Blueprints;
 using OrbitOS.App.Settings;
 using OrbitOS.App.ViewModels;
@@ -73,12 +74,14 @@ public sealed class FabricatorReaderTests
         public ScreenLine[]? Heading { get; set; }
         public ScreenLine[] Details { get; set; } = [];
         public Exception? Problem { get; set; }
+        public Action? OnRead { get; init; }
         public List<ScreenArea> Asked { get; } = [];
         public bool IsSupported { get; init; } = true;
 
         public IReadOnlyList<ScreenLine>? Read(ScreenArea area)
         {
             lock (Asked) Asked.Add(area);
+            OnRead?.Invoke();
             if (Problem is not null) throw Problem;
             return area == FabricatorScreen.Heading ? Heading : Details;
         }
@@ -135,7 +138,7 @@ public sealed class FabricatorReaderTests
         var settings = new OrbitOSSettings();
         var screen = new FakeScreen { Heading = [Open], Details = Propulsor };
         var saves = 0;
-        using var vm = new StarCitizenViewModel(() => settings, saveSettings: () => saves++) { Fabricator = new(screen, BlueprintCatalog.Default) };
+        using var vm = Dashboard(settings, screen, _ => { saves++; return true; });
         vm.PumpBlueprints();
         Assert.True(vm.Blueprints.CanTurnOnReader);
         Assert.Equal("", vm.Blueprints.ReaderStatus);
@@ -158,6 +161,73 @@ public sealed class FabricatorReaderTests
         vm.SetFabricatorReader(false);
         Assert.False(settings.WatchFabricatorScreen);
         Assert.Equal("", vm.Blueprints.ReaderStatus);
+    }
+
+    // The dashboard with its changes going through the real transaction, as in the app.
+    private static StarCitizenViewModel Dashboard(OrbitOSSettings settings, FakeScreen screen, Func<OrbitOSSettings, bool> trySave)
+    {
+        StarCitizenViewModel? vm = null;
+        var effects = new StopOnOptOut(() => vm!.StopWhatWasTurnedOff());
+        var coordinator = new SettingsCoordinator(settings, trySave, effects, new UsageStats(() => false));
+        return vm = new StarCitizenViewModel(() => settings,
+            changeSettings: edit => coordinator.TryApply(edit(SettingsDraft.From(settings)), countToggles: false))
+        { Fabricator = new(screen, BlueprintCatalog.Default) };
+    }
+
+    private sealed class StopOnOptOut(Action stop) : ISettingsEffects
+    {
+        public void ReportingChanged() { }
+        public void DiscordChanged() { }
+        public void VoiceChanged() { }
+        public void OverlayChanged() { }
+        public void ReplaysTurnedOff() { }
+        public void KeybindBackupChanged() { }
+        public void OptedOut() => stop();
+    }
+
+    [Fact]
+    public void Turning_it_on_does_nothing_when_that_cannot_be_saved()
+    {
+        var settings = new OrbitOSSettings();
+        var screen = new FakeScreen { Heading = [Open], Details = Propulsor };
+        using var vm = Dashboard(settings, screen, _ => false);
+
+        vm.SetFabricatorReader(true);
+
+        Assert.False(settings.WatchFabricatorScreen);
+        Assert.Equal(FabricatorWatch.Off, vm.Fabricator.State);
+        Assert.Empty(screen.Asked);
+        Assert.True(vm.Blueprints.CanTurnOnReader);
+        Assert.Contains("not saved", vm.Blueprints.ReaderProblem);
+    }
+
+    [Fact]
+    public async Task Turning_it_off_stops_it_before_the_write_and_even_when_that_fails()
+    {
+        var settings = new OrbitOSSettings { WatchFabricatorScreen = true };
+        var screen = new FakeScreen { Heading = [Open], Details = Propulsor };
+        FabricatorWatch? whileWriting = null;
+        StarCitizenViewModel? vm = null;
+        using var dashboard = vm = Dashboard(settings, screen, _ => { whileWriting = vm!.Fabricator.State; return false; });
+        await Until(() => { vm.PumpBlueprints(); return vm.Blueprints.HasSeen; });
+
+        vm.SetFabricatorReader(false);
+
+        Assert.Equal(FabricatorWatch.Off, whileWriting);
+        Assert.False(settings.WatchFabricatorScreen);
+        Assert.False(vm.Blueprints.HasSeen);
+        Assert.Contains("not saved", vm.Blueprints.ReaderProblem);
+        vm.PumpBlueprints();
+        Assert.Equal(FabricatorWatch.Off, vm.Fabricator.State);
+    }
+
+    [Fact]
+    public void The_details_are_not_read_once_it_was_turned_off()
+    {
+        using var off = new CancellationTokenSource();
+        var screen = new FakeScreen { Heading = [Open], Details = Propulsor, OnRead = off.Cancel };
+        new FabricatorWatcher(screen, BlueprintCatalog.Default).Look(off.Token);
+        Assert.Equal([FabricatorScreen.Heading], screen.Asked);
     }
 
     [Fact]

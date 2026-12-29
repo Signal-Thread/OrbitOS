@@ -51,7 +51,34 @@ jobs:
       - name: Test
         run: dotnet test --solution OrbitOS.slnx --configuration Release
 
-  # Every asset is prefixed with OrbitOS-: the updater takes nothing else (Nexus.Core UpdateChecker).
+  # The NuGet library, attached to the release so it can be tried before a version goes to nuget.org.
+  # Never published from here: that is libraries.yml, on the library's own tags (docs/libraries.md).
+  library:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true     # external/Nexus: the shared Nexus.* code (docs/adr/0002)
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      # E.g. 0.1.0-orbitos.1.10.0: new for every release, because NuGet caches a version it has seen, and
+      # never a version that nuget.org will get.
+      - name: Pack
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: dotnet pack src/SignalThread.Orbit --configuration Release --output artifacts --version-suffix "orbitos.$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuget-SignalThread.Orbit
+          path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
+          if-no-files-found: error
+
+  # Every app asset is prefixed with OrbitOS-: the updater takes nothing else (Nexus.Core UpdateChecker).
   windows:
     needs: [version, test]
     runs-on: windows-latest
@@ -143,7 +170,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [version, windows, linux]
+    needs: [version, library, windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write

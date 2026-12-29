@@ -4,12 +4,14 @@
     Shared NuGet packaging for the library SignalThread.Orbit.
     Imported by its csproj only; the rest of the repo is untouched.
 
-    Versions: set by CI from the tag (orbit-lib-v0.1.0 -> 0.1.0); local packs get the
-    -dev default below.
+    Versions: a library release sets Version from its tag (orbit-lib-v0.1.0 -> 0.1.0). Otherwise it is
+    VersionPrefix, the next version to publish, plus a suffix: -dev for a local pack, -orbitos.<app version>
+    for the test build attached to an OrbitOS release (release.yml).
   -->
   <PropertyGroup>
     <IsPackable>true</IsPackable>
-    <Version Condition="'$(Version)' == ''">0.1.0-dev</Version>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix Condition="'$(VersionSuffix)' == ''">dev</VersionSuffix>
     <Authors>Signal &amp; Thread</Authors>
     <Company>Signal &amp; Thread</Company>
     <Product>$(PackageId)</Product>

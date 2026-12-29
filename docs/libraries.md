@@ -108,6 +108,13 @@ the tag and uploads the `.nupkg`/`.snupkg` as a workflow artifact. The publish j
 pushes them to nuget.org. A manual run packs only and never publishes. A published id or version can be unlisted
 but not deleted or renamed.
 
+### Trying a build before it goes to nuget.org
+
+Every OrbitOS release (tags `v*`) from the one after v1.9.0 also has the library attached, packed from the same commit by `release.yml`:
+`SignalThread.Orbit.<next version>-orbitos.<OrbitOS version>.nupkg` and its `.snupkg`. It is never pushed to nuget.org.
+[Getting started](wiki/Getting-started.md) says how to install it. `<next version>` is `VersionPrefix` in
+`src/SignalThread.Packaging.props`: raise it after each library release.
+
 ### One-time setup
 
 Publishing uses nuget.org [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), so

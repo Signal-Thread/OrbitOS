@@ -74,6 +74,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         InitCrafting(saveSettings);
         InitCargoGrid();
         InitSpecs();
+        InitTradeRoutes(saveSettings);
         InitCards(saveSettings);
     }
 

@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:OrbitOS.App.ViewModels"
+             x:Class="OrbitOS.App.Views.Cards.TradeRoutesCardView"
+             x:DataType="vm:ScTradeCard">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Trip" x:DataType="vm:TradeLegLine">
+      <StackPanel Margin="0,0,0,8">
+        <TextBlock Classes="scvalue" Text="{Binding Route}" TextWrapping="Wrap" />
+        <TextBlock Classes="label" Text="{Binding Trade}" TextWrapping="Wrap" />
+        <TextBlock Classes="label" FontSize="11" Text="{Binding Stock}" TextWrapping="Wrap"
+                   IsVisible="{Binding Stock, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Text="{Binding Profit}" Foreground="{StaticResource Good}" FontSize="12"
+                   IsVisible="{Binding Profit, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel DataContext="{Binding Sc.TradeRoutes}">
+    <Grid ColumnDefinitions="*,8,*,8,64" RowDefinitions="Auto,Auto">
+      <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="Cargo (SCU)" />
+      <TextBox Grid.Row="1" Grid.Column="0" Classes="field" Text="{Binding Cargo}" AutomationProperties.Name="Cargo space in SCU" Margin="0,2,0,8" />
+      <TextBlock Grid.Row="0" Grid.Column="2" Classes="label" Text="Budget (aUEC)" />
+      <TextBox Grid.Row="1" Grid.Column="2" Classes="field" Text="{Binding Budget}" AutomationProperties.Name="Budget in aUEC" Margin="0,2,0,8" />
+      <TextBlock Grid.Row="0" Grid.Column="4" Classes="label" Text="Max trips" />
+      <TextBox Grid.Row="1" Grid.Column="4" Classes="field" Text="{Binding MaxLegs}" AutomationProperties.Name="Most trips in a route" MinWidth="0" Margin="0,2,0,8" />
+    </Grid>
+    <CheckBox Content="Stay in one star system" IsChecked="{Binding StayInSystem}" />
+    <CheckBox Content="Only trade in armistice zones" IsChecked="{Binding ArmisticeOnly}"
+              ToolTip.Tip="Buy and sell only where UEX lists the place as an armistice zone. The flight there and back is not covered." />
+    <CheckBox Content="Include illegal goods" IsChecked="{Binding IncludeIllegal}" />
+    <Button Classes="mini" Content="Find trade routes" Command="{Binding FindCommand}"
+            IsEnabled="{Binding !Busy}" Margin="0,4,0,8" />
+    <TextBlock Classes="label" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,8" />
+    <TextBlock Classes="label" FontSize="11" Text="{Binding PlannedFor}" TextWrapping="Wrap" Margin="0,0,0,8"
+               IsVisible="{Binding PlannedFor, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <TextBlock Classes="scvalue" Text="{Binding Travel}" TextWrapping="Wrap" Margin="0,0,0,8"
+               IsVisible="{Binding Travel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <ItemsControl ItemsSource="{Binding LeadIn}" ItemTemplate="{StaticResource Trip}" />
+    <TextBlock Text="{Binding LoopTitle}" Foreground="{StaticResource AmberBrush}" FontWeight="SemiBold"
+               TextWrapping="Wrap" Margin="0,4,0,6"
+               IsVisible="{Binding LoopTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <ItemsControl ItemsSource="{Binding Loop}" ItemTemplate="{StaticResource Trip}" />
+    <TextBlock Classes="label" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap"
+               Text="Data: UEX Corp, reported by players. Goods last reported sold out are skipped, but stock can run out before you arrive and may not refill between laps." />
+  </StackPanel>
+</UserControl>

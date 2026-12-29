@@ -40,7 +40,6 @@ public sealed class DashboardUiTests(HeadlessUi ui)
             foreach (var control in Panel(window).Shown<Control>().Where(IsOperated))
             {
                 AssertInWidth(control, window);
-                if (control is TextBox && Card(control)?.Id == "sc.trade") continue; // its boxes have no names yet
                 Assert.True(control.SpokenName().Count(char.IsLetter) > 1, $"{Card(control)?.Id}: {control} is read out as \"{control.SpokenName()}\"");
             }
         }

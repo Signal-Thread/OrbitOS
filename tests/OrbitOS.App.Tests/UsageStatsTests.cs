@@ -55,7 +55,7 @@ public class UsageStatsTests
     {
         using var vm = Sample();
 
-        await vm.FindTradeRoutesCommand.ExecuteAsync(null);
+        await vm.TradeRoutes.FindCommand.ExecuteAsync(null);
 
         var m = Assert.Single(_sent);
         Assert.Equal("trade.route", m.Name);
@@ -66,9 +66,9 @@ public class UsageStatsTests
     public async Task A_search_that_does_not_run_is_not_counted()
     {
         using var vm = Sample();
-        vm.TradeCargo = "lots";
+        vm.TradeRoutes.Cargo = "lots";
 
-        await vm.FindTradeRoutesCommand.ExecuteAsync(null);
+        await vm.TradeRoutes.FindCommand.ExecuteAsync(null);
 
         Assert.Empty(_sent);
     }

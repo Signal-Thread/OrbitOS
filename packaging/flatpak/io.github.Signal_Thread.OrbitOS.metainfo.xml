@@ -36,9 +36,18 @@
   <url type="vcs-browser">https://github.com/Signal-Thread/OrbitOS</url>
   <!-- Empty OARS rating = no mature content in any category. -->
   <content_rating type="oars-1.1" />
-  <!-- Newest first. add-release.sh adds an entry; see "Release list" in README.md. Versions up to 1.4 were
+  <!-- Newest first. release.yml adds what is missing here to the bundle; see "Release list" in README.md. Versions up to 1.4 were
        released from the EDNexus repository. -->
   <releases>
+    <release version="1.7.0" date="2026-12-28">
+      <url type="details">https://github.com/Signal-Thread/OrbitOS/releases/tag/v1.7.0</url>
+      <description>
+        <ul>
+          <li>Callouts can use the Phonon voices, which run offline on your computer. They are a download of about 84 MB that you start in Settings.</li>
+          <li>Settings is split into tabs.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.6.0" date="2026-12-27">
       <url type="details">https://github.com/Signal-Thread/OrbitOS/releases/tag/v1.6.0</url>
       <description>

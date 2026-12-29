@@ -84,7 +84,7 @@ internal sealed class SettingsCoordinator(OrbitOSSettings live, Func<OrbitOSSett
         bool Changed<T>(Func<SettingsDraft, T> part) => !EqualityComparer<T>.Default.Equals(part(from), part(to));
 
         if (Changed(d => (d.CrashReportingEnabled, d.UsageStatsEnabled))) effects.ReportingChanged();
-        if (Changed(d => (d.DiscordEnabled, d.DiscordShowLocation, d.DiscordShowHandle))) effects.DiscordChanged();
+        if (Changed(d => (d.DiscordEnabled, d.DiscordLocationDetail, d.DiscordShowHandle))) effects.DiscordChanged();
         if (Changed(d => (d.VoiceEnabled, d.VoiceEngine, d.VoiceName, d.PhononVoice, d.VoiceVolume))) effects.VoiceChanged();
         if (Changed(d => (d.OverlayEnabled, d.OverlayOnlyWhenGameFocused, d.OverlayAlwaysVisible, d.OverlayShowSeconds, d.OverlayBackgroundOpacity)))
             effects.OverlayChanged();

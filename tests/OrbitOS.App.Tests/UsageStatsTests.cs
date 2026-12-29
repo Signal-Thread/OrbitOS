@@ -105,4 +105,30 @@ public class UsageStatsTests
         Assert.Contains("telemetry", ConsentPrompts.UsageStats.NeverSent);
         Assert.Contains("Game.log", ConsentPrompts.UsageStats.NeverSent);
     }
+
+    /// <summary>The ship class that is looked up can come from telemetry, so the prompt may not rule telemetry out.</summary>
+    [Fact]
+    public void The_lookups_prompt_does_not_say_that_nothing_from_telemetry_is_sent()
+    {
+        Assert.Contains("ship's class name", ConsentPrompts.CommunityData.Sent);
+        Assert.DoesNotContain("Your telemetry", ConsentPrompts.CommunityData.NeverSent);
+        Assert.Contains("Anything else from your telemetry or Game.log", ConsentPrompts.CommunityData.NeverSent);
+    }
+
+    /// <summary>What the player picked is not sent, only whether any place is shown.</summary>
+    [Theory]
+    [InlineData(DiscordLocationDetail.Off, false)]
+    [InlineData(DiscordLocationDetail.StarSystem, true)]
+    [InlineData(DiscordLocationDetail.Planet, true)]
+    [InlineData(DiscordLocationDetail.ExactPlace, true)]
+    public void The_Discord_location_is_reported_as_on_or_off(DiscordLocationDetail detail, bool on)
+    {
+        var settings = new OrbitOSSettings();
+        settings.Discord.LocationDetail = detail;
+
+        var features = FeatureStates.Capture(settings);
+
+        Assert.Equal(on, features["discord_show_location"]);
+        Assert.Equal(["discord_presence", "discord_show_handle", "discord_show_location"], features.Keys.Where(k => k.StartsWith("discord", StringComparison.Ordinal)));
+    }
 }

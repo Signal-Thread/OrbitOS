@@ -157,13 +157,14 @@ public sealed class EdNexusSettingsImporter : ISettingsImporter
 
     /// <summary>
     /// EDNexus showed Star Citizen on Discord only while both its Discord switch and the Star Citizen opt-in were
-    /// on; OrbitOS has one switch, on only when both were. The privacy toggles were shared with Elite.
+    /// on; OrbitOS has one switch, on only when both were. The privacy toggles were shared with Elite and started on, so
+    /// they are taken over only with the presence itself, as in an older OrbitOS file (<see cref="OrbitOSDiscordSettings"/>).
     /// </summary>
     private static void ApplyDiscord(LegacyDiscord discord, bool starCitizenPresence, OrbitOSSettings target)
     {
         target.Discord.Enabled = discord.Enabled && starCitizenPresence;
-        target.Discord.ShowLocation = discord.ShowSystem;
-        target.Discord.ShowHandle = discord.ShowCommander;
+        target.Discord.LocationDetail = target.Discord.Enabled && discord.ShowSystem ? DiscordLocationDetail.ExactPlace : DiscordLocationDetail.Off;
+        target.Discord.ShowHandle = target.Discord.Enabled && discord.ShowCommander;
         if (Blank(discord.ApplicationId) is { } id && id != EdNexusDefaultDiscordApplicationId)
             target.Discord.ApplicationId = id;
     }

@@ -323,9 +323,18 @@
               <CheckBox x:Name="DiscordToggle" Content="Show Star Citizen activity on Discord (off by default)"
                         IsCheckedChanged="OnDiscordToggleChanged" />
               <TextBlock Classes="hint"
-                         Text="Discord is sent the ship you are in, whether you are flying, landed, on foot or in quantum, the session start time and how many are in your party; never your aUEC balance. OrbitOS hands this to the Discord app on this PC, which shares it like any other game status. Hidden while developer mode is on." />
-              <CheckBox x:Name="DiscordLocationToggle" Content="Include location, jurisdiction and quantum destination" />
-              <CheckBox x:Name="DiscordHandleToggle" Content="Include your RSI handle (as a profile link) and your vehicle's name" />
+                         Text="Discord is sent the ship you are in, whether you are flying, docked, landed, on foot, in quantum or in the menu, the session start time and how many are in your party; never your aUEC balance. OrbitOS hands this to the Discord app on this PC, which shares it like any other game status. Hidden while developer mode is on." />
+              <TextBlock x:Name="DiscordLocationLabel" Text="Location detail" Foreground="{StaticResource Ink}" FontSize="12" />
+              <!-- In the order of DiscordLocationDetail: the index is the value. -->
+              <ComboBox x:Name="DiscordLocationBox" HorizontalAlignment="Stretch" AutomationProperties.LabeledBy="{Binding #DiscordLocationLabel}">
+                <ComboBoxItem Content="Off (default): Docked, Flying around" />
+                <ComboBoxItem Content="Star system: Docked in Nyx, Flying around in Pyro" />
+                <ComboBoxItem Content="Planet: Docked at Delamar, Flying around Pyro V" />
+                <ComboBoxItem Content="Exact place: Docked in Levski" />
+              </ComboBox>
+              <TextBlock Classes="hint"
+                         Text="Never more exact than you choose; less when the game names no such place. The jurisdiction and quantum destination are shown only at Exact place." />
+              <CheckBox x:Name="DiscordHandleToggle" Content="Include your RSI handle (as a profile link) and your vehicle's name (off by default)" />
             </StackPanel>
           </Border>
         </StackPanel>

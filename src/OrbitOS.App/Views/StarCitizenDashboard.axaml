@@ -962,6 +962,33 @@
                 </DataTemplate>
                 <DataTemplate DataType="vm:ScBlueprintsCard">
                   <StackPanel DataContext="{Binding Sc.Blueprints}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8"
+                          IsVisible="{Binding ReaderStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <TextBlock Classes="label" Text="{Binding ReaderStatus, StringFormat='● {0}'}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Classes="mini" Content="Turn off" VerticalAlignment="Center" Click="OnTurnOffFabricatorReader"
+                              AutomationProperties.Name="Stop watching the screen for the fabricator" />
+                    </Grid>
+                    <StackPanel IsVisible="{Binding HasSeen}" Margin="0,0,0,12">
+                      <TextBlock Classes="label" Text="SEEN AT THE FABRICATOR. DO YOU HAVE THESE?" FontSize="11" LetterSpacing="1" TextWrapping="Wrap" />
+                      <ItemsControl x:Name="BlueprintsSeen" ItemsSource="{Binding Seen}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="0,3,0,3">
+                              <TextBlock Classes="scvalue" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                              <Button Grid.Column="1" Classes="mini" Content="Add" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{Binding StringFormat='Add {0}'}"
+                                      Command="{Binding #BlueprintsSeen.((vm:ScBlueprintsViewModel)DataContext).AddOwnedCommand}" CommandParameter="{Binding}" />
+                              <Button Grid.Column="2" Classes="mini" Content="No" VerticalAlignment="Center" ToolTip.Tip="You don't have it. It won't ask again until OrbitOS restarts."
+                                      AutomationProperties.Name="{Binding StringFormat='I do not have {0}'}"
+                                      Command="{Binding #BlueprintsSeen.((vm:ScBlueprintsViewModel)DataContext).DismissSeenCommand}" CommandParameter="{Binding}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Button Classes="mini" Content="Add all" Command="{Binding AddAllSeenCommand}" Margin="0,4,0,0" />
+                      <TextBlock Classes="label" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
+                                 Text="The fabricator also lists blueprints you don't have, unless Hide Not Owned is ticked there." />
+                    </StackPanel>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                       <TextBox Classes="field" Text="{Binding Query}" PlaceholderText="Blueprint, e.g. Parallax" VerticalAlignment="Center"
                                AutomationProperties.Name="Blueprint to search for">
@@ -1000,7 +1027,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:ScWantedBlueprint">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                              <CheckBox IsChecked="{Binding Have}" ToolTip.Tip="You have it. Ticked by itself when the game reports the blueprint while OrbitOS runs.">
+                              <CheckBox IsChecked="{Binding Have}" ToolTip.Tip="You have it. Ticked by itself when Game.log says you received it.">
                                 <StackPanel>
                                   <TextBlock Classes="scvalue" Text="{Binding Name}" />
                                   <TextBlock Classes="label" FontSize="11" Text="{Binding Note}" TextWrapping="Wrap"
@@ -1041,6 +1068,42 @@
                     </ItemsControl>
                     <CheckBox Content="Show every contract" IsChecked="{Binding ShowAll}" IsVisible="{Binding HasMore}" Margin="0,8,0,0" />
                     <TextBlock Classes="label" FontSize="11" Margin="0,8,0,0" Text="Data: api.star-citizen.wiki" />
+                    <ToggleButton Classes="mini" Content="{Binding OwnedTitle}" IsChecked="{Binding IsOwnedOpen}" Margin="0,12,0,0"
+                                  ToolTip.Tip="Show or hide the blueprints you have" />
+                    <StackPanel IsVisible="{Binding IsOwnedOpen}" Margin="0,8,0,0">
+                      <TextBox Classes="field" Text="{Binding OwnedQuery}" PlaceholderText="Find one, or add one you have"
+                               AutomationProperties.Name="Find or add a blueprint you have" />
+                      <ItemsControl x:Name="BlueprintOffers" ItemsSource="{Binding Offers}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,3,0,3">
+                              <TextBlock Classes="scvalue" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                              <Button Grid.Column="1" Classes="mini" Content="I have it" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{Binding StringFormat='I have {0}'}"
+                                      Command="{Binding #BlueprintOffers.((vm:ScBlueprintsViewModel)DataContext).AddOwnedCommand}" CommandParameter="{Binding}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <ScrollViewer MaxHeight="260">
+                        <ItemsControl x:Name="BlueprintsOwned" ItemsSource="{Binding Owned}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,3,12,3">
+                                <TextBlock Classes="scvalue" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Classes="mini" Content="✕" VerticalAlignment="Center" ToolTip.Tip="Remove"
+                                        AutomationProperties.Name="{Binding StringFormat='Remove {0} from the owned blueprints'}"
+                                        Command="{Binding #BlueprintsOwned.((vm:ScBlueprintsViewModel)DataContext).RemoveOwnedCommand}" CommandParameter="{Binding}" />
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ScrollViewer>
+                      <TextBlock Classes="label" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"
+                                 Text="Filled from Game.log and the logs the game saved. Add older ones here. The list stays on this PC." />
+                    </StackPanel>
+                    <Button Classes="mini" Content="Detect them at the fabricator…" IsVisible="{Binding CanTurnOnReader}" Margin="0,6,0,0"
+                            Click="OnTurnOnFabricatorReader" ToolTip.Tip="Needs to watch your screen. Explains how before it starts." />
                   </StackPanel>
                 </DataTemplate>
                 <DataTemplate DataType="vm:ScHealthCard">

@@ -62,6 +62,23 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Sentry" Version="7.1.0" />
+    <!-- Reads the fabricator's screen (opt-in). Its build step copies the models to the wrong places for a runtime build, so
+         that is done below; its Skia package for Linux clashes with Avalonia's. -->
+    <PackageReference Include="RapidOcrNet" Version="4.2.0" GeneratePathProperty="true" ExcludeAssets="build" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.1" ExcludeAssets="all" />
+  </ItemGroup>
+
+  <!-- The fabricator reader is for Windows only: a Linux package leaves its 40 MB out. -->
+  <PropertyGroup>
+    <ShipTextRecognition Condition="!$(RuntimeIdentifier.StartsWith('linux'))">true</ShipTextRecognition>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ShipTextRecognition)' == 'true'">
+    <None Include="$(PkgRapidOcrNet)\models\v5\*" Link="models\v5\%(Filename)%(Extension)" Visible="false"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\blueprint-names.txt" LogicalName="OrbitOS.App.blueprint-names.txt" />
   </ItemGroup>
 
   <!-- As in EDNexus.App: Skia/HarfBuzz native debug symbols (100 MB) are never read at runtime. -->
@@ -69,6 +86,12 @@
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
                              Condition="'%(Extension)' == '.pdb' AND ('%(Filename)' == 'libSkiaSharp' OR '%(Filename)' == 'libHarfBuzzSharp')" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="DropTextRecognitionFromLinuxPublish" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(ShipTextRecognition)' != 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('libonnxruntime'))" />
     </ItemGroup>
   </Target>
 

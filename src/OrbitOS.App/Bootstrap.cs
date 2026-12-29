@@ -115,7 +115,7 @@ public sealed class Bootstrap
 
     /// <summary>Persist the Star Citizen page of Settings.</summary>
     public void ApplyGameSettings(bool readPassphraseFromGame, string? pastedPassphrase, bool communityData, bool shieldAdvice,
-        bool gameActions, bool saveReplayOnDeath, bool saveReplayOnShipKill, bool saveReplayOnCrimeStat, bool speakAlerts,
+        bool gameActions, bool saveReplayOnDeath, bool saveReplayOnShipKill, bool saveReplayOnCrimeStat, bool watchFabricatorScreen, bool speakAlerts,
         IEnumerable<string> tabFollowOff, int tabFollowDelaySeconds)
     {
         var s = Settings;
@@ -129,6 +129,7 @@ public sealed class Bootstrap
         s.SaveReplayOnShipKill = saveReplayOnShipKill;
         s.SaveReplayOnCrimeStat = saveReplayOnCrimeStat;
         if (!saveReplayOnDeath && !saveReplayOnShipKill && !saveReplayOnCrimeStat) UserPrompts.Clear(ReplaySaver.Area);
+        s.WatchFabricatorScreen = watchFabricatorScreen;
         s.SpeakAlerts = speakAlerts;
         s.TabFollowOff = tabFollowOff.Distinct(StringComparer.Ordinal).ToList();
         s.TabFollowDelaySeconds = Math.Clamp(tabFollowDelaySeconds, 0, 120);

@@ -29,6 +29,9 @@
       <Setter Property="FontSize" Value="14" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <Style Selector="TextBlock.label.here">
+      <Setter Property="Foreground" Value="{StaticResource AmberBrush}" />
+    </Style>
     <!-- Ship view (#380): warning panel lamps and IFCS switch chips. -->
     <Style Selector="TextBlock.scvalue.warn">
       <Setter Property="Foreground" Value="{StaticResource Warning}" />
@@ -543,6 +546,7 @@
                                 <DataTemplate x:DataType="vm:ScBlueprintMissionRow">
                                   <StackPanel Margin="0,5,0,0">
                                     <TextBlock Classes="scvalue" Text="{Binding Title}" />
+                                    <TextBlock Classes="label" Classes.here="{Binding Here}" Text="{Binding Offered}" TextWrapping="Wrap" />
                                     <TextBlock Classes="label" Text="{Binding Detail}" TextWrapping="Wrap"
                                                IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     <TextBlock Text="{Binding Rewards}" Foreground="{StaticResource Good}" FontSize="12" TextWrapping="Wrap" />

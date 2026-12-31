@@ -79,6 +79,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\blueprint-names.txt" LogicalName="OrbitOS.App.blueprint-names.txt" />
+    <EmbeddedResource Include="Assets\mission-areas.json" LogicalName="OrbitOS.App.mission-areas.json" />
   </ItemGroup>
 
   <!-- As in EDNexus.App: Skia/HarfBuzz native debug symbols (100 MB) are never read at runtime. -->

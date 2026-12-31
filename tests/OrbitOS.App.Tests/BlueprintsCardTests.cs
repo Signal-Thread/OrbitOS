@@ -25,6 +25,8 @@ public sealed class BlueprintsCardTests
         Mission("Mystery", null, "Pyro", null, null, "Helmet"),
     ];
 
+    private static readonly MissionAreas Areas = MissionAreas.Parse(MissionAreasTests.Json);
+
     private sealed class Rig
     {
         public List<string> Asked { get; } = [];
@@ -44,7 +46,7 @@ public sealed class BlueprintsCardTests
                     Asked.Add(name);
                     return Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(Down ? null : World.Where(m => m.Blueprints.Contains(name)).ToList());
                 },
-                new OnlineLookups(() => Blocked), s => Saved = s, new BlueprintCatalog(["Arms", "Helmet", "Rifle", "Rifle Battery"])) { Clock = () => T0 };
+                new OnlineLookups(() => Blocked), s => Saved = s, new BlueprintCatalog(["Arms", "Helmet", "Rifle", "Rifle Battery"]), Areas) { Clock = () => T0 };
             Vm.Load(wanted, Owned);
         }
 
@@ -65,10 +67,10 @@ public sealed class BlueprintsCardTests
 
         Assert.Equal(["Foxwell", "Bit Zeros"], rig.Vm.Givers.Select(g => g.Giver));
         Assert.Equal(
-            [new("Easy", "Stanton · open to Rank 0 · about 10 min", "Can give: Arms, Rifle"), new("Hard", "Stanton · needs Rank 750 · about 20 min", "Can give: Arms, Rifle")],
+            [new("Easy", "Offered in: Stanton", false, "open to Rank 0 · about 10 min", "Can give: Arms, Rifle"), new("Hard", "Offered in: Stanton", false, "needs Rank 750 · about 20 min", "Can give: Arms, Rifle")],
             rig.Vm.Givers[0].Missions);
         // One title in two star systems is one row, with the easier standing.
-        Assert.Equal(new ScBlueprintMissionRow("Data", "Nyx, Stanton · open to Rank 0 · about 11–12 min", "Can give: Arms"), Assert.Single(rig.Vm.Givers[1].Missions));
+        Assert.Equal(new ScBlueprintMissionRow("Data", "Offered in: Nyx, Stanton", false, "open to Rank 0 · about 11–12 min", "Can give: Arms"), Assert.Single(rig.Vm.Givers[1].Missions));
         Assert.Equal(["Arms", "Rifle"], rig.Saved.Select(w => w.Name));
         Assert.Equal(["Arms", "Rifle"], rig.Asked);
         Assert.Equal("", rig.Vm.Status);
@@ -81,7 +83,71 @@ public sealed class BlueprintsCardTests
         await rig.Choose("Helmet");
         var giver = Assert.Single(rig.Vm.Givers);
         Assert.Equal("Giver not known", giver.Giver);
-        Assert.Equal(new ScBlueprintMissionRow("Mystery", "Pyro", "Can give: Helmet"), Assert.Single(giver.Missions));
+        Assert.Equal(new ScBlueprintMissionRow("Mystery", "Offered in: Pyro", false, "", "Can give: Helmet"), Assert.Single(giver.Missions));
+    }
+
+    private static ScBlueprintsViewModel Card(params ScBlueprintMission[] missions)
+    {
+        var vm = new ScBlueprintsViewModel((_, _) => Task.FromResult<IReadOnlyList<ScBlueprint>?>([]),
+            (name, _) => Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(missions.Where(m => m.Blueprints.Contains(name)).ToList()),
+            new OnlineLookups(() => null), _ => { }, new BlueprintCatalog([]), Areas);
+        vm.Load(missions.SelectMany(m => m.Blueprints).Distinct().Select(b => new WantedBlueprint { Name = b }), new OwnedBlueprints([], () => { }));
+        return vm;
+    }
+
+    [Fact]
+    public async Task Missions_offered_where_the_player_is_come_first()
+    {
+        var vm = Card(
+            Mission("Best", "Foxwell", "Stanton", 0, 5, "Arms", "Rifle") with { Id = "stanton" },
+            Mission("Easy", "Headhunters", "Pyro", 0, 5, "Arms") with { Id = "monox" },
+            Mission("Hard", "Headhunters", "Pyro", 750, 5, "Arms") with { Id = "bloom" });
+        await vm.LoadMissionsAsync();
+        Assert.Equal(["Foxwell", "Headhunters"], vm.Givers.Select(g => g.Giver));
+
+        vm.Follow(["Pyro", "Bloom"]);
+        Assert.Equal(["Headhunters", "Foxwell"], vm.Givers.Select(g => g.Giver));
+        Assert.Equal([("Hard", true, "Offered here: Bloom, Rat's Nest (Pyro)"), ("Easy", false, "Offered near: Pyro I, Monox (Pyro)")],
+            vm.Givers[0].Missions.Select(m => (m.Title, m.Here, m.Offered)));
+
+        vm.Follow([]);
+        Assert.Equal(["Foxwell", "Headhunters"], vm.Givers.Select(g => g.Giver));
+    }
+
+    [Fact]
+    public async Task What_a_contract_is_like_here_is_not_mixed_with_elsewhere()
+    {
+        var vm = Card(
+            Mission("Hit", "Headhunters", "Pyro", 0, 5, "Arms") with { Id = "monox" },
+            Mission("Hit", "Headhunters", "Pyro", 750, 9, "Arms") with { Id = "bloom" });
+        await vm.LoadMissionsAsync();
+        Assert.Equal("Offered in: all of Pyro", Assert.Single(vm.Givers[0].Missions).Offered);
+
+        vm.Follow(["Pyro", "Bloom"]);
+        Assert.Equal([(true, "needs Rank 750 · about 9 min"), (false, "open to Rank 0 · about 5 min")], vm.Givers[0].Missions.Select(m => (m.Here, m.Detail)));
+    }
+
+    [Fact]
+    public async Task One_title_that_gives_other_blueprints_elsewhere_is_two_rows()
+    {
+        var vm = Card(
+            Mission("Hit", "Headhunters", "Pyro", 0, 5, "Arms") with { Id = "monox" },
+            Mission("Hit", "Headhunters", "Pyro", 0, 5, "Rifle") with { Id = "bloom" });
+        await vm.LoadMissionsAsync();
+        Assert.Equal([("Offered near: Pyro I, Monox (Pyro)", "Can give: Arms"), ("Offered near: Bloom, Rat's Nest (Pyro)", "Can give: Rifle")],
+            vm.Givers[0].Missions.Select(m => (m.Offered, m.Rewards)));
+    }
+
+    [Fact]
+    public async Task Moving_sends_nothing_and_leaves_an_unchanged_list_alone()
+    {
+        var rig = new Rig(new WantedBlueprint { Name = "Arms" });
+        await rig.Vm.LoadMissionsAsync();
+        var before = rig.Vm.Givers.ToList();
+        rig.Vm.Follow(["Pyro", "Bloom"]);
+        Assert.Equal(["Arms"], rig.Asked);
+        Assert.Equal(before.Count, rig.Vm.Givers.Count);
+        Assert.All(before.Zip(rig.Vm.Givers), p => Assert.Same(p.First, p.Second));
     }
 
     [Fact]
@@ -149,7 +215,7 @@ public sealed class BlueprintsCardTests
     {
         var found = Enumerable.Range(0, ScWikiClient.MaxBlueprints).Select(i => new ScBlueprint("" + i, "B" + i, null, 1, false)).ToList();
         var vm = new ScBlueprintsViewModel((_, _) => Task.FromResult<IReadOnlyList<ScBlueprint>?>(found), (_, _) => Task.FromResult<IReadOnlyList<ScBlueprintMission>?>([]),
-            new OnlineLookups(() => null), _ => { }, new BlueprintCatalog([])) { Query = "arms" };
+            new OnlineLookups(() => null), _ => { }, new BlueprintCatalog([]), Areas) { Query = "arms" };
         await vm.SearchCommand.ExecuteAsync(null);
         Assert.StartsWith("Only the first 50 matches", vm.SearchStatus);
     }
@@ -159,7 +225,7 @@ public sealed class BlueprintsCardTests
     {
         var many = Enumerable.Range(0, 8).Select(i => Mission("M" + i, "Foxwell", "Stanton", i, 5, "Arms")).ToList();
         var vm = new ScBlueprintsViewModel((_, _) => Task.FromResult<IReadOnlyList<ScBlueprint>?>([]), (_, _) => Task.FromResult<IReadOnlyList<ScBlueprintMission>?>(many),
-            new OnlineLookups(() => null), _ => { }, new BlueprintCatalog([]));
+            new OnlineLookups(() => null), _ => { }, new BlueprintCatalog([]), Areas);
         vm.Load([new WantedBlueprint { Name = "Arms" }], new OwnedBlueprints([], () => { }));
         await vm.LoadMissionsAsync();
         Assert.True(vm.HasMore);
@@ -184,6 +250,22 @@ public sealed class BlueprintsCardTests
         saves = 0;
         vm.ApplyLogEvent(new BlueprintReceived(T0, "Something else"));
         Assert.Equal(0, saves);
+    }
+
+    [Fact]
+    public void The_players_location_reaches_the_card()
+    {
+        using var vm = new StarCitizenViewModel(() => new OrbitOSSettings(), () => true);
+        vm.Start();
+        vm.Refresh();   // the cards follow the location from the first tick on
+        for (var i = 0; i < 1000 && !vm.Location.Contains("P3"); i++)
+        {
+            vm.ShuffleCommand.Execute(null);
+            vm.Refresh();
+        }
+        var first = vm.Blueprints.Givers[0];
+        Assert.Equal("Headhunters", first.Giver);
+        Assert.Equal([(true, "Can give: Dominance-1 Scattergun"), (false, "Can give: Strife Mass Driver Cannon")], first.Missions.Select(m => (m.Here, m.Rewards)));
     }
 
     [Fact]

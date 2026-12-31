@@ -241,6 +241,7 @@ public sealed class ScSampleFeed
             Pressure = eva ? 0 : (float)Math.Round(0.6 + _rng.NextDouble() * 0.5, 2),
             IntoxicationLevel = _rng.Next(8) == 0 ? _rng.Next(1, 4) : 0,
         };
+        var system = location.Contains("Pyro", StringComparison.Ordinal) || location.StartsWith("RR_P", StringComparison.Ordinal) ? "Pyro" : "Stanton";
         var state = new ActorState
         {
             Locomotion = seated ? ActorLocomotionState.Seated : eva ? ActorLocomotionState.Eva : ActorLocomotionState.OnFoot,
@@ -251,7 +252,7 @@ public sealed class ScSampleFeed
             {
                 Hierarchy =
                 {
-                    new LocationName { Id = location.Contains("Pyro", StringComparison.Ordinal) ? "Pyro" : "Stanton", DisplayName = location.Contains("Pyro", StringComparison.Ordinal) ? "Pyro" : "Stanton" },
+                    new LocationName { Id = system, DisplayName = system },
                     new LocationName { Id = location, DisplayName = ScNames.Location(location) },
                 },
                 ArmisticeZone = armistice,

@@ -81,7 +81,7 @@ public sealed partial class ScWikiClient
         return new ScBlueprintMission(Placeholder().Replace(title, "…"), giver, Strings(m.Prop("star_systems"), e => e),
             m.Path("min_standing", "name").Str(), m.Path("min_standing", "min_reputation").Int(),
             m.Prop("time_to_complete_minutes").Num() is > 0 and var minutes ? minutes : null, m.Prop("illegal").Flag(),
-            Strings(m.Prop("blueprints"), e => e?.Prop("name")));
+            Strings(m.Prop("blueprints"), e => e?.Prop("name"))) { Id = m.Prop("uuid").Str() ?? "" };
     }
 
     private static List<string> Strings(JsonElement? array, Func<JsonElement?, JsonElement?> pick)

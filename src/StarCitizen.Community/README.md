@@ -35,6 +35,9 @@ and `app/Http/Resources/Game/Vehicle/VehicleResource.php`, read December 2026):
 - `GET /api/missions?filter[blueprint_name]=...&page[size]=200`: exact match on the crafted item's name. In a mission's
   `blueprints[]`, `uuid` is the item's, not the blueprint's, so blueprints are matched by name. The Wiki also gives a
   `chance` per blueprint, but it is 1 for every item of a pool of several, so it is not read.
+- `GET /api/missions/{uuid}`: `starmap_locations[]` with purpose `availability` has the places a mission is offered in, which
+  the list route lacks. This client doesn't ask for it (one blueprint can have close to 200 missions): OrbitOS ships the
+  places, collected by `tools/update-mission-areas.py`.
 - `GET /api/blueprints/{uuid}`: materials from `aspects.aspects[]`. Slots with the same `selection_group` are a choice
   (`required_count` of `option_count`); the plain `ingredients[]` list doesn't say so.
 - `GET /api/commodities/{uuid or slug}`: `locations[]`, only on the unrefined commodity (a bulk material's `web_url` has the ore's

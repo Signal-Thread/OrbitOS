@@ -52,6 +52,7 @@ public class ScWikiBlueprintTests
         Assert.Equal(2, handler.Requests.Count);
         var one = missions![0];
         Assert.Equal(("Bit Zeros", "Jr. Contractor", 350, 12.4, false), (one.Giver, one.MinStanding, one.MinReputation, one.Minutes, one.Illegal));
+        Assert.Equal("m", one.Id);
         Assert.Equal(["Nyx"], one.StarSystems);
         Assert.Equal(["Aves Arms", "Other"], one.Blueprints);
     }

@@ -15,9 +15,11 @@ public sealed record ScBlueprintHit(string Name, string Detail);
 
 /// <summary>A contract to run.</summary>
 /// <param name="Title">Its title in the game.</param>
-/// <param name="Detail">Star systems, the standing it needs and how long it takes.</param>
+/// <param name="Offered">Where it is offered.</param>
+/// <param name="Here">It is offered where the player is.</param>
+/// <param name="Detail">The standing it needs and how long it takes.</param>
 /// <param name="Rewards">Which of the chosen blueprints it can give.</param>
-public sealed record ScBlueprintMissionRow(string Title, string Detail, string Rewards);
+public sealed record ScBlueprintMissionRow(string Title, string Offered, bool Here, string Detail, string Rewards);
 
 /// <summary>Everything one giver offers for the chosen blueprints.</summary>
 public sealed record ScBlueprintGiver(string Giver, IReadOnlyList<ScBlueprintMissionRow> Missions);
@@ -40,7 +42,7 @@ public sealed partial class ScWantedBlueprint(string name, bool have, Action<ScW
 /// <summary>
 /// The Blueprints card: search for blueprints, choose some, and see which contracts reward them and who offers those.
 /// What the player searches for and chooses is sent to the Star Citizen Wiki; what the game reports never is. A blueprint
-/// that Game.log says was received is only ticked off here.
+/// that Game.log says was received is only ticked off here, and where the player is only sorts the contracts.
 /// </summary>
 public sealed partial class ScBlueprintsViewModel : ObservableObject
 {
@@ -53,6 +55,8 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
     private readonly LookupScope _searchLookup, _missionLookup;
     private readonly Action<IReadOnlyList<WantedBlueprint>> _save;
     private readonly BlueprintCatalog _catalog;
+    private readonly MissionAreas _areas;
+    private IReadOnlyList<string> _location = [];
     private readonly HashSet<string> _dismissed = new(StringComparer.OrdinalIgnoreCase);
     private OwnedBlueprints _owned = new([], () => { });
     private bool _syncing;
@@ -65,11 +69,12 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
     /// <param name="lookups">Whether the player allows a lookup.</param>
     /// <param name="save">Keeps the choice after the player, or Game.log, changed it.</param>
     /// <param name="catalog">All blueprint names, to add one by hand.</param>
+    /// <param name="areas">Where missions are offered.</param>
     public ScBlueprintsViewModel(Func<string, CancellationToken, Task<IReadOnlyList<ScBlueprint>?>> search,
         Func<string, CancellationToken, Task<IReadOnlyList<ScBlueprintMission>?>> missionsFor, OnlineLookups lookups,
-        Action<IReadOnlyList<WantedBlueprint>> save, BlueprintCatalog catalog)
+        Action<IReadOnlyList<WantedBlueprint>> save, BlueprintCatalog catalog, MissionAreas areas)
     {
-        (_search, _missionsFor, _lookups, _save, _catalog) = (search, missionsFor, lookups, save, catalog);
+        (_search, _missionsFor, _lookups, _save, _catalog, _areas) = (search, missionsFor, lookups, save, catalog, areas);
         (_searchLookup, _missionLookup) = (lookups.Scope(), lookups.Scope());
     }
 
@@ -91,7 +96,7 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
     /// <summary>The chosen blueprints.</summary>
     public ObservableCollection<ScWantedBlueprint> Wanted { get; } = new();
 
-    /// <summary>Contracts to run, by who offers them; the giver that covers most of the chosen blueprints first.</summary>
+    /// <summary>Contracts to run, by who offers them; those with one where the player is first, then those that cover most of the chosen blueprints.</summary>
     public ObservableCollection<ScBlueprintGiver> Givers { get; } = new();
 
     /// <summary>One line for the collapsed card.</summary>
@@ -99,6 +104,15 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
         : $"{Wanted.Count(w => w.Have)} of {Wanted.Count} received";
 
     partial void OnShowAllChanged(bool value) => Show();
+
+    /// <summary>The player is here now: list what is offered here first. Sends nothing.</summary>
+    /// <param name="location">Outermost first, or empty when not known.</param>
+    internal void Follow(IReadOnlyList<string> location)
+    {
+        if (_location.SequenceEqual(location)) return;
+        _location = location;
+        Show();
+    }
 
     /// <summary>Show this choice instead of the current one, forgetting searches and any lookup still running.</summary>
     /// <param name="wanted">The chosen blueprints.</param>
@@ -261,8 +275,13 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
         var notLoaded = Wanted.Any(w => !_missions.ContainsKey(w.Name));
         var all = Group(open.SelectMany(n => _missions.GetValueOrDefault(n) ?? []), open);
         HasMore = all.Any(g => g.Missions.Count > ShortList);
-        Givers.Clear();
-        foreach (var g in all) Givers.Add(ShowAll ? g : g with { Missions = g.Missions.Take(ShortList).ToList() });
+        var shown = all.Select(g => ShowAll ? g : g with { Missions = g.Missions.Take(ShortList).ToList() }).ToList();
+        // Moving about often changes nothing, and then the list should not be built again under the player's eyes.
+        if (!shown.Select(g => g.Giver).SequenceEqual(Givers.Select(g => g.Giver)) || !shown.SelectMany(g => g.Missions).SequenceEqual(Givers.SelectMany(g => g.Missions)))
+        {
+            Givers.Clear();
+            foreach (var g in shown) Givers.Add(g);
+        }
 
         NeedsLoad = notLoaded && !_loading;
         Status = Wanted.Count == 0 ? "Search for a blueprint and add it to see which contracts reward it."
@@ -274,33 +293,36 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The contracts by giver. Contracts with the same title and giver are one row: the Wiki lists each variant (star
-    /// system, size) apart, but the player sees one title in the game's contract list.
+    /// The contracts by giver, those offered where the player is first. The Wiki lists each variant (area, size) of a
+    /// contract apart, but the player sees one title in the game's contract list, so variants share a row. Not when they give
+    /// different blueprints, or when only some are offered here: a row must hold for every place it names.
     /// </summary>
-    internal static List<ScBlueprintGiver> Group(IEnumerable<ScBlueprintMission> missions, IReadOnlyList<string> wanted)
+    private List<ScBlueprintGiver> Group(IEnumerable<ScBlueprintMission> missions, IReadOnlyList<string> wanted)
     {
         return missions
-            .GroupBy(m => m.Giver ?? "", StringComparer.OrdinalIgnoreCase)
+            .Select(m => (Mission: m, Here: _areas.IsOfferedAt(m, _location),
+                Gives: string.Join(", ", wanted.Where(w => m.Blueprints.Contains(w, StringComparer.OrdinalIgnoreCase)))))
+            .GroupBy(m => m.Mission.Giver ?? "", StringComparer.OrdinalIgnoreCase)
             .Select(g => (Giver: g.Key.Length > 0 ? g.Key : "Giver not known", Rows: g
-                .GroupBy(m => m.Title, StringComparer.OrdinalIgnoreCase)
-                .Select(t => (Title: t.Key, Variants: t.ToList(),
-                    Gives: wanted.Where(w => t.Any(m => m.Blueprints.Contains(w, StringComparer.OrdinalIgnoreCase))).ToList(),
+                .GroupBy(m => (Title: m.Mission.Title.ToUpperInvariant(), m.Here, m.Gives))
+                .Select(t => (t.First().Mission.Title, t.Key.Here, t.Key.Gives, Variants: t.Select(m => m.Mission).ToList(),
+                    Count: wanted.Count(w => t.First().Mission.Blueprints.Contains(w, StringComparer.OrdinalIgnoreCase)),
                     // A variant without a known standing says nothing about the others.
-                    Easiest: t.OrderBy(m => m.MinReputation ?? int.MaxValue).First()))
-                .OrderByDescending(r => r.Gives.Count).ThenBy(r => r.Easiest.MinReputation ?? int.MaxValue).ThenBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
+                    Easiest: t.Select(m => m.Mission).OrderBy(m => m.MinReputation ?? int.MaxValue).First()))
+                .OrderByDescending(r => r.Here).ThenByDescending(r => r.Count).ThenBy(r => r.Easiest.MinReputation ?? int.MaxValue)
+                .ThenBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
                 .ToList()))
-            .OrderByDescending(g => g.Rows.SelectMany(r => r.Gives).Distinct(StringComparer.OrdinalIgnoreCase).Count())
+            .OrderByDescending(g => g.Rows[0].Here)
+            .ThenByDescending(g => g.Rows.SelectMany(r => r.Variants).SelectMany(m => m.Blueprints).Intersect(wanted, StringComparer.OrdinalIgnoreCase).Count())
             .ThenBy(g => g.Giver, StringComparer.OrdinalIgnoreCase)
             .Select(g => new ScBlueprintGiver(g.Giver, g.Rows.Select(r =>
-                new ScBlueprintMissionRow(r.Title, Detail(r.Variants, r.Easiest), "Can give: " + string.Join(", ", r.Gives))).ToList()))
+                new ScBlueprintMissionRow(r.Title, _areas.Describe(r.Variants, r.Here), r.Here, Detail(r.Variants, r.Easiest), "Can give: " + r.Gives)).ToList()))
             .ToList();
     }
 
     private static string Detail(IReadOnlyList<ScBlueprintMission> variants, ScBlueprintMission easiest)
     {
         var parts = new List<string>();
-        var systems = variants.SelectMany(m => m.StarSystems).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
-        if (systems.Count > 0) parts.Add(string.Join(", ", systems));
         if (easiest.MinStanding is { } standing) parts.Add(easiest.MinReputation is > 0 ? $"needs {standing}" : $"open to {standing}");
         var minutes = variants.Select(m => m.Minutes).OfType<double>().Select(m => (int)Math.Max(1, Math.Round(m))).ToList();
         if (minutes.Count > 0)

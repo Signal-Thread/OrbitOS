@@ -25,8 +25,14 @@ public sealed partial class MissionAreas
     // Star system → its planets, counted from the star.
     private readonly Dictionary<string, List<string>> _planets;
     private readonly Dictionary<string, List<Part>> _missions;
+    // Every place any mission names.
+    private readonly HashSet<string> _known;
 
-    private MissionAreas(Dictionary<string, List<string>> planets, Dictionary<string, List<Part>> missions) => (_planets, _missions) = (planets, missions);
+    private MissionAreas(Dictionary<string, List<string>> planets, Dictionary<string, List<Part>> missions)
+    {
+        (_planets, _missions) = (planets, missions);
+        _known = missions.Values.SelectMany(parts => parts).SelectMany(p => p.All).ToHashSet();
+    }
 
     /// <summary>The list that ships with this version.</summary>
     public static MissionAreas Default => Shipped.Value;
@@ -58,8 +64,10 @@ public sealed partial class MissionAreas
     {
         if (location.Count == 0 || !_missions.TryGetValue(mission.Id, out var parts)) return false;
         var system = Trim(location[0]);
+        // The innermost place that is known decides: a Lagrange point can belong to another area than its planet.
+        var here = location.Skip(1).Reverse().Select(l => Places(system, l)).FirstOrDefault(names => names.Any(_known.Contains)) ?? [];
         return parts.Any(p => p.System.Equals(system, StringComparison.OrdinalIgnoreCase)
-            && (IsWhole(p.System, p.Near) || location.Skip(1).SelectMany(l => Places(system, l)).Any(p.All.Contains)));
+            && (IsWhole(p.System, p.Near) || here.Any(p.All.Contains)));
     }
 
     /// <summary>One line on where these variants of a mission are offered.</summary>
@@ -89,26 +97,35 @@ public sealed partial class MissionAreas
 
     private bool IsWhole(string system, IEnumerable<string> places) => _planets.TryGetValue(system, out var all) && !all.Except(places).Any();
 
-    /// <summary>What a name or code can be called in the list: itself, and the planet or Lagrange point in it.</summary>
-    private IEnumerable<string> Places(string system, string name)
+    /// <summary>What a name or code can be called in the list: itself, and the Lagrange point or else the planet in it.</summary>
+    private List<string> Places(string system, string name)
     {
-        yield return BlueprintCatalog.Plain(name);
+        var names = new List<string> { BlueprintCatalog.Plain(name) };
         name = name.Replace('_', ' ');   // telemetry without a display name gives the code as it is
-        // "RR P3 L1" is a rest stop at "PYR3 L1"; "HUR-L1 Green Glade Station" is at "HUR L1".
+        // "RR P3 L1" and "rs ext pyro3 l1" are at "PYR3 L1"; "HUR-L1 Green Glade Station" and "Stanton1 L1" at "HUR L1".
         if (Lagrange().Match(name) is { Success: true } point)
-            yield return (point.Groups["n"].Success ? "PYR" + point.Groups["n"].Value : point.Groups["p"].Value.ToUpperInvariant()) + "L" + point.Groups["l"].Value;
+        {
+            var body = point.Groups["n"].Success ? "PYR" + point.Groups["n"].Value
+                : point.Groups["s"].Success ? StantonCodes[point.Groups["s"].Value[0] - '1']
+                : point.Groups["p"].Value.ToUpperInvariant();
+            names.Add(body + "L" + point.Groups["l"].Value);
+            return names;   // not at the planet
+        }
+        // "Stanton ArcCorp"
+        if (name.StartsWith(system + " ", StringComparison.OrdinalIgnoreCase)) names.Add(BlueprintCatalog.Plain(name[(system.Length + 1)..]));
         // "RR P3 LEO", "Pyro5a Outpost …", "Stanton4a Shubin …", "RR HUR LEO"
         var number = PlanetNumber().Match(name) is { Success: true } planet ? planet.Groups["n"].Value[0] - '0'
             : LowOrbit().Match(name) is { Success: true } orbit ? Array.IndexOf(StantonCodes, orbit.Groups["p"].Value.ToUpperInvariant()) + 1 : 0;
         if (number > 0 && _planets.TryGetValue(system, out var planets) && number <= planets.Count)
-            yield return BlueprintCatalog.Plain(planets[number - 1]);
+            names.Add(BlueprintCatalog.Plain(planets[number - 1]));
+        return names;
     }
 
     private static readonly string[] StantonCodes = ["HUR", "CRU", "ARC", "MIC"];
 
     private static string Trim(string system) => system.EndsWith(" System", StringComparison.OrdinalIgnoreCase) ? system[..^7] : system;
 
-    [GeneratedRegex(@"\b(?:RR P(?<n>\d)|PYR(?<n>\d)|(?<p>HUR|CRU|ARC|MIC))[- ]L(?<l>\d)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:RR P(?<n>\d)|PYRO?(?<n>\d)|Stanton(?<s>[1-4])|(?<p>HUR|CRU|ARC|MIC))[- ]L(?<l>\d)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Lagrange();
 
     [GeneratedRegex(@"^(?:RR P(?<n>\d) LEO\b|(?:Outpost OLP )?(?:Pyro|Stanton)(?<n>\d))", RegexOptions.IgnoreCase)]

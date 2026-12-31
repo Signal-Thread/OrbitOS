@@ -47,6 +47,8 @@ public sealed class MissionAreasTests
     [InlineData("bloom", false, "Pyro")]
     [InlineData("hurston", true, "Stanton", "HUR-L1 Green Glade Station")]
     [InlineData("bloom", true, "Pyro", "RR_P3_L1")]   // no display name, so the record name
+    [InlineData("bloom", false, "Pyro", "Bloom", "PYR3 L3")]   // the point is in another area than its planet
+    [InlineData("monox", true, "Pyro", "Bloom", "PYR3 L3")]
     [InlineData("stanton", true, "Stanton", "Anywhere")]
     [InlineData("stanton", false, "Pyro", "Bloom")]
     [InlineData("new", false, "Pyro", "Bloom")]
@@ -59,6 +61,11 @@ public sealed class MissionAreasTests
     [InlineData("RR_P3_LEO", "bloom")]
     [InlineData("RR_P3_L1", "bloom")]
     [InlineData("RR_P3_L3", "monox")]
+    [InlineData("rs_ext_pyro3_l1", "bloom")]
+    [InlineData("Pyro3_L3", "monox")]
+    [InlineData("Pyro3_L5", null)]   // a point no mission names is not its planet
+    [InlineData("Stanton1_L1", "hurston")]
+    [InlineData("Stanton_Hurston", "hurston")]
     [InlineData("Pyro2_Outpost_col_m_trdp_indy_001", "monox")]
     [InlineData("Stanton1b_Shubin_1", "hurston")]
     [InlineData("RR_HUR_LEO", "hurston")]

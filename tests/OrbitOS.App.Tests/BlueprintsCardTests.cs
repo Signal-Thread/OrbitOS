@@ -256,6 +256,7 @@ public sealed class BlueprintsCardTests
     {
         using var vm = new StarCitizenViewModel(() => new OrbitOSSettings(), () => true);
         vm.Start();
+        vm.Refresh();   // the cards follow the location from the first tick on
         for (var i = 0; i < 1000 && !vm.Location.Contains("P3"); i++)
         {
             vm.ShuffleCommand.Execute(null);

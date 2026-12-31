@@ -40,6 +40,7 @@ public sealed partial class StarCitizenViewModel
     {
         _tradeLocation = PlaceIn(snap) ?? (_session.Location is { } code ? TradeLocation(code) : []);
         Crafting.Follow(SystemOf(_tradeLocation));
+        Blueprints.Follow(_tradeLocation);
 
         // Out of the ship (at a trade terminal, say) the last ship's hold still counts.
         int? cargo = Specs.Ship is null && !OnSample ? null

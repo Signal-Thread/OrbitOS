@@ -32,7 +32,7 @@ public sealed partial class StarCitizenViewModel
                 _settings().WantedBlueprints = [.. wanted];
                 saveSettings?.Invoke();
             },
-            BlueprintCatalog.Default);
+            BlueprintCatalog.Default, MissionAreas.Default);
         LoadBlueprints();
     }
 

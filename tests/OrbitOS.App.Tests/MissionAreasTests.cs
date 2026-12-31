@@ -46,6 +46,7 @@ public sealed class MissionAreasTests
     [InlineData("bloom", false, "Pyro", "Monox")]
     [InlineData("bloom", false, "Pyro")]
     [InlineData("hurston", true, "Stanton", "HUR-L1 Green Glade Station")]
+    [InlineData("bloom", true, "Pyro", "RR_P3_L1")]   // no display name, so the record name
     [InlineData("stanton", true, "Stanton", "Anywhere")]
     [InlineData("stanton", false, "Pyro", "Bloom")]
     [InlineData("new", false, "Pyro", "Bloom")]

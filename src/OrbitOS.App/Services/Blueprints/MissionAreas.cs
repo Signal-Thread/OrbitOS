@@ -93,6 +93,7 @@ public sealed partial class MissionAreas
     private IEnumerable<string> Places(string system, string name)
     {
         yield return BlueprintCatalog.Plain(name);
+        name = name.Replace('_', ' ');   // telemetry without a display name gives the code as it is
         // "RR P3 L1" is a rest stop at "PYR3 L1"; "HUR-L1 Green Glade Station" is at "HUR L1".
         if (Lagrange().Match(name) is { Success: true } point)
             yield return (point.Groups["n"].Success ? "PYR" + point.Groups["n"].Value : point.Groups["p"].Value.ToUpperInvariant()) + "L" + point.Groups["l"].Value;

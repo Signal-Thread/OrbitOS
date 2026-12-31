@@ -146,6 +146,7 @@ public sealed class BlueprintsCardTests
         var before = rig.Vm.Givers.ToList();
         rig.Vm.Follow(["Pyro", "Bloom"]);
         Assert.Equal(["Arms"], rig.Asked);
+        Assert.Equal(before.Count, rig.Vm.Givers.Count);
         Assert.All(before.Zip(rig.Vm.Givers), p => Assert.Same(p.First, p.Second));
     }
 

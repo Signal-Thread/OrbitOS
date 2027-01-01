@@ -61,11 +61,11 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="Sentry" Version="7.1.0" />
+    <PackageReference Include="Sentry" Version="7.1.1" />
     <!-- Reads the fabricator's screen (opt-in). Its build step copies the models to the wrong places for a runtime build, so
          that is done below; its Skia package for Linux clashes with Avalonia's. -->
     <PackageReference Include="RapidOcrNet" Version="4.2.0" GeneratePathProperty="true" ExcludeAssets="build" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.1" ExcludeAssets="all" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" ExcludeAssets="all" />
   </ItemGroup>
 
   <!-- The fabricator reader is for Windows only: a Linux package leaves its 40 MB out. -->

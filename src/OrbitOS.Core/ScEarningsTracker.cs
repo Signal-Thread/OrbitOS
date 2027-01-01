@@ -1,4 +1,6 @@
-namespace SignalThread.Orbit.GameLog;
+using SignalThread.Orbit.GameLog;
+
+namespace OrbitOS.Core;
 
 /// <summary>Where a change in the aUEC balance is attributed to.</summary>
 public enum ScEarningsSource

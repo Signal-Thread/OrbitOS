@@ -1,6 +1,7 @@
+using Google.Protobuf;
 using Sc.Game.Telemetry.V1;
 
-namespace SignalThread.Orbit.Telemetry.Tests;
+namespace OrbitOS.Core.Tests;
 
 public class AlertTests
 {
@@ -101,50 +102,6 @@ public class AlertTests
         var m = new ScAlertMonitor();
         Assert.Empty(m.Update(Snap(Actor(), events: [new ScTelemetryEvent(T, ScTelemetryEventKind.Downed)], eventCount: 1)));
     }
-}
-
-public class VehicleMappingTests
-{
-    [Fact]
-    public void Heading_power_groups_and_levels_are_mapped()
-    {
-        var s = new ScTelemetryState();
-        s.Apply(new TelemetryStreamResponse
-        {
-            Vehicle = new VehicleFrame
-            {
-                State = new VehicleState
-                {
-                    ClassName = "DRAK_Cutlass_Black",
-                    Health = 80, // out of range: the official schema says 0..1, so it is clamped, not read as percent
-                    Flight = new VehicleFlight { Instruments = new VehicleFlightInstruments { Heading = 271.5f, QuantumFuel = 0.4f } },
-                    Power = new VehiclePowerState { Powerplants = true, Engines = true, LifeSupport = true },
-                },
-            },
-        }, DateTimeOffset.Now);
-        var v = s.Current.Vehicle!;
-        Assert.Equal(271.5f, v.Heading);
-        Assert.Equal(1f, v.Health!.Value, 3);
-        Assert.Equal(0.4f, v.QuantumFuel!.Value, 3);
-        Assert.NotNull(v.PowerGroups);
-        Assert.Contains("Weapons", v.PowerGroups!.Off());
-        Assert.DoesNotContain("Engines", v.PowerGroups.Off());
-    }
-
-    [Fact]
-    public void Events_carry_time_and_count_past_the_window()
-    {
-        var s = new ScTelemetryState();
-        var at = new DateTimeOffset(2026, 12, 15, 6, 0, 0, TimeSpan.Zero);
-        var f = new TelemetryStreamResponse { Events = new EventsFrame() };
-        for (var i = 0; i < 25; i++) f.Events.Events.Add(new GameEvent { Type = GameEvent.Types.GameEventType.ActorDowned });
-        s.Apply(f, at);
-        Assert.Equal(25, s.Current.EventCount);
-        Assert.All(s.Current.LastEvents, e => Assert.Equal(at, e.At));
-        Assert.Equal(3, s.Current.EventsSince(22).Count);
-        Assert.Equal(20, s.Current.EventsSince(0).Count);
-        Assert.Empty(s.Current.EventsSince(25));
-    }
 
     [Fact]
     public void Missile_warning_is_raised_once_per_lock()
@@ -159,5 +116,28 @@ public class VehicleMappingTests
         Assert.Empty(m.Update(Snap(ScWarning.Major)));
         Assert.Empty(m.Update(Snap(null)));
         Assert.Single(m.Update(Snap(ScWarning.Major)));
+    }
+
+    [Fact]
+    public void Combat_alerts_fire_from_the_fixture()
+    {
+        var state = new ScTelemetryState();
+        var alerts = new ScAlertMonitor();
+        var raised = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", "combat.jsonl"))
+            .Where(l => l.Length > 0)
+            .SelectMany((l, i) => alerts.Update(state.Apply(JsonParser.Default.Parse<TelemetryStreamResponse>(l), T.AddMilliseconds(50 * i))))
+            .Select(a => a.Kind).ToList();
+        Assert.Contains(ScAlertKind.MissileWarning, raised);
+        Assert.Contains(ScAlertKind.ShieldsDown, raised);
+    }
+
+    [Fact]
+    public void Alerts_hold_while_loading()
+    {
+        var alerts = new ScAlertMonitor();
+        var low = new ScActor(new ScGauge(5, 100), null, null, null, null, 0, 0, "", "", "", 0, 0, false);
+        var loading = new ScTelemetrySnapshot(null, low, [], 1, DateTimeOffset.Now) { Game = new ScGameInfo(ScGameState.Loading, false, null) };
+        Assert.Empty(alerts.Update(loading));
+        Assert.Contains(alerts.Update(loading with { Game = new ScGameInfo(ScGameState.InGame, false, null) }), a => a.Kind == ScAlertKind.HealthLow);
     }
 }

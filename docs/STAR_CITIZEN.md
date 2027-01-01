@@ -7,8 +7,9 @@ is the developer view: where the data comes from, what each card shows and how t
 
 | Project | Role |
 |---|---|
-| `src/OrbitOS.App` | The desktop app (assembly `OrbitOS`), on `Nexus.Core` + `Nexus.UI` + `SignalThread.Orbit` + `StarCitizen.Community`. |
-| `src/OrbitOS.Cli` | The headless harness (see [Try it](#try-it)). References only `SignalThread.Orbit` and `StarCitizen.Community`. |
+| `src/OrbitOS.App` | The desktop app (assembly `OrbitOS`), on `Nexus.Core` + `Nexus.UI` + `OrbitOS.Core` + `SignalThread.Orbit` + `StarCitizen.Community`. |
+| `src/OrbitOS.Core` | OrbitOS's own rules on the game data, for the app and the CLI: alerts, earnings, labels and states of action buttons. Not published. |
+| `src/OrbitOS.Cli` | The headless harness (see [Try it](#try-it)). References only `OrbitOS.Core`, `SignalThread.Orbit` and `StarCitizen.Community`. |
 | `src/SignalThread.Orbit`, `src/StarCitizen.Community` | The game libraries; only OrbitOS projects reference them. |
 | `tests/OrbitOS.*.Tests`, `tests/SignalThread.Orbit.Tests`, `tests/StarCitizen.Community.Tests` | Tests for the above. |
 

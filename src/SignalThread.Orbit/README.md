@@ -71,7 +71,7 @@ telemetry update, an alert, a timer or a loop (Developer Terms §4). The client 
 an action the running game did not list (`NotListed`), the same action again within 200 ms or while a hold
 of it is pending (`RateLimited`), and a hold on an action that is not holdable (`HoldNotAllowed`). Holds are
 clamped to 10 s. Every `TriggerGameActionStatus` and passphrase refusal maps to a `ScActionOutcome`.
-`ScActionMirror.For` reads the state an action toggles (lights, gear, doors...) from a snapshot, for display.
+The snapshot shows what an action toggles (`Vehicle.LightsOn`, `GearState`, `DoorState`...), for display.
 
 `ScTelemetryProbe.ProbeAsync` checks once whether a telemetry service answers, without running the client. The schema types generated
 from the official `.proto` files are public in the `Sc.Game.Telemetry.V1` namespace if you need the raw

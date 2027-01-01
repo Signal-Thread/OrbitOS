@@ -181,7 +181,7 @@ public sealed partial class StarCitizenViewModel
     {
         var pinned = _settings().ActionPad.ToHashSet(StringComparer.Ordinal);
         ActionChoices.Clear();
-        foreach (var a in actions.OrderBy(a => a.Category, StringComparer.OrdinalIgnoreCase).ThenBy(a => a.DisplayName, StringComparer.OrdinalIgnoreCase))
+        foreach (var a in actions.OrderBy(a => a.Category, StringComparer.OrdinalIgnoreCase).ThenBy(a => ScActionNames.Display(a.Name), StringComparer.OrdinalIgnoreCase))
             ActionChoices.Add(new ScActionChoice(a, pinned.Contains(a.Name), OnPinChanged));
     }
 
@@ -247,7 +247,7 @@ public sealed partial class ScActionChoice : ObservableObject
     internal ScActionChoice(ScTriggerableAction action, bool pinned, Action<ScActionChoice> changed)
     {
         Name = action.Name;
-        Label = action.DisplayName;
+        Label = ScActionNames.Display(action.Name);
         Detail = action.Category.Length > 0 ? $"{action.Category} · {action.Name}" : action.Name;
         _isPinned = pinned;
         _changed = changed;

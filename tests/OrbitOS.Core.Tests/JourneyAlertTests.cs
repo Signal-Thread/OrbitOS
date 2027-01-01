@@ -1,4 +1,4 @@
-namespace SignalThread.Orbit.Telemetry.Tests;
+namespace OrbitOS.Core.Tests;
 
 /// <summary>Quantum arrival, tracked contract, CrimeStat and armistice alerts (#376-#378).</summary>
 public class JourneyAlertTests

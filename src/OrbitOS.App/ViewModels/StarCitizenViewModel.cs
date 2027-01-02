@@ -66,6 +66,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         InitCargoGrid();
         InitSpecs();
         InitTradeRoutes(saveSettings);
+        InitReputation();
         InitCards(saveSettings);
     }
 
@@ -175,6 +176,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _places.Interrupt();
         IsSampleData = OnSample;
         ShowBlueprints();
+        ShowReputation();
         ShowCrafting();
         ShowCargoGrid();
         if (OnSample)
@@ -207,7 +209,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _lookups.CancelAll();
         TradeLog.Stop();
         _savedLogs = null;
-        Fabricator.Set(false);
+        Screen.Stop();
         StopActions();
         TelemetryStatus = "Telemetry: off";
         TelemetryLive = false;
@@ -256,6 +258,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         ShowActions(snap);
         ShowTradeLog();
         PumpBlueprints();
+        PumpScreen(snap);
         foreach (var card in _allCards)
             if (card.IsCollapsed) card.RefreshCollapsedSummary();
     }

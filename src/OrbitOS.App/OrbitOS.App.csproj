@@ -62,13 +62,13 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Sentry" Version="7.1.1" />
-    <!-- Reads the fabricator's screen (opt-in). Its build step copies the models to the wrong places for a runtime build, so
+    <!-- Reads the game's screen (opt-in). Its build step copies the models to the wrong places for a runtime build, so
          that is done below; its Skia package for Linux clashes with Avalonia's. -->
     <PackageReference Include="RapidOcrNet" Version="4.2.0" GeneratePathProperty="true" ExcludeAssets="build" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" ExcludeAssets="all" />
   </ItemGroup>
 
-  <!-- The fabricator reader is for Windows only: a Linux package leaves its 40 MB out. -->
+  <!-- The screen readers are for Windows only: a Linux package leaves its 40 MB out. -->
   <PropertyGroup>
     <ShipTextRecognition Condition="!$(RuntimeIdentifier.StartsWith('linux'))">true</ShipTextRecognition>
   </PropertyGroup>
@@ -80,6 +80,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\blueprint-names.txt" LogicalName="OrbitOS.App.blueprint-names.txt" />
     <EmbeddedResource Include="Assets\mission-areas.json" LogicalName="OrbitOS.App.mission-areas.json" />
+    <EmbeddedResource Include="Assets\reputation-ladders.json" LogicalName="OrbitOS.App.reputation-ladders.json" />
   </ItemGroup>
 
   <!-- As in EDNexus.App: Skia/HarfBuzz native debug symbols (100 MB) are never read at runtime. -->

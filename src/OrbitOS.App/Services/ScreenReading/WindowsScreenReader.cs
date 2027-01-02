@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using SkiaSharp;
 
-namespace OrbitOS.App.Services.Blueprints;
+namespace OrbitOS.App.Services.ScreenReading;
 
 /// <summary>
 /// Copies a part of the game's window from the screen, as a screenshot program does, and reads the text in it. It does
@@ -20,16 +20,17 @@ public sealed class WindowsScreenReader(IReadOnlyList<string> gameProcessNames) 
     public bool IsSupported => true;
 
     /// <inheritdoc />
-    public IReadOnlyList<ScreenLine>? Read(ScreenArea area)
+    public IReadOnlyList<ScreenLine>? Read(ScreenArea area, Action<SKBitmap, IReadOnlyList<ScreenLine>>? look = null)
     {
         if (GameWindow() is not { } window || !GetClientRect(window, out var size)) return null;
         var corner = default(Point);
         if (!ClientToScreen(window, ref corner)) return null;
-        int left = (int)(size.Right * area.Left), top = (int)(size.Bottom * area.Top);
-        int width = (int)(size.Right * area.Right) - left, height = (int)(size.Bottom * area.Bottom) - top;
+        var (left, top, width, height) = area.In(size.Right, size.Bottom);
         if (width < 100 || height < 50) return null;   // minimised
         using var picture = Copy(corner.X + left, corner.Y + top, width, height);
-        return (_recognizer ??= new TextRecognizer()).Read(picture);
+        var lines = (_recognizer ??= new TextRecognizer()).Read(picture, area.Detail);
+        look?.Invoke(picture, lines);
+        return lines;
     }
 
     /// <summary>The window in front when it is the game's, else null.</summary>

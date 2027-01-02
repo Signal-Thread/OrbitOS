@@ -1,5 +1,6 @@
 using Nexus.UI.Telemetry;
 using OrbitOS.App.Services.Blueprints;
+using OrbitOS.App.Services.ScreenReading;
 using OrbitOS.App.Settings;
 using OrbitOS.App.ViewModels;
 using SkiaSharp;
@@ -69,66 +70,46 @@ public sealed class FabricatorReaderTests
     public void Every_shipped_name_is_found_as_itself()
         => Assert.All(BlueprintCatalog.Default.Names, n => Assert.Equal(n, BlueprintCatalog.Default.Match(n.ToUpperInvariant())));
 
-    private sealed class FakeScreen : IScreenReader
-    {
-        public ScreenLine[]? Heading { get; set; }
-        public ScreenLine[] Details { get; set; } = [];
-        public Exception? Problem { get; set; }
-        public Action? OnRead { get; init; }
-        public List<ScreenArea> Asked { get; } = [];
-        public bool IsSupported { get; init; } = true;
-
-        public IReadOnlyList<ScreenLine>? Read(ScreenArea area)
-        {
-            lock (Asked) Asked.Add(area);
-            OnRead?.Invoke();
-            if (Problem is not null) throw Problem;
-            return area == FabricatorScreen.Heading ? Heading : Details;
-        }
-
-        public void Dispose() { }
-    }
-
     [Fact]
     public void The_details_are_read_only_while_the_fabricator_is_open()
     {
-        var screen = new FakeScreen { Heading = [new("CONTRACTS", 0, 0, 10, 10)], Details = Propulsor };
-        var watcher = new FabricatorWatcher(screen, BlueprintCatalog.Default);
-        Assert.False(watcher.Look(Ct));
-        screen.Heading = null;   // another window is in front
-        Assert.False(watcher.Look(Ct));
+        var screen = new FakeScreen { Top = [new("CONTRACTS", 0, 0, 10, 10)], Rest = Propulsor };
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        Assert.False(page.Look(screen, Ct));
+        screen.Top = null;   // another window is in front
+        Assert.False(page.Look(screen, Ct));
         Assert.All(screen.Asked, a => Assert.Equal(FabricatorScreen.Heading, a));
     }
 
     [Fact]
     public void A_selected_blueprint_is_reported_once_after_two_equal_reads()
     {
-        var screen = new FakeScreen { Heading = [Open], Details = Propulsor };
-        var watcher = new FabricatorWatcher(screen, BlueprintCatalog.Default);
-        Assert.True(watcher.Look(Ct));
-        Assert.False(watcher.TryTake(out _));
-        watcher.Look(Ct);
-        Assert.True(watcher.TryTake(out var name));
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        Assert.True(page.Look(screen, Ct));
+        Assert.False(page.TryTake(out _));
+        page.Look(screen, Ct);
+        Assert.True(page.TryTake(out var name));
         Assert.Equal("TH-01 Propulsor", name);
-        watcher.Look(Ct);
-        Assert.False(watcher.TryTake(out _));
+        page.Look(screen, Ct);
+        Assert.False(page.TryTake(out _));
 
-        screen.Details = Arms("ORC-MKX ARMS WOODLAND");
-        watcher.Look(Ct);
-        watcher.Look(Ct);
-        Assert.True(watcher.TryTake(out name));
+        screen.Rest = Arms("ORC-MKX ARMS WOODLAND");
+        page.Look(screen, Ct);
+        page.Look(screen, Ct);
+        Assert.True(page.TryTake(out name));
         Assert.Equal("ORC-mkX Arms Woodland", name);
     }
 
     [Fact]
     public async Task A_failure_stops_it_and_is_shown()
     {
-        using var watcher = new FabricatorWatcher(new FakeScreen { Problem = new InvalidOperationException("test") }, BlueprintCatalog.Default);
-        Assert.Equal(FabricatorWatch.Off, watcher.State);
-        watcher.Set(true);
-        await Until(() => watcher.State == FabricatorWatch.Failed);
-        watcher.Set(false);
-        Assert.Equal(FabricatorWatch.Off, watcher.State);
+        using var readers = new ScreenReaders(new FakeScreen { Problem = new InvalidOperationException("test") });
+        Assert.Equal(ScreenWatch.Off, readers.StateOf(readers.Fabricator));
+        readers.Set(readers.Fabricator, true);
+        await Until(() => readers.StateOf(readers.Fabricator) == ScreenWatch.Failed);
+        readers.Set(readers.Fabricator, false);
+        Assert.Equal(ScreenWatch.Off, readers.StateOf(readers.Fabricator));
     }
 
     [Fact]
@@ -136,19 +117,19 @@ public sealed class FabricatorReaderTests
     {
         Assert.False(new OrbitOSSettings().WatchFabricatorScreen);
         var settings = new OrbitOSSettings();
-        var screen = new FakeScreen { Heading = [Open], Details = Propulsor };
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
         var saves = 0;
-        using var vm = Dashboard(settings, screen, _ => { saves++; return true; });
-        vm.PumpBlueprints();
+        using var vm = FakeScreen.Dashboard(settings, screen, _ => { saves++; return true; });
+        vm.PumpScreen();
         Assert.True(vm.Blueprints.CanTurnOnReader);
         Assert.Equal("", vm.Blueprints.ReaderStatus);
         Assert.Empty(screen.Asked);
 
-        vm.SetFabricatorReader(true);
+        vm.SetReader(ScreenFeature.Fabricator, true);
         Assert.True(settings.WatchFabricatorScreen);
         Assert.Equal(1, saves);
         Assert.False(vm.Blueprints.CanTurnOnReader);
-        await Until(() => { vm.PumpBlueprints(); return vm.Blueprints.HasSeen; });
+        await Until(() => { vm.PumpScreen(); return vm.Blueprints.HasSeen; });
         Assert.Equal("Reading the fabricator", vm.Blueprints.ReaderStatus);
         // It asks; it adds nothing by itself.
         Assert.Equal(["TH-01 Propulsor"], vm.Blueprints.Seen);
@@ -158,45 +139,22 @@ public sealed class FabricatorReaderTests
         Assert.Equal("TH-01 Propulsor", Assert.Single(settings.OwnedBlueprints).Name);
         Assert.False(vm.Blueprints.HasSeen);
 
-        vm.SetFabricatorReader(false);
+        vm.SetReader(ScreenFeature.Fabricator, false);
         Assert.False(settings.WatchFabricatorScreen);
         Assert.Equal("", vm.Blueprints.ReaderStatus);
-    }
-
-    // The dashboard with its changes going through the real transaction, as in the app.
-    private static StarCitizenViewModel Dashboard(OrbitOSSettings settings, FakeScreen screen, Func<OrbitOSSettings, bool> trySave)
-    {
-        StarCitizenViewModel? vm = null;
-        var effects = new StopOnOptOut(() => vm!.StopWhatWasTurnedOff());
-        var coordinator = new SettingsCoordinator(settings, trySave, effects, new UsageStats(() => false));
-        return vm = new StarCitizenViewModel(() => settings,
-            changeSettings: edit => coordinator.TryApply(edit, countToggles: false))
-        { Fabricator = new(screen, BlueprintCatalog.Default) };
-    }
-
-    private sealed class StopOnOptOut(Action stop) : ISettingsEffects
-    {
-        public void ReportingChanged() { }
-        public void GameSourceChanged() { }
-        public void DiscordChanged() { }
-        public void VoiceChanged() { }
-        public void OverlayChanged() { }
-        public void ReplaysTurnedOff() { }
-        public void KeybindBackupChanged() { }
-        public void OptedOut() => stop();
     }
 
     [Fact]
     public void Turning_it_on_does_nothing_when_that_cannot_be_saved()
     {
         var settings = new OrbitOSSettings();
-        var screen = new FakeScreen { Heading = [Open], Details = Propulsor };
-        using var vm = Dashboard(settings, screen, _ => false);
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
+        using var vm = FakeScreen.Dashboard(settings, screen, _ => false);
 
-        vm.SetFabricatorReader(true);
+        vm.SetReader(ScreenFeature.Fabricator, true);
 
         Assert.False(settings.WatchFabricatorScreen);
-        Assert.Equal(FabricatorWatch.Off, vm.Fabricator.State);
+        Assert.Equal(ScreenWatch.Off, vm.Screen.StateOf(vm.Screen.Fabricator));
         Assert.Empty(screen.Asked);
         Assert.True(vm.Blueprints.CanTurnOnReader);
         Assert.Contains("not saved", vm.Blueprints.ReaderProblem);
@@ -206,28 +164,28 @@ public sealed class FabricatorReaderTests
     public async Task Turning_it_off_stops_it_before_the_write_and_even_when_that_fails()
     {
         var settings = new OrbitOSSettings { WatchFabricatorScreen = true };
-        var screen = new FakeScreen { Heading = [Open], Details = Propulsor };
-        FabricatorWatch? whileWriting = null;
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
+        ScreenWatch? whileWriting = null;
         StarCitizenViewModel? vm = null;
-        using var dashboard = vm = Dashboard(settings, screen, _ => { whileWriting = vm!.Fabricator.State; return false; });
-        await Until(() => { vm.PumpBlueprints(); return vm.Blueprints.HasSeen; });
+        using var dashboard = vm = FakeScreen.Dashboard(settings, screen, _ => { whileWriting = vm!.Screen.StateOf(vm.Screen.Fabricator); return false; });
+        await Until(() => { vm.PumpScreen(); return vm.Blueprints.HasSeen; });
 
-        vm.SetFabricatorReader(false);
+        vm.SetReader(ScreenFeature.Fabricator, false);
 
-        Assert.Equal(FabricatorWatch.Off, whileWriting);
+        Assert.Equal(ScreenWatch.Off, whileWriting);
         Assert.False(settings.WatchFabricatorScreen);
         Assert.False(vm.Blueprints.HasSeen);
         Assert.Contains("not saved", vm.Blueprints.ReaderProblem);
-        vm.PumpBlueprints();
-        Assert.Equal(FabricatorWatch.Off, vm.Fabricator.State);
+        vm.PumpScreen();
+        Assert.Equal(ScreenWatch.Off, vm.Screen.StateOf(vm.Screen.Fabricator));
     }
 
     [Fact]
     public void The_details_are_not_read_once_it_was_turned_off()
     {
         using var off = new CancellationTokenSource();
-        var screen = new FakeScreen { Heading = [Open], Details = Propulsor, OnRead = off.Cancel };
-        new FabricatorWatcher(screen, BlueprintCatalog.Default).Look(off.Token);
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor, OnRead = off.Cancel };
+        new FabricatorPage(BlueprintCatalog.Default).Look(screen, off.Token);
         Assert.Equal([FabricatorScreen.Heading], screen.Asked);
     }
 
@@ -235,8 +193,8 @@ public sealed class FabricatorReaderTests
     public void It_is_not_offered_where_it_cannot_work()
     {
         var settings = new OrbitOSSettings { WatchFabricatorScreen = true };
-        using var vm = new StarCitizenViewModel(() => settings) { Fabricator = new(new FakeScreen { IsSupported = false }, BlueprintCatalog.Default) };
-        vm.PumpBlueprints();
+        using var vm = new StarCitizenViewModel(() => settings) { Screen = new(new FakeScreen { IsSupported = false }) };
+        vm.PumpScreen();
         Assert.False(vm.Blueprints.CanTurnOnReader);
         Assert.Equal("", vm.Blueprints.ReaderStatus);
     }

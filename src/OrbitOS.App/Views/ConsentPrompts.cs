@@ -1,4 +1,7 @@
+using Avalonia.Controls;
 using Nexus.UI.Views;
+using OrbitOS.App.Resources;
+using OrbitOS.App.ViewModels;
 
 namespace OrbitOS.App.Views;
 
@@ -44,12 +47,29 @@ public static class ConsentPrompts
         "• Anything from the game: your telemetry, Game.log, ship, location, balance or RSI handle\n• What you typed or picked\n• Your Windows/user name or file paths that contain it",
         "Share statistics");
 
-    /// <summary>Reading the fabricator's screen (<see cref="Settings.OrbitOSSettings.WatchFabricatorScreen"/>).</summary>
-    public static ConsentPrompt FabricatorReader { get; } = new(
-        "Detect blueprints at the fabricator",
-        "Let OrbitOS watch your screen for the fabricator?",
-        Resources.StarCitizenStrings.FabricatorReaderExplained,
+    /// <summary>Explains what the reader of <paramref name="feature"/> looks at, and turns it on only when the player agrees.</summary>
+    internal static async Task AskForReaderAsync(Control from, StarCitizenViewModel vm, ScreenFeature feature)
+    {
+        if (TopLevel.GetTopLevel(from) is Window owner && await new ConsentWindow(OrbitOSApp.Identity, Reader(feature)).ShowDialog<bool?>(owner) == true)
+            vm.SetReader(feature, true);
+    }
+
+    /// <summary>Reading one of the game's screens. Each is asked for on its own.</summary>
+    public static ConsentPrompt Reader(ScreenFeature feature) => feature switch
+    {
+        ScreenFeature.Fabricator => Reader("Detect blueprints at the fabricator", "Let OrbitOS watch your screen for the fabricator?",
+            StarCitizenStrings.FabricatorReaderExplained, "The names of the blueprints it finds, or your list of owned ones"),
+        ScreenFeature.Reputation => Reader("Read your reputation", "Let OrbitOS watch your screen for the reputation page?",
+            StarCitizenStrings.ReputationReaderExplained, "Your factions and ranks"),
+        ScreenFeature.Signature => Reader("Read the scanner", "Let OrbitOS read the signature off your screen?",
+            StarCitizenStrings.SignatureReaderExplained, "The signatures it finds"),
+        _ => Reader("Follow your refinery jobs", "Let OrbitOS watch your screen for a refinery?",
+            StarCitizenStrings.RefineryReaderExplained, "Your refinery jobs"),
+    };
+
+    private static ConsentPrompt Reader(string title, string question, string explained, string kept) => new(
+        title, question, explained,
         "• Nothing. The pictures are read on this PC, stay in memory and are thrown away at once",
-        "• Pictures of your screen, or any text read from them\n• The names of the blueprints it finds, or your list of owned ones",
+        "• Pictures of your screen, or any text read from them\n• " + kept,
         "Watch my screen");
 }

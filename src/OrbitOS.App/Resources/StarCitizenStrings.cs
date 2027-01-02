@@ -36,6 +36,8 @@ public static class StarCitizenStrings
     public static string CardMining => Get(nameof(CardMining));
     /// <summary>Card title: wreck signatures and salvage prices.</summary>
     public static string CardSalvage => Get(nameof(CardSalvage));
+    /// <summary>Card title: the player's ranks with each faction.</summary>
+    public static string CardReputation => Get(nameof(CardReputation));
     /// <summary>Card title: chosen blueprints and the missions that reward them.</summary>
     public static string CardBlueprints => Get(nameof(CardBlueprints));
     /// <summary>Card title: what a blueprint needs, what that costs and where to mine it.</summary>
@@ -148,6 +150,12 @@ public static class StarCitizenStrings
     public static string ModeDisclosure => Get(nameof(ModeDisclosure));
     /// <summary>What the fabricator reader looks at, shown before it is turned on and in Settings.</summary>
     public static string FabricatorReaderExplained => Get(nameof(FabricatorReaderExplained));
+    /// <summary>What the reputation reader looks at.</summary>
+    public static string ReputationReaderExplained => Get(nameof(ReputationReaderExplained));
+    /// <summary>What the signature reader looks at.</summary>
+    public static string SignatureReaderExplained => Get(nameof(SignatureReaderExplained));
+    /// <summary>What the refinery reader looks at.</summary>
+    public static string RefineryReaderExplained => Get(nameof(RefineryReaderExplained));
     /// <summary>The About notice (Settings and the open-source window): compatibility statement plus disclaimer.</summary>
     public static string AboutNotice => Get(nameof(AboutNotice));
     /// <summary>Support and privacy contact address.</summary>

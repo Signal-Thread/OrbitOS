@@ -373,6 +373,45 @@
                       <TextBlock Grid.Row="2" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.RockResult}" FontWeight="SemiBold"
                                  IsVisible="{Binding Sc.RockResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8"
+                          IsVisible="{Binding Sc.SignatureStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <TextBlock Classes="label" Text="{Binding Sc.SignatureStatus, StringFormat='● {0}'}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Classes="mini" Content="Turn off" VerticalAlignment="Center" Click="OnTurnOffReader" Tag="{x:Static vm:ScreenFeature.Signature}"
+                              AutomationProperties.Name="Stop reading the signature off the screen" />
+                    </Grid>
+                    <Button Classes="mini" Content="Read it off the scanner…" IsVisible="{Binding Sc.CanTurnOnSignature}" Margin="0,0,0,8"
+                            Click="OnTurnOnReader" Tag="{x:Static vm:ScreenFeature.Signature}" ToolTip.Tip="Needs to watch your screen. Explains how before it starts." />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8"
+                          IsVisible="{Binding Sc.RefineryStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <TextBlock Classes="label" Text="{Binding Sc.RefineryStatus, StringFormat='● {0}'}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Classes="mini" Content="Turn off" VerticalAlignment="Center" Click="OnTurnOffReader" Tag="{x:Static vm:ScreenFeature.Refinery}"
+                              AutomationProperties.Name="Stop watching the screen for a refinery" />
+                    </Grid>
+                    <TextBlock Classes="label" Text="{Binding Sc.MiningReaderProblem}" TextWrapping="Wrap" Margin="0,0,0,8"
+                               IsVisible="{Binding Sc.MiningReaderProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel IsVisible="{Binding Sc.RefineryJobs.Count}" Margin="0,0,0,10">
+                      <TextBlock Classes="label" Text="REFINERY JOBS" FontSize="11" LetterSpacing="1" />
+                      <ItemsControl x:Name="RefineryJobList" ItemsSource="{Binding Sc.RefineryJobs}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:ScRefineryJobRow">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,4,0,2">
+                              <StackPanel>
+                                <TextBlock Classes="scvalue" Text="{Binding Station}" TextWrapping="Wrap" />
+                                <TextBlock Classes="label" Text="{Binding Materials}" TextWrapping="Wrap"
+                                           IsVisible="{Binding Materials, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="label" Text="{Binding Time}" IsVisible="{Binding !IsDone}" />
+                                <TextBlock Classes="scvalue" Text="{Binding Time}" Foreground="{StaticResource Good}" IsVisible="{Binding IsDone}" />
+                              </StackPanel>
+                              <Button Grid.Column="1" Classes="mini" Content="✕" VerticalAlignment="Center" ToolTip.Tip="Take it off the list"
+                                      AutomationProperties.Name="{Binding Station, StringFormat='Remove the job at {0}'}"
+                                      Command="{Binding #RefineryJobList.((vm:ScMiningCard)DataContext).Sc.RemoveRefineryJobCommand}" CommandParameter="{Binding}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                    <Button Classes="mini" Content="Follow my refinery jobs…" IsVisible="{Binding Sc.CanTurnOnRefinery}" Margin="0,0,0,10"
+                            Click="OnTurnOnReader" Tag="{x:Static vm:ScreenFeature.Refinery}" ToolTip.Tip="Needs to watch your screen. Explains how before it starts." />
                     <StackPanel IsVisible="{Binding Sc.RefineryLines.Count}" Margin="0,0,0,10">
                       <TextBlock Classes="label" Text="REFINERY" FontSize="11" LetterSpacing="1" />
                       <ItemsControl ItemsSource="{Binding Sc.RefineryLines}">
@@ -449,12 +488,15 @@
                 <DataTemplate DataType="vm:ScContractsCard">
                   <cards:ContractsCardView />
                 </DataTemplate>
+                <DataTemplate DataType="vm:ScReputationCard">
+                  <cards:ReputationCardView />
+                </DataTemplate>
                 <DataTemplate DataType="vm:ScBlueprintsCard">
                   <StackPanel DataContext="{Binding Sc.Blueprints}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8"
                           IsVisible="{Binding ReaderStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                       <TextBlock Classes="label" Text="{Binding ReaderStatus, StringFormat='● {0}'}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                      <Button Grid.Column="1" Classes="mini" Content="Turn off" VerticalAlignment="Center" Click="OnTurnOffFabricatorReader"
+                      <Button Grid.Column="1" Classes="mini" Content="Turn off" VerticalAlignment="Center" Click="OnTurnOffReader" Tag="{x:Static vm:ScreenFeature.Fabricator}"
                               AutomationProperties.Name="Stop watching the screen for the fabricator" />
                     </Grid>
                     <TextBlock Classes="label" Text="{Binding ReaderProblem}" TextWrapping="Wrap" Margin="0,0,0,8"
@@ -595,7 +637,7 @@
                                  Text="Filled from Game.log and the logs the game saved. Add older ones here. The list stays on this PC." />
                     </StackPanel>
                     <Button Classes="mini" Content="Detect them at the fabricator…" IsVisible="{Binding CanTurnOnReader}" Margin="0,6,0,0"
-                            Click="OnTurnOnFabricatorReader" ToolTip.Tip="Needs to watch your screen. Explains how before it starts." />
+                            Click="OnTurnOnReader" Tag="{x:Static vm:ScreenFeature.Fabricator}" ToolTip.Tip="Needs to watch your screen. Explains how before it starts." />
                   </StackPanel>
                 </DataTemplate>
                 <DataTemplate DataType="vm:ScCraftingCard">

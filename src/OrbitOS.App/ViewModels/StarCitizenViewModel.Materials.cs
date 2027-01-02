@@ -76,7 +76,7 @@ public sealed partial class StarCitizenViewModel
     private void NoteRefinery(GameLogEvent e)
     {
         if (e is not HudNotification n || !n.Text.Contains("refinery", StringComparison.OrdinalIgnoreCase)
-            || !n.Text.Contains("complete", StringComparison.OrdinalIgnoreCase)) return;
+            || !n.Text.Contains("complete", StringComparison.OrdinalIgnoreCase) || IsKnownRefineryJob(n.Timestamp)) return;
         _refineryDone.Insert(0, $"{n.Timestamp.ToLocalTime().ToString("HH:mm", Inv)}  {n.Text.Replace('\n', ' ')}");
         if (_refineryDone.Count > MaxRefineryLines) _refineryDone.RemoveAt(MaxRefineryLines);
         SyncLines(RefineryLines, _refineryDone, ref _refineryKey);

@@ -457,7 +457,7 @@
       "url": "https://github.com/PaddlePaddle/PaddleOCR",
       "authors": "PaddlePaddle Authors",
       "direct": true,
-      "note": "Text recognition for the fabricator reader, converted to ONNX by RapidOCR and shipped with the Windows build. Runs on this PC."
+      "note": "Text recognition for the screen readers, converted to ONNX by RapidOCR and shipped with the Windows build. Runs on this PC."
     }
   ]
 }

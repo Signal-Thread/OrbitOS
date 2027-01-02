@@ -296,7 +296,7 @@ public sealed class BlueprintsCardTests
         foreach (var tab in new[] { "sc-overview", "sc-session" })
         {
             vm.WorkspaceTabs.Select(tab, remember: true);
-            Assert.Equal(["sc.pilot", "sc.contracts", "sc.blueprints", "sc.party"], vm.Cards.Take(4).Select(c => c.Id));
+            Assert.Equal(["sc.pilot", "sc.contracts", "sc.reputation", "sc.blueprints", "sc.party"], vm.Cards.Take(5).Select(c => c.Id));
         }
 
         // Removed from the Session tab by the player: a restart does not bring it back there.

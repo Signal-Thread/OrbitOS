@@ -102,6 +102,23 @@ public sealed class OrbitOSSettings : NexusSettings
     /// </summary>
     public bool WatchFabricatorScreen { get; set; }
 
+    /// <summary>Look at the game's window for the mobiGlas reputation page, and keep the ranks on it in <see cref="Reputation"/>. Off by default, as above.</summary>
+    public bool ReadReputationScreen { get; set; }
+
+    /// <summary>Look for the signature on the scanner while scanning or mining, and say which ore it is. Off by default, as above.</summary>
+    public bool ReadScannerSignature { get; set; }
+
+    /// <summary>Look at the game's window for a refinery's terminal, and keep the jobs on it in <see cref="RefineryJobs"/>. Off by default, as above.</summary>
+    public bool ReadRefineryScreen { get; set; }
+
+    /// <summary>The player's ranks, as last read off the reputation page. Stays on this PC.</summary>
+    public List<SavedStanding> Reputation { get => _reputation; set => _reputation = value ?? new(); }
+    private List<SavedStanding> _reputation = new();
+
+    /// <summary>The player's refinery jobs, as last read off a refinery's terminal. Stays on this PC.</summary>
+    public List<SavedRefineryJob> RefineryJobs { get => _refineryJobs; set => _refineryJobs = value ?? new(); }
+    private List<SavedRefineryJob> _refineryJobs = new();
+
     /// <summary>
     /// Whether the first-run prompt about online lookups (<see cref="UseCommunityData"/>) has been answered.
     /// Closing the prompt leaves it unanswered, so it is asked again on the next launch.
@@ -204,6 +221,50 @@ public sealed class WantedBlueprint
 
     /// <summary>The player has it: ticked by hand, or Game.log reported it received.</summary>
     public bool Have { get; set; }
+}
+
+/// <summary>The player's rank on one ladder of a faction, when it was last read.</summary>
+public sealed class SavedStanding
+{
+    /// <summary>The faction.</summary>
+    public string Faction { get; set; } = "";
+
+    /// <summary>The ladder, e.g. "Bounty Hunting", or "Standing" for a faction's general one.</summary>
+    public string Section { get; set; } = "";
+
+    /// <summary>The rank.</summary>
+    public string Rank { get; set; } = "";
+
+    /// <summary>How far through that rank, 0 to 1.</summary>
+    public double Progress { get; set; }
+
+    /// <summary>The rank after it. Null: this is the top.</summary>
+    public string? Next { get; set; }
+
+    /// <summary>The points the rank starts at. Null: not known.</summary>
+    public int? RankAt { get; set; }
+
+    /// <summary>The points the next one starts at. Null: not known.</summary>
+    public int? NextAt { get; set; }
+
+    /// <summary>When it was read.</summary>
+    public DateTimeOffset ReadAt { get; set; }
+}
+
+/// <summary>A refinery job the player started.</summary>
+public sealed class SavedRefineryJob
+{
+    /// <summary>The station.</summary>
+    public string Station { get; set; } = "";
+
+    /// <summary>What it makes; "" when that could not be read.</summary>
+    public string Materials { get; set; } = "";
+
+    /// <summary>When it is done.</summary>
+    public DateTimeOffset DoneAt { get; set; }
+
+    /// <summary>The player has been told that it is done.</summary>
+    public bool Announced { get; set; }
 }
 
 /// <summary>A blueprint the player has, or had on the list.</summary>

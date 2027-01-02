@@ -67,6 +67,15 @@ public sealed record SettingsDraft
     /// <summary>See <see cref="OrbitOSSettings.WatchFabricatorScreen"/>.</summary>
     public bool WatchFabricatorScreen { get; init; }
 
+    /// <summary>See <see cref="OrbitOSSettings.ReadReputationScreen"/>.</summary>
+    public bool ReadReputationScreen { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.ReadScannerSignature"/>.</summary>
+    public bool ReadScannerSignature { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.ReadRefineryScreen"/>.</summary>
+    public bool ReadRefineryScreen { get; init; }
+
     /// <summary>See <see cref="OrbitOSSettings.SpeakAlerts"/>.</summary>
     public bool SpeakAlerts { get; init; }
 
@@ -156,6 +165,9 @@ public sealed record SettingsDraft
         SaveReplayOnShipKill = s.SaveReplayOnShipKill,
         SaveReplayOnCrimeStat = s.SaveReplayOnCrimeStat,
         WatchFabricatorScreen = s.WatchFabricatorScreen,
+        ReadReputationScreen = s.ReadReputationScreen,
+        ReadScannerSignature = s.ReadScannerSignature,
+        ReadRefineryScreen = s.ReadRefineryScreen,
         SpeakAlerts = s.SpeakAlerts,
         TabFollowOff = s.TabFollowOff,
         TabFollowDelaySeconds = s.TabFollowDelaySeconds,
@@ -199,6 +211,9 @@ public sealed record SettingsDraft
         s.SaveReplayOnShipKill = SaveReplayOnShipKill;
         s.SaveReplayOnCrimeStat = SaveReplayOnCrimeStat;
         s.WatchFabricatorScreen = WatchFabricatorScreen;
+        s.ReadReputationScreen = ReadReputationScreen;
+        s.ReadScannerSignature = ReadScannerSignature;
+        s.ReadRefineryScreen = ReadRefineryScreen;
         s.SpeakAlerts = SpeakAlerts;
         s.TabFollowOff = [.. TabFollowOff];
         s.TabFollowDelaySeconds = TabFollowDelaySeconds;
@@ -242,6 +257,9 @@ public sealed record SettingsDraft
         SaveReplayOnShipKill = before.SaveReplayOnShipKill && SaveReplayOnShipKill,
         SaveReplayOnCrimeStat = before.SaveReplayOnCrimeStat && SaveReplayOnCrimeStat,
         WatchFabricatorScreen = before.WatchFabricatorScreen && WatchFabricatorScreen,
+        ReadReputationScreen = before.ReadReputationScreen && ReadReputationScreen,
+        ReadScannerSignature = before.ReadScannerSignature && ReadScannerSignature,
+        ReadRefineryScreen = before.ReadRefineryScreen && ReadRefineryScreen,
         SpeakAlerts = before.SpeakAlerts && SpeakAlerts,
         UexEnabled = before.UexEnabled && UexEnabled,
         UexTestMode = before.UexTestMode || UexTestMode,

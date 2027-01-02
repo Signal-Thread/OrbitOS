@@ -1,0 +1,225 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nexus.Core.Telemetry;
+using OrbitOS.App.Services;
+using OrbitOS.App.Services.Mining;
+using OrbitOS.App.Services.ScreenReading;
+using OrbitOS.App.Settings;
+using SignalThread.Orbit.Telemetry;
+
+namespace OrbitOS.App.ViewModels;
+
+/// <summary>What can be read off the screen, each on its own switch.</summary>
+public enum ScreenFeature
+{
+    /// <summary>The blueprint selected at the fabricator.</summary>
+    Fabricator,
+
+    /// <summary>The ranks on the reputation page.</summary>
+    Reputation,
+
+    /// <summary>The signature on the scanner.</summary>
+    Signature,
+
+    /// <summary>The jobs at a refinery.</summary>
+    Refinery,
+}
+
+// What is read off the screen, and the cards it goes to. Off until the player turns it on, and never on sample data.
+public sealed partial class StarCitizenViewModel
+{
+    /// <summary>How long after a job was done it is still worth saying so; OrbitOS may have been closed.</summary>
+    private static readonly TimeSpan NewsFor = TimeSpan.FromMinutes(5);
+
+    /// <summary>A finished job the player never took off the list goes by itself after this.</summary>
+    private static readonly TimeSpan KeepJobs = TimeSpan.FromDays(7);
+
+    private int? _lastSignature;
+
+    /// <summary>Reads the screens the player has on.</summary>
+    internal ScreenReaders Screen { get; init; } = ScreenReaders.CreateForPlatform(ScOverlayContent.GameProcessNames);
+
+    /// <summary>Puts a line on the overlay, and speaks it when asked to. Null: nobody does.</summary>
+    internal Action<string, bool>? Announce { get; init; }
+
+    /// <summary>The ranks the player has with each faction.</summary>
+    public ScReputationViewModel Reputation { get; private set; } = null!;
+
+    /// <summary>What the signature reader is doing, or "" while it is off.</summary>
+    [ObservableProperty] private string _signatureStatus = "";
+    [ObservableProperty] private bool _canTurnOnSignature;
+    /// <summary>What the refinery reader is doing, or "" while it is off.</summary>
+    [ObservableProperty] private string _refineryStatus = "";
+    [ObservableProperty] private bool _canTurnOnRefinery;
+    /// <summary>Why the last choice made on the Mining card did not fully take; empty when it did.</summary>
+    [ObservableProperty] private string _miningReaderProblem = "";
+
+    /// <summary>The player's refinery jobs, the one done first at the top.</summary>
+    public ObservableCollection<ScRefineryJobRow> RefineryJobs { get; } = new();
+
+    private void InitReputation() => Reputation = new ScReputationViewModel(() => _settings().Reputation, () => _saveSettings?.Invoke());
+
+    /// <summary>On start: the saved ranks and jobs, or sample ones.</summary>
+    private void ShowReputation()
+    {
+        Reputation.Show(OnSample ? ScSampleScreen.Reputation(Clock()) : null);
+        ShowRefineryJobs();
+    }
+
+    private bool IsWanted(ScreenFeature feature) => !OnSample && feature switch
+    {
+        ScreenFeature.Fabricator => _settings().WatchFabricatorScreen,
+        ScreenFeature.Reputation => _settings().ReadReputationScreen,
+        ScreenFeature.Signature => _settings().ReadScannerSignature,
+        _ => _settings().ReadRefineryScreen,
+    };
+
+    private ScreenPage PageOf(ScreenFeature feature) => feature switch
+    {
+        ScreenFeature.Fabricator => Screen.Fabricator,
+        ScreenFeature.Reputation => Screen.Reputation,
+        ScreenFeature.Signature => Screen.Signature,
+        _ => Screen.Refinery,
+    };
+
+    private bool CanTurnOn(ScreenFeature feature) => !OnSample && Screen.IsSupported && !IsWanted(feature);
+
+    /// <summary>UI thread, on every tick: turns the readers on and off as the settings say, and shows what they read.</summary>
+    internal void PumpScreen(ScTelemetrySnapshot? snap = null)
+    {
+        if (!IsWanted(ScreenFeature.Fabricator) && Screen.StateOf(Screen.Fabricator) != ScreenWatch.Off) Blueprints.ClearSeen();
+        Screen.Signature.Scanning = TelemetryLive && snap?.Actor?.OperatorMode is ScOperatorMode.Mining or ScOperatorMode.Scanning;
+        foreach (var feature in Enum.GetValues<ScreenFeature>()) Screen.Set(PageOf(feature), IsWanted(feature));
+
+        while (Screen.Fabricator.TryTake(out var name)) Blueprints.NoteSeen(name);
+        while (Screen.Reputation.TryTake(out var reading))
+            if (!OnTestServer) Reputation.Note(reading, Clock());
+        while (Screen.Signature.TryTake(out var rock)) NoteSignature(rock.Signature);
+        while (Screen.Refinery.TryTake(out var refinery))
+            if (!OnTestServer) NoteRefineryJobs(refinery);
+
+        Blueprints.CanTurnOnReader = CanTurnOn(ScreenFeature.Fabricator);
+        Blueprints.ReaderStatus = Status(ScreenFeature.Fabricator, "Watching the screen for the fabricator", "Reading the fabricator");
+        Reputation.CanTurnOn = CanTurnOn(ScreenFeature.Reputation);
+        Reputation.IsSupported = OnSample || Screen.IsSupported;
+        Reputation.Status = Status(ScreenFeature.Reputation, "Watching the screen for the mobiGlas reputation page", "Reading the reputation page");
+        CanTurnOnSignature = CanTurnOn(ScreenFeature.Signature);
+        SignatureStatus = Status(ScreenFeature.Signature, "Reads the signature off the scanner while you scan or mine", "Reading the scanner");
+        CanTurnOnRefinery = CanTurnOn(ScreenFeature.Refinery);
+        RefineryStatus = Status(ScreenFeature.Refinery, "Watching the screen for a refinery's terminal", "Reading the refinery");
+        if (!OnSample) CheckRefineryJobs();
+    }
+
+    private string Status(ScreenFeature feature, string waiting, string reading) => Screen.StateOf(PageOf(feature)) switch
+    {
+        ScreenWatch.Waiting => waiting,
+        ScreenWatch.Reading => reading,
+        ScreenWatch.Failed => "Could not read the screen, so it stopped. Turn it off and on to try again.",
+        _ => "",
+    };
+
+    /// <summary>The player turned a reader on or off on its card.</summary>
+    internal void SetReader(ScreenFeature feature, bool on)
+    {
+        var saved = _changeSettings(d => feature switch
+        {
+            ScreenFeature.Fabricator => d with { WatchFabricatorScreen = on },
+            ScreenFeature.Reputation => d with { ReadReputationScreen = on },
+            ScreenFeature.Signature => d with { ReadScannerSignature = on },
+            _ => d with { ReadRefineryScreen = on },
+        });
+        var problem = saved ? ""
+            : on ? "Your choice was not saved, so the screen is not watched. Check the disk and try again."
+            : "The screen is not watched any more, but that was not saved: it may be on again when OrbitOS restarts.";
+        if (feature == ScreenFeature.Fabricator) Blueprints.ReaderProblem = problem;
+        else if (feature == ScreenFeature.Reputation) Reputation.Problem = problem;
+        else MiningReaderProblem = problem;
+        PumpScreen(_feeds.Snapshot);
+    }
+
+    /// <summary>
+    /// The player took something back: stop now what works on its own, instead of at the next tick. The settings
+    /// already say so, but may not be written yet.
+    /// </summary>
+    internal void StopWhatWasTurnedOff()
+    {
+        FollowConsent();
+        foreach (var feature in Enum.GetValues<ScreenFeature>())
+        {
+            if (IsWanted(feature) || Screen.StateOf(PageOf(feature)) == ScreenWatch.Off) continue;
+            Screen.Set(PageOf(feature), false);
+            if (feature == ScreenFeature.Fabricator) Blueprints.ClearSeen();
+        }
+    }
+
+    /// <summary>A signature read off the scanner goes where the player would have typed it, and on the overlay.</summary>
+    private void NoteSignature(int signature)
+    {
+        RockSignature = signature.ToString("N0", Inv);
+        if (signature != _lastSignature) Announce?.Invoke($"{RockSignature}: {RockResult}", false);
+        _lastSignature = signature;
+    }
+
+    /// <summary>The terminal lists every job that still runs at its station, so it replaces those. Finished ones stay until the player takes them off.</summary>
+    internal void NoteRefineryJobs(RefineryReading reading)
+    {
+        var now = Clock();
+        var jobs = _settings().RefineryJobs;
+        jobs.RemoveAll(j => j.DoneAt > now && string.Equals(j.Station, reading.Station, StringComparison.OrdinalIgnoreCase));
+        jobs.AddRange(reading.Jobs.Select(j => new SavedRefineryJob { Station = reading.Station, Materials = j.Materials, DoneAt = now + j.Left }));
+        _saveSettings?.Invoke();
+        ShowRefineryJobs();
+    }
+
+    /// <summary>Says when a job is done, and keeps the times on the card running.</summary>
+    internal void CheckRefineryJobs()
+    {
+        var now = Clock();
+        var jobs = _settings().RefineryJobs;
+        var changed = jobs.RemoveAll(j => now - j.DoneAt > KeepJobs) > 0;
+        foreach (var job in jobs.Where(j => !j.Announced && j.DoneAt <= now))
+        {
+            job.Announced = changed = true;
+            if (now - job.DoneAt < NewsFor) AnnounceJob(job);
+        }
+        if (changed) _saveSettings?.Invoke();
+        ShowRefineryJobs();
+    }
+
+    private void AnnounceJob(SavedRefineryJob job)
+        => Announce?.Invoke($"Refinery job done at {job.Station}" + (job.Materials.Length > 0 ? $": {job.Materials}" : ""), true);
+
+    /// <summary>
+    /// Game.log says that a job is done. True when it is one on the list, which says so itself: the terminal shows
+    /// minutes, so the two can be a little apart.
+    /// </summary>
+    private bool IsKnownRefineryJob(DateTimeOffset at)
+    {
+        if (OnSample || _settings().RefineryJobs.Where(j => (j.DoneAt - at).Duration() < TimeSpan.FromMinutes(2)).MinBy(j => (j.DoneAt - at).Duration()) is not { } job) return false;
+        if (!job.Announced) job.DoneAt = at;   // said at the next tick
+        return true;
+    }
+
+    private void ShowRefineryJobs()
+    {
+        var now = Clock();
+        var rows = (OnSample ? ScSampleScreen.RefineryJobs(now) : _settings().RefineryJobs).OrderBy(j => j.DoneAt)
+            .Select(j => new ScRefineryJobRow(j, j.Station, j.Materials, j.DoneAt <= now,
+                j.DoneAt <= now ? "Done" : $"{Elapsed(j.DoneAt - now)} left, done at {j.DoneAt.ToLocalTime().ToString(j.DoneAt.ToLocalTime().Date == now.ToLocalTime().Date ? "HH:mm" : "ddd HH:mm", Inv)}")).ToList();
+        if (rows.Select(r => (r.Job, r.Time)).SequenceEqual(RefineryJobs.Select(r => (r.Job, r.Time)))) return;
+        RefineryJobs.Clear();
+        foreach (var row in rows) RefineryJobs.Add(row);
+    }
+
+    [RelayCommand]
+    private void RemoveRefineryJob(ScRefineryJobRow? row)
+    {
+        if (row is null || !_settings().RefineryJobs.Remove(row.Job)) return;
+        _saveSettings?.Invoke();
+        ShowRefineryJobs();
+    }
+}
+
+/// <summary>One refinery job on the Mining card.</summary>
+public sealed record ScRefineryJobRow(SavedRefineryJob Job, string Station, string Materials, bool IsDone, string Time);

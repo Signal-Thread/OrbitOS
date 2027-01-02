@@ -349,6 +349,14 @@ public class GameLogTailerTests : IDisposable
         Assert.Contains(@"D:\Games\Roberts Space Industries\StarCitizen", roots);
         Assert.Contains(@"E:\RSI\StarCitizen", roots);
     }
+
+    [Fact]
+    public void Folders_listed_with_commas_in_the_launcher_log_are_told_apart()
+    {
+        var roots = GameLogPaths.ParseLauncherLog(
+            """{ "t":"2026-12-22 22:47:29.935", "[main][info] ": "[LauncherSupport::validateNonExistantDirectories] G:\\RSI,G:\\RSI\\StarCitizen,G:\\RSI\\StarCitizen\\LIVE"  },""");
+        Assert.Equal([@"G:\RSI\StarCitizen"], roots);
+    }
 }
 
 public class ScNamesTests

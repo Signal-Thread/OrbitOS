@@ -26,8 +26,9 @@ public static class GameLogPaths
         @"Games\StarCitizen",
     ];
 
+    // No second colon in a path: the launcher also lists folders as "G:\RSI,G:\RSI\StarCitizen", and that is two of them.
     private static readonly Regex LauncherPath = new(
-        @"(?<p>[A-Za-z]:[\\/][^""'\r\n]*?StarCitizen)(?=[\\/](?:LIVE|PTU|EPTU|TECH-PREVIEW|HOTFIX)\b|[""'\s,)\]]|$)",
+        @"(?<p>[A-Za-z]:[\\/][^""'\r\n:]*?StarCitizen)(?=[\\/](?:LIVE|PTU|EPTU|TECH-PREVIEW|HOTFIX)\b|[""'\s,)\]]|$)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>The Game.log to follow, or null when none was found.</summary>

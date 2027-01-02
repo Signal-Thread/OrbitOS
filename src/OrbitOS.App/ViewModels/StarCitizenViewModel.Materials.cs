@@ -41,8 +41,7 @@ public sealed partial class StarCitizenViewModel
 
     private void InitMaterials()
     {
-        string[] gems = ["Hadanite", "Dolivine", "Aphorite", "Janalite", "Beradom", "Glacosite", "Feynmaline"];
-        MiningMarket = Market("mining", [.. ScSignatures.Ores.Select(o => o.Ore), .. gems]);
+        MiningMarket = Market("mining", [.. ScSignatures.Ores.Select(o => o.Ore), .. ScSignatures.Gems]);
         // UEX's names. The last three are what structural salvage yields before it is refined.
         SalvageMarket = Market("salvage", ["Recycled Material Composite", "Construction Materials", "Construction Material Salvage",
             "Construction Material Rubble", "Construction Material Pebbles"]);

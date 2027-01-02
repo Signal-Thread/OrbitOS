@@ -36,11 +36,14 @@ public sealed partial class ScMarketViewModel : ObservableObject
     /// <summary>What can be picked.</summary>
     public IReadOnlyList<string> Materials { get; }
 
-    [ObservableProperty] private string _material;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Signatures))] private string _material;
     /// <summary>The load to value, in SCU, as typed.</summary>
     [ObservableProperty] private string _load = "";
     [ObservableProperty] private string _status = Intro;
     [ObservableProperty] private bool _busy;
+
+    /// <summary>What the scanner shows for the picked material; null when it is not mined.</summary>
+    public string? Signatures => ScSignatures.Of(Material);
 
     /// <summary>The price lists for the picked material.</summary>
     public ObservableCollection<ScMarketSection> Sections { get; } = new();

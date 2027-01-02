@@ -46,6 +46,29 @@ public sealed class MiningSalvageCardTests
         Assert.Equal(expected, vm.WreckResult);
     }
 
+    [Theory]
+    [InlineData("Iron", "Signatures: 4,270 per rock. Multiples: 8,540 (2) · 12,810 (3) · 17,080 (4) · 21,350 (5) · 25,620 (6)")]
+    [InlineData("Hadanite", "Signatures: 3,000 (hand-mining deposit) · 4,000 (ground-vehicle deposit), the same for every gem")]
+    public void Picking_a_material_shows_its_signatures_without_prices(string material, string expected)
+    {
+        var market = Create().MiningMarket;
+        var changed = new List<string?>();
+        market.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        market.Material = material;
+
+        Assert.Equal(expected, market.Signatures);
+        Assert.Contains(nameof(market.Signatures), changed);
+    }
+
+    [Fact]
+    public void Every_material_to_mine_has_signatures_and_salvage_has_none()
+    {
+        var vm = Create();
+        Assert.All(vm.MiningMarket.Materials, m => Assert.NotNull(ScSignatures.Of(m)));
+        Assert.All(vm.SalvageMarket.Materials, m => Assert.Null(ScSignatures.Of(m)));
+    }
+
     private static UexCommodityPrice Price(string commodity, int terminal, double sell, double? demand = null, int daysOld = 0)
         => new(0, commodity, null, terminal, "T" + terminal, null, null, null, 0, sell, null, null, demand, T0.AddDays(-daysOld));
 

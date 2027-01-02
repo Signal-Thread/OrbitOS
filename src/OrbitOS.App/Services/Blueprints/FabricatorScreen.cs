@@ -43,7 +43,13 @@ public static partial class FabricatorScreen
     /// What is selected, or null when nothing is. From the bottom up the panel has the heading STATISTICS, one line with the
     /// category and tier, and the name on one or more lines, all starting at the same place.
     /// </summary>
-    public static FabricatorSelection? Selected(IReadOnlyList<ScreenLine> details, BlueprintCatalog catalog)
+    /// <param name="details">The lines read.</param>
+    /// <param name="catalog">The blueprints there are.</param>
+    /// <param name="isPart">
+    /// The picture was <see cref="Name"/>, so lines may be missing above it. A name that starts so close to its top that one
+    /// could be is not trusted: the last line of a name can be another blueprint ("Whiteout").
+    /// </param>
+    public static FabricatorSelection? Selected(IReadOnlyList<ScreenLine> details, BlueprintCatalog catalog, bool isPart = false)
     {
         var headings = details.Where(l => BlueprintCatalog.Distance(BlueprintCatalog.Plain(l.Text), StatisticsText) <= 2).ToList();
         if (headings.Count != 1) return null;
@@ -66,6 +72,8 @@ public static partial class FabricatorScreen
             name.Insert(0, text);
             below = line;
         }
+        // A line above is at most twice the height away, and half of it reaches further up.
+        if (isPart && below.Middle < 2.5 * height) return new("", false);
         var read = string.Join(' ', name);
         return catalog.Match(read, cutOff) is { } blueprint ? new(blueprint, true) : new(read.Trim(), false);
     }

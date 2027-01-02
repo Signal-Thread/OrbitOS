@@ -123,10 +123,13 @@ public sealed class FabricatorReaderTests
     [Fact]
     public void What_is_read_only_once_is_not_reported()
     {
-        // The screen changes between the two reads of each look: nothing was there for two in a row.
+        // The screen changes from each read of the name to the next.
         string[] names = ["KARNA RIFLE", "PALATINO ARMS"];
         var (reads, screen) = (0, new FakeScreen { Heading = [Open] });
-        screen.OnRead = () => screen.Details = Arms(names[reads++ % 2]);
+        screen.OnRead = () =>
+        {
+            if (screen.Asked[^1] == FabricatorScreen.Name) screen.Details = Arms(names[reads++ % 2]);
+        };
         var watcher = new FabricatorWatcher(screen, BlueprintCatalog.Default);
         for (var i = 0; i < 5; i++) watcher.Look(Ct);
         Assert.False(watcher.TryTake(out _));
@@ -163,6 +166,95 @@ public sealed class FabricatorReaderTests
         watcher.Look(Ct);
         Assert.True(watcher.TryTake(out var selected));
         Assert.Equal("TH-01 Propulsor", selected.Name);
+    }
+
+    // A name on two lines. The smaller part of the panel starts 24 px further down, which hides the first one.
+    private static readonly ScreenLine[] TwoLines =
+    [
+        new("GEIST ARMOR ARMS", 39, 0, 250, 24), new("WHITEOUT", 39, 28, 150, 52), new("Armor →ARMS · Tier", 37, 56, 208, 78),
+        new("STATISTICS", 39, 84, 119, 104),
+    ];
+
+    [Fact]
+    public void A_name_whose_first_line_is_cut_off_is_not_taken_for_another_blueprint()
+    {
+        var screen = new FakeScreen
+        {
+            Heading = [Open], Details = TwoLines,
+            Name = TwoLines.Skip(1).Select(l => l with { Top = l.Top - 24, Bottom = l.Bottom - 24 }).ToArray(),
+        };
+        Assert.NotNull(BlueprintCatalog.Default.Match("WHITEOUT"));   // a blueprint of its own
+        var watcher = new FabricatorWatcher(screen, BlueprintCatalog.Default);
+        for (var i = 0; i < 3; i++) watcher.Look(Ct);
+        Assert.True(watcher.TryTake(out var selected));
+        Assert.Equal(new("Geist Armor Arms Whiteout", true), selected);
+        Assert.False(watcher.TryTake(out _));
+    }
+
+    [Fact]
+    public void Another_screen_that_looks_like_the_panel_is_not_read_for_long()
+    {
+        var screen = new FakeScreen { Heading = [Open], Details = Propulsor };
+        var watcher = new FabricatorWatcher(screen, BlueprintCatalog.Default);
+        Assert.True(watcher.Look(Ct));
+        screen.Heading = [];   // the player left, but the same item is still above a STATISTICS heading
+        Assert.Contains(false, Enumerable.Range(0, 3).Select(_ => watcher.Look(Ct)).ToList());
+        screen.Asked.Clear();
+        for (var i = 0; i < 5; i++) Assert.False(watcher.Look(Ct));
+        Assert.All(screen.Asked, a => Assert.Equal(FabricatorScreen.Heading, a));
+    }
+
+    [Theory]
+    [InlineData("KARNA RIFLE")]
+    [InlineData("SOMEBODY'S CHAT MESSAGE")]
+    public void What_another_screen_says_is_not_reported(string text)
+    {
+        var screen = new FakeScreen { Heading = [Open], Details = Propulsor };
+        var watcher = new FabricatorWatcher(screen, BlueprintCatalog.Default);
+        watcher.Look(Ct);
+        Assert.True(watcher.TryTake(out _));
+        (screen.Heading, screen.Details) = ([], Arms(text));
+        for (var i = 0; i < 5; i++) watcher.Look(Ct);
+        Assert.False(watcher.TryTake(out _));
+    }
+
+    [Fact]
+    public void A_blueprint_read_twice_is_reported_when_the_player_then_leaves_the_game()
+    {
+        var screen = new FakeScreen { Heading = [Open], Details = Propulsor };
+        var watcher = new FabricatorWatcher(screen, BlueprintCatalog.Default);
+        watcher.Look(Ct);
+        Assert.True(watcher.TryTake(out _));
+        (screen.Heading, screen.Details) = (null, Arms("KARNA RIFLE"));   // in front for the name, gone for the heading
+        Assert.False(watcher.Look(Ct));
+        Assert.True(watcher.TryTake(out var selected));
+        Assert.Equal("Karna Rifle", selected.Name);
+    }
+
+    [Fact]
+    public void What_was_read_before_it_was_turned_off_is_not_published_after()
+    {
+        using var off = new CancellationTokenSource();
+        var watcher = new FabricatorWatcher(new FakeScreen(), BlueprintCatalog.Default);
+        off.Cancel();   // after the last look at the screen, before the result is handed over
+        watcher.Publish(new("SOMEBODY'S CHAT MESSAGE", false), off.Token);
+        Assert.False(watcher.TryTake(out _));
+    }
+
+    [Theory]
+    [InlineData(false)]   // turned off
+    [InlineData(true)]    // on, but showing sample data
+    public void The_card_never_shows_what_was_read_while_the_reader_is_off(bool on)
+    {
+        var settings = new OrbitOSSettings { WatchFabricatorScreen = on };
+        using var vm = new StarCitizenViewModel(() => settings, devMode: () => on) { Fabricator = new(new FakeScreen(), BlueprintCatalog.Default) };
+        if (on) vm.Start();
+        vm.Fabricator.Publish(new("SOMEBODY'S CHAT MESSAGE", false), CancellationToken.None);
+        vm.Fabricator.Publish(new("Palatino Arms", true), CancellationToken.None);
+        vm.PumpBlueprints();
+        Assert.Equal("", vm.Blueprints.ReaderNote);
+        Assert.DoesNotContain("Palatino Arms", vm.Blueprints.Seen);
+        Assert.False(vm.Fabricator.TryTake(out _));   // and not later either
     }
 
     /// <summary>

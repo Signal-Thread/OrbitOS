@@ -35,11 +35,16 @@ public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog cat
     /// </summary>
     internal static readonly TimeSpan ReadingPause = TimeSpan.FromMilliseconds(400);
 
+    /// <summary>How many looks in a row may leave out the heading.</summary>
+    private const int MaxLooksWithoutHeading = 2;
+
     private readonly ConcurrentQueue<FabricatorSelection> _seen = new();
+    private readonly Lock _gate = new();   // the player turns it off on another thread than the one that reads
     private CancellationTokenSource? _running;
     private Task _loop = Task.CompletedTask;
     private volatile FabricatorWatch _state;
     private FabricatorSelection? _last, _reported;
+    private int _looksWithoutHeading;
 
     /// <summary>The one for this PC; away from Windows it is not supported and does nothing.</summary>
     public static FabricatorWatcher CreateForPlatform(IReadOnlyList<string> gameProcessNames)
@@ -68,7 +73,7 @@ public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog cat
         {
             _running!.Cancel();
             _running = null;
-            _seen.Clear();
+            lock (_gate) _seen.Clear();
         }
     }
 
@@ -107,13 +112,13 @@ public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog cat
     /// <summary>One look at the screen. True while the fabricator is open.</summary>
     internal bool Look(CancellationToken ct = default)
     {
-        // A blueprint that is still selected is enough to know that the fabricator is open. Reading the heading each time
-        // too would leave the player's next choices unread for longer.
-        if (_last is not { Known: true })
-        {
-            if (screen.Read(FabricatorScreen.Heading) is not { } heading) return Closed(ReadingPause);
-            if (!FabricatorScreen.IsOpen(heading)) return Closed(WaitingPause);
-        }
+        // While a blueprint stays selected, most looks leave out the heading: reading it takes time in which the player's
+        // next choice would go unread. Another screen can look like the panel, so it is never left out for long.
+        var checkedNow = _last is not { Known: true } || _looksWithoutHeading >= MaxLooksWithoutHeading;
+        if (checkedNow && HeadingIsThere() is var there and not true) return Closed(there is null ? ReadingPause : WaitingPause);
+        if (!checkedNow) _looksWithoutHeading++;
+        Pause = ReadingPause;
+
         // Read the same twice in a row: the first look can catch the screen as it changes. The second is taken at once,
         // because the player may be clicking through the list.
         for (var read = 0; read < 2; read++)
@@ -124,13 +129,41 @@ public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog cat
             _last = selected;
             if (selected is null || selected == _reported) break;
             if (!same) continue;
-            if (ct.IsCancellationRequested) return false;
+            if (!checkedNow)
+            {
+                if (ct.IsCancellationRequested) return false;
+                // Nothing new is reported from a screen that is not the fabricator. When the player has just left the game
+                // there is no telling, and a blueprint still counts.
+                var still = HeadingIsThere();
+                if (still is null && selected.Known) Publish(selected, ct);
+                if (still is not true) return Closed(still is null ? ReadingPause : WaitingPause);
+                Pause = TimeSpan.Zero;   // that took as long as a pause
+            }
             _reported = selected;
-            _seen.Enqueue(selected);
+            Publish(selected, ct);
             break;
         }
-        Pause = ReadingPause;
+        if (_looksWithoutHeading >= MaxLooksWithoutHeading) Pause = TimeSpan.Zero;   // the next look takes longer
         return true;
+    }
+
+    /// <summary>Whether the fabricator's heading is on the screen, or null when the game is not in front.</summary>
+    private bool? HeadingIsThere()
+    {
+        _looksWithoutHeading = 0;
+        return screen.Read(FabricatorScreen.Heading) is { } heading ? FabricatorScreen.IsOpen(heading) : null;
+    }
+
+    /// <summary>
+    /// Hands over what was read, unless the reader was turned off since. <see cref="Set"/> cancels first and then empties
+    /// the queue, so nothing read before it can turn up after it.
+    /// </summary>
+    internal void Publish(FabricatorSelection selected, CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            if (!ct.IsCancellationRequested) _seen.Enqueue(selected);
+        }
     }
 
     /// <summary>Reads what is selected. False when the game is not in front any more.</summary>
@@ -138,9 +171,9 @@ public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog cat
     {
         selected = null;
         if (screen.Read(FabricatorScreen.Name) is not { } name) return false;
-        selected = FabricatorScreen.Selected(name, catalog);
+        selected = FabricatorScreen.Selected(name, catalog, isPart: true);
         if (selected is { Known: true } || ct.IsCancellationRequested) return true;
-        // Not there, or not all of it: the window may have another shape.
+        // Not there, or not all of it: the name has more lines, or the window another shape.
         if (screen.Read(FabricatorScreen.Details) is not { } details) return false;
         selected = FabricatorScreen.Selected(details, catalog) ?? selected;
         return true;

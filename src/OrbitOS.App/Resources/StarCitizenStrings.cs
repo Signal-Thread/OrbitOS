@@ -156,6 +156,10 @@ public static class StarCitizenStrings
     public static string SignatureReaderExplained => Get(nameof(SignatureReaderExplained));
     /// <summary>What the refinery reader looks at.</summary>
     public static string RefineryReaderExplained => Get(nameof(RefineryReaderExplained));
+    /// <summary>What the contract reader looks at.</summary>
+    public static string ContractReaderExplained => Get(nameof(ContractReaderExplained));
+    /// <summary>What the salvage reader looks at.</summary>
+    public static string SalvageReaderExplained => Get(nameof(SalvageReaderExplained));
     /// <summary>The About notice (Settings and the open-source window): compatibility statement plus disclaimer.</summary>
     public static string AboutNotice => Get(nameof(AboutNotice));
     /// <summary>Support and privacy contact address.</summary>

@@ -25,6 +25,12 @@ public enum ScreenFeature
 
     /// <summary>The jobs at a refinery.</summary>
     Refinery,
+
+    /// <summary>The contract selected on the contracts page.</summary>
+    Contract,
+
+    /// <summary>How full the salvage depot is.</summary>
+    Salvage,
 }
 
 // What is read off the screen, and the cards it goes to. Off until the player turns it on, and never on sample data.
@@ -40,6 +46,7 @@ public sealed partial class StarCitizenViewModel
     private static readonly TimeSpan KeepJobs = TimeSpan.FromDays(7);
 
     private int? _lastSignature;
+    private DepotReading? _depot;
 
     /// <summary>Reads the screens the player has on.</summary>
     internal ScreenReaders Screen { get; init; } = ScreenReaders.CreateForPlatform(ScOverlayContent.GameProcessNames);
@@ -59,6 +66,14 @@ public sealed partial class StarCitizenViewModel
     /// <summary>Why the last choice made on the Mining card did not fully take; empty when it did.</summary>
     [ObservableProperty] private string _miningReaderProblem = "";
 
+    /// <summary>How full the salvage depot was when it was last read, or "".</summary>
+    [ObservableProperty] private string _salvageDepot = "";
+    /// <summary>What the salvage reader is doing, or "" while it is off.</summary>
+    [ObservableProperty] private string _salvageReaderStatus = "";
+    [ObservableProperty] private bool _canTurnOnSalvage;
+    /// <summary>Why the last choice made on the Salvage card did not fully take; empty when it did.</summary>
+    [ObservableProperty] private string _salvageReaderProblem = "";
+
     /// <summary>The player's refinery jobs, the one done first at the top.</summary>
     public ObservableCollection<ScRefineryJobRow> RefineryJobs { get; } = new();
 
@@ -69,6 +84,7 @@ public sealed partial class StarCitizenViewModel
     {
         Reputation.Show(OnSample ? ScSampleScreen.Reputation(Clock()) : null);
         ShowRefineryJobs();
+        ShowDepot(OnSample ? new(4, 13) : null);
     }
 
     private bool IsWanted(ScreenFeature feature) => !OnSample && feature switch
@@ -76,6 +92,8 @@ public sealed partial class StarCitizenViewModel
         ScreenFeature.Fabricator => _settings().WatchFabricatorScreen,
         ScreenFeature.Reputation => _settings().ReadReputationScreen,
         ScreenFeature.Signature => _settings().ReadScannerSignature,
+        ScreenFeature.Contract => _settings().ReadContractScreen,
+        ScreenFeature.Salvage => _settings().ReadSalvageDepot,
         _ => _settings().ReadRefineryScreen,
     };
 
@@ -84,6 +102,8 @@ public sealed partial class StarCitizenViewModel
         ScreenFeature.Fabricator => Screen.Fabricator,
         ScreenFeature.Reputation => Screen.Reputation,
         ScreenFeature.Signature => Screen.Signature,
+        ScreenFeature.Contract => Screen.Contract,
+        ScreenFeature.Salvage => Screen.Salvage,
         _ => Screen.Refinery,
     };
 
@@ -94,6 +114,7 @@ public sealed partial class StarCitizenViewModel
     {
         if (!IsWanted(ScreenFeature.Fabricator) && Screen.StateOf(Screen.Fabricator) != ScreenWatch.Off) Blueprints.ClearSeen();
         Screen.Signature.Scanning = TelemetryLive && snap?.Actor?.OperatorMode is ScOperatorMode.Mining or ScOperatorMode.Scanning;
+        Screen.Salvage.Salvaging = TelemetryLive && snap?.Actor?.OperatorMode is ScOperatorMode.Salvage;
         foreach (var feature in Enum.GetValues<ScreenFeature>()) Screen.Set(PageOf(feature), IsWanted(feature));
 
         while (Screen.Fabricator.TryTake(out var name)) Blueprints.NoteSeen(name);
@@ -102,6 +123,9 @@ public sealed partial class StarCitizenViewModel
         while (Screen.Signature.TryTake(out var rock)) NoteSignature(rock.Signature);
         while (Screen.Refinery.TryTake(out var refinery))
             if (!OnTestServer) NoteRefineryJobs(refinery);
+        while (Screen.Contract.TryTake(out var contract)) NoteContract(contract);
+        while (Screen.Salvage.TryTake(out var depot)) NoteDepot(depot);
+        if (!OnSample && !IsWanted(ScreenFeature.Salvage)) ShowDepot(null);
 
         Blueprints.CanTurnOnReader = CanTurnOn(ScreenFeature.Fabricator);
         Blueprints.ReaderStatus = Status(ScreenFeature.Fabricator, "Watching the screen for the fabricator", "Reading the fabricator");
@@ -112,6 +136,10 @@ public sealed partial class StarCitizenViewModel
         SignatureStatus = Status(ScreenFeature.Signature, "Reads the signature off the scanner while you scan or mine", "Reading the scanner");
         CanTurnOnRefinery = CanTurnOn(ScreenFeature.Refinery);
         RefineryStatus = Status(ScreenFeature.Refinery, "Watching the screen for a refinery's terminal", "Reading the refinery");
+        CanTurnOnContract = CanTurnOn(ScreenFeature.Contract);
+        ContractReaderStatus = Status(ScreenFeature.Contract, "Watching the screen for the mobiGlas contracts page", "Reading the contracts page");
+        CanTurnOnSalvage = CanTurnOn(ScreenFeature.Salvage);
+        SalvageReaderStatus = Status(ScreenFeature.Salvage, "Reads the depot off the salvage view while you salvage", "Reading the salvage view");
         if (!OnSample) CheckRefineryJobs();
     }
 
@@ -131,6 +159,8 @@ public sealed partial class StarCitizenViewModel
             ScreenFeature.Fabricator => d with { WatchFabricatorScreen = on },
             ScreenFeature.Reputation => d with { ReadReputationScreen = on },
             ScreenFeature.Signature => d with { ReadScannerSignature = on },
+            ScreenFeature.Contract => d with { ReadContractScreen = on },
+            ScreenFeature.Salvage => d with { ReadSalvageDepot = on },
             _ => d with { ReadRefineryScreen = on },
         });
         var problem = saved ? ""
@@ -138,6 +168,8 @@ public sealed partial class StarCitizenViewModel
             : "The screen is not watched any more, but that was not saved: it may be on again when OrbitOS restarts.";
         if (feature == ScreenFeature.Fabricator) Blueprints.ReaderProblem = problem;
         else if (feature == ScreenFeature.Reputation) Reputation.Problem = problem;
+        else if (feature == ScreenFeature.Contract) ContractReaderProblem = problem;
+        else if (feature == ScreenFeature.Salvage) SalvageReaderProblem = problem;
         else MiningReaderProblem = problem;
         PumpScreen(_feeds.Snapshot);
     }
@@ -165,19 +197,36 @@ public sealed partial class StarCitizenViewModel
         _lastSignature = signature;
     }
 
+    /// <summary>The depot was read: on the card, and said once when it is full.</summary>
+    internal void NoteDepot(DepotReading depot)
+    {
+        if (depot.IsFull && _depot?.IsFull != true) Announce?.Invoke($"Salvage depot full: {depot.Capacity} SCU", true);
+        ShowDepot(depot);
+    }
+
+    private void ShowDepot(DepotReading? depot)
+    {
+        _depot = depot;
+        SalvageDepot = depot is null ? "" : $"{depot.Filled} of {depot.Capacity} SCU ({100 * depot.Filled / depot.Capacity}%)";
+    }
+
     /// <summary>
-    /// The terminal lists every job that still runs at its station, so it replaces those. With fewer than are saved, one may
-    /// have been missed in reading: then only the ones it does list are replaced, told by when they are done. Finished ones
-    /// stay until the player takes them off.
+    /// Adds the jobs on the terminal, in place of the same ones read before, told by when they are done. The others stay: the
+    /// terminal scrolls sideways, so it need not show all of them. Any stays until the player takes it off.
     /// </summary>
     internal void NoteRefineryJobs(RefineryReading reading)
     {
         var now = Clock();
         var jobs = _settings().RefineryJobs;
         var running = jobs.Where(j => j.DoneAt > now && string.Equals(j.Station, reading.Station, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (reading.Jobs.Count < running.Count)
-            running = reading.Jobs.Select(r => running.Where(j => (now + r.Left - j.DoneAt).Duration() < SameJob).MinBy(j => (now + r.Left - j.DoneAt).Duration())).OfType<SavedRefineryJob>().ToList();
-        jobs.RemoveAll(running.Contains);
+        foreach (var read in reading.Jobs)
+        {
+            if (running.Where(j => Apart(j) < SameJob).MinBy(Apart) is not { } same) continue;
+            running.Remove(same);
+            jobs.Remove(same);
+
+            TimeSpan Apart(SavedRefineryJob j) => (now + read.Left - j.DoneAt).Duration();
+        }
         jobs.AddRange(reading.Jobs.Select(j => new SavedRefineryJob { Station = reading.Station, Materials = j.Materials, DoneAt = now + j.Left }));
         _saveSettings?.Invoke();
         ShowRefineryJobs();

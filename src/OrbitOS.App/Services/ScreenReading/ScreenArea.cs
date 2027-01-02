@@ -19,7 +19,7 @@ public readonly record struct ScreenArea(double Left, double Top, double Right, 
     /// </summary>
     public bool FromCentre { get; init; }
 
-    /// <summary>The size, in pixels, the longer side is brought to before the text is looked for. Small text needs more, which takes longer.</summary>
+    /// <summary>The size, in pixels, the longer side is brought to before the text is looked for, also when it is smaller. Small text needs more, which takes longer.</summary>
     public int Detail { get; init; } = 800;
 
     /// <summary>Where it is in a window of this size.</summary>

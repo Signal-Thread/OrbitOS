@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using OrbitOS.App.Services;
+using OrbitOS.App.Services.Contracts;
 using SignalThread.Orbit.GameLog;
 using SignalThread.Orbit.Telemetry;
 
@@ -34,6 +35,50 @@ public sealed partial class StarCitizenViewModel
     [ObservableProperty] private string _trackedTimeLeft = None;
     /// <summary>The last contract payout put down to a tracked contract ("+25,000 aUEC for ..."), or "".</summary>
     [ObservableProperty] private string _lastPayout = "";
+
+    /// <summary>What the contract reader is doing, or "" while it is off.</summary>
+    [ObservableProperty] private string _contractReaderStatus = "";
+    [ObservableProperty] private bool _canTurnOnContract;
+    /// <summary>Why the last choice made about the reader did not fully take; empty when it did.</summary>
+    [ObservableProperty] private string _contractReaderProblem = "";
+
+    /// <summary>More than anyone looks through between two contracts.</summary>
+    private const int MaxContractsRead = 100;
+
+    /// <summary>The log's line about accepting a contract, and the last look at its offer, need not come in that order.</summary>
+    private static readonly TimeSpan AcceptLag = TimeSpan.FromSeconds(10);
+
+    private readonly List<(ContractReading Read, DateTimeOffset At)> _contractsRead = [];
+
+    /// <summary>Keeps what the contracts page said, until OrbitOS closes.</summary>
+    internal void NoteContract(ContractReading read)
+    {
+        _contractsRead.Add((read, Clock()));
+        if (_contractsRead.Count > MaxContractsRead) _contractsRead.RemoveAt(0);
+    }
+
+    /// <summary>
+    /// What was read about a contract the player has: from the page of that contract itself, or else the last offer with its title
+    /// before they accepted it. Many contracts share a title, and pay differently.
+    /// </summary>
+    private (ContractReading Read, DateTimeOffset At)? ReadOf(ScContract contract, IEnumerable<ScContract> active)
+    {
+        if (OnSample) return (ScSampleScreen.Contract(contract.Title), Clock());
+        var same = _contractsRead.Where(r => ContractScreen.IsSameTitle(r.Read.Title, contract.Title)).ToList();
+        var only = active.Count(c => c.Title == contract.Title) == 1;
+        var found = same.FindLast(r => only && !r.Read.IsOffer && r.At >= contract.AcceptedAt);
+        if (found.Read is null) found = same.FindLast(r => r.Read.IsOffer && r.At <= contract.AcceptedAt + AcceptLag);
+        return found.Read is null ? null : found;
+    }
+
+    /// <summary>The lines about a contract that come from the screen.</summary>
+    private IEnumerable<string> ScreenLines(ScContract contract, IEnumerable<ScContract> active, DateTimeOffset now)
+    {
+        if (ReadOf(contract, active) is not var (read, at)) yield break;
+        yield return $"   {read.Reward.ToString("N0", Inv)} aUEC" + (read.Giver.Length > 0 ? $" · {read.Giver}" : "")
+            + (at + read.Left - now is { } left ? left > TimeSpan.Zero ? $" · {Elapsed(left)} left" : " · out of time" : "");
+        if (read.DropOffs.Count > 0) yield return $"   Deliver to {string.Join(", ", read.DropOffs)}";
+    }
 
     private void ShowContract(ScTelemetrySnapshot? snap, DateTimeOffset now)
     {

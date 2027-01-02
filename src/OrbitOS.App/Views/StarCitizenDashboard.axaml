@@ -437,6 +437,20 @@
                       <TextBlock Grid.Row="2" Grid.Column="1" Classes="scvalue" Text="{Binding Sc.WreckResult}" FontWeight="SemiBold"
                                  IsVisible="{Binding Sc.WreckResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </Grid>
+                    <Grid ColumnDefinitions="110,*" Margin="0,0,0,8" IsVisible="{Binding Sc.SalvageDepot, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <TextBlock Classes="label" Text="Depot" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Classes="scvalue" Text="{Binding Sc.SalvageDepot}" ToolTip.Tip="When it was last read off the screen" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8"
+                          IsVisible="{Binding Sc.SalvageReaderStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <TextBlock Classes="label" Text="{Binding Sc.SalvageReaderStatus, StringFormat='● {0}'}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Classes="mini" Content="Turn off" VerticalAlignment="Center" Click="OnTurnOffReader" Tag="{x:Static vm:ScreenFeature.Salvage}"
+                              AutomationProperties.Name="Stop reading the salvage depot off the screen" />
+                    </Grid>
+                    <TextBlock Classes="label" Text="{Binding Sc.SalvageReaderProblem}" TextWrapping="Wrap" Margin="0,0,0,8"
+                               IsVisible="{Binding Sc.SalvageReaderProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <Button Classes="mini" Content="Show how full the depot is…" IsVisible="{Binding Sc.CanTurnOnSalvage}" Margin="0,0,0,8"
+                            Click="OnTurnOnReader" Tag="{x:Static vm:ScreenFeature.Salvage}" ToolTip.Tip="Needs to watch your screen. Explains how before it starts." />
                     <ContentControl Content="{Binding Sc.SalvageMarket}" />
                   </StackPanel>
                 </DataTemplate>

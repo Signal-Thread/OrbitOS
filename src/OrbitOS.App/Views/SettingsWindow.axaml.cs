@@ -73,6 +73,8 @@ public partial class SettingsWindow : Window
                      (FabricatorReaderToggle, s.WatchFabricatorScreen, FabricatorReaderExplained, StarCitizenStrings.FabricatorReaderExplained),
                      (SignatureReaderToggle, s.ReadScannerSignature, SignatureReaderExplained, StarCitizenStrings.SignatureReaderExplained),
                      (RefineryReaderToggle, s.ReadRefineryScreen, RefineryReaderExplained, StarCitizenStrings.RefineryReaderExplained),
+                     (ContractReaderToggle, s.ReadContractScreen, ContractReaderExplained, StarCitizenStrings.ContractReaderExplained),
+                     (SalvageReaderToggle, s.ReadSalvageDepot, SalvageReaderExplained, StarCitizenStrings.SalvageReaderExplained),
                  })
         {
             toggle.IsChecked = on;
@@ -259,6 +261,8 @@ public partial class SettingsWindow : Window
         ReadReputationScreen = ReputationReaderToggle.IsChecked == true,
         ReadScannerSignature = SignatureReaderToggle.IsChecked == true,
         ReadRefineryScreen = RefineryReaderToggle.IsChecked == true,
+        ReadContractScreen = ContractReaderToggle.IsChecked == true,
+        ReadSalvageDepot = SalvageReaderToggle.IsChecked == true,
         SpeakAlerts = SpeakAlertsToggle.IsChecked == true,
         TabFollowOff = [.. FollowToggles().Where(t => t.Toggle.IsChecked != true).Select(t => t.Activity)],
         TabFollowDelaySeconds = (int)(FollowDelayBox.Value ?? 0),

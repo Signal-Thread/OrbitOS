@@ -23,7 +23,8 @@ internal sealed class FakeScreen : IScreenReader
         OnRead?.Invoke();
         if (Problem is not null) throw Problem;
         var lines = area == Services.Blueprints.FabricatorScreen.Heading || area == Services.Reputation.ReputationScreen.Tabs
-            || area == Services.Mining.SignaturePage.Area || area == Services.Mining.RefineryScreen.Heading ? Top : Rest;
+            || area == Services.Mining.SignaturePage.Area || area == Services.Mining.RefineryScreen.Heading
+            || area == Services.Contracts.ContractScreen.Tabs ? Top : Rest;
         if (lines is not null && Picture is not null) look?.Invoke(Picture, lines);
         return lines;
     }

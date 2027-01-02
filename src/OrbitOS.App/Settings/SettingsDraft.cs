@@ -75,6 +75,11 @@ public sealed record SettingsDraft
 
     /// <summary>See <see cref="OrbitOSSettings.ReadRefineryScreen"/>.</summary>
     public bool ReadRefineryScreen { get; init; }
+    /// <summary>See <see cref="OrbitOSSettings.ReadContractScreen"/>.</summary>
+    public bool ReadContractScreen { get; init; }
+
+    /// <summary>See <see cref="OrbitOSSettings.ReadSalvageDepot"/>.</summary>
+    public bool ReadSalvageDepot { get; init; }
 
     /// <summary>See <see cref="OrbitOSSettings.SpeakAlerts"/>.</summary>
     public bool SpeakAlerts { get; init; }
@@ -168,6 +173,8 @@ public sealed record SettingsDraft
         ReadReputationScreen = s.ReadReputationScreen,
         ReadScannerSignature = s.ReadScannerSignature,
         ReadRefineryScreen = s.ReadRefineryScreen,
+        ReadContractScreen = s.ReadContractScreen,
+        ReadSalvageDepot = s.ReadSalvageDepot,
         SpeakAlerts = s.SpeakAlerts,
         TabFollowOff = s.TabFollowOff,
         TabFollowDelaySeconds = s.TabFollowDelaySeconds,
@@ -214,6 +221,8 @@ public sealed record SettingsDraft
         s.ReadReputationScreen = ReadReputationScreen;
         s.ReadScannerSignature = ReadScannerSignature;
         s.ReadRefineryScreen = ReadRefineryScreen;
+        s.ReadContractScreen = ReadContractScreen;
+        s.ReadSalvageDepot = ReadSalvageDepot;
         s.SpeakAlerts = SpeakAlerts;
         s.TabFollowOff = [.. TabFollowOff];
         s.TabFollowDelaySeconds = TabFollowDelaySeconds;
@@ -260,6 +269,8 @@ public sealed record SettingsDraft
         ReadReputationScreen = before.ReadReputationScreen && ReadReputationScreen,
         ReadScannerSignature = before.ReadScannerSignature && ReadScannerSignature,
         ReadRefineryScreen = before.ReadRefineryScreen && ReadRefineryScreen,
+        ReadContractScreen = before.ReadContractScreen && ReadContractScreen,
+        ReadSalvageDepot = before.ReadSalvageDepot && ReadSalvageDepot,
         SpeakAlerts = before.SpeakAlerts && SpeakAlerts,
         UexEnabled = before.UexEnabled && UexEnabled,
         UexTestMode = before.UexTestMode || UexTestMode,

@@ -1,5 +1,6 @@
 using Nexus.Core.Telemetry;
 using OrbitOS.App.Services.Blueprints;
+using OrbitOS.App.Services.Contracts;
 using OrbitOS.App.Services.Mining;
 using OrbitOS.App.Services.Reputation;
 
@@ -27,7 +28,7 @@ public sealed class ScreenReaders : IDisposable
     public ScreenReaders(IScreenReader screen)
     {
         _screen = screen;
-        _pages = [Fabricator, Reputation, Signature, Refinery];
+        _pages = [Fabricator, Reputation, Signature, Refinery, Contract, Salvage];
     }
 
     /// <summary>The ones for this PC; away from Windows they are not supported and do nothing.</summary>
@@ -45,6 +46,12 @@ public sealed class ScreenReaders : IDisposable
 
     /// <summary>The jobs at a refinery.</summary>
     public RefineryPage Refinery { get; } = new();
+
+    /// <summary>The contract selected on the mobiGlas contracts page.</summary>
+    public ContractPage Contract { get; } = new();
+
+    /// <summary>How full the salvage depot is.</summary>
+    public DepotPage Salvage { get; } = new();
 
     /// <summary>Whether this PC can do it.</summary>
     public bool IsSupported => _screen.IsSupported;

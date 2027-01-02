@@ -343,6 +343,16 @@
         </StackPanel>
 
         <StackPanel Spacing="8">
+          <TextBlock Text="CONTRACT DETAILS" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="ContractReaderToggle" Content="Show what my contracts pay and where they deliver (off by default)" />
+              <TextBlock x:Name="ContractReaderExplained" Classes="hint" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
           <TextBlock Text="MINING SIGNATURE" Classes="section" />
           <Border Classes="block">
             <StackPanel Spacing="10">
@@ -358,6 +368,16 @@
             <StackPanel Spacing="10">
               <CheckBox x:Name="RefineryReaderToggle" Content="Follow my refinery jobs and say when one is done (off by default)" />
               <TextBlock x:Name="RefineryReaderExplained" Classes="hint" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="SALVAGE DEPOT" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="SalvageReaderToggle" Content="Show how full my salvage depot is and say when it is full (off by default)" />
+              <TextBlock x:Name="SalvageReaderExplained" Classes="hint" />
             </StackPanel>
           </Border>
         </StackPanel>

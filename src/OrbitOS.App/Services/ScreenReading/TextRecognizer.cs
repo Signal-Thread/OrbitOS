@@ -31,9 +31,17 @@ public sealed class TextRecognizer : IDisposable
     /// <param name="picture">The picture.</param>
     /// <param name="detail">See <see cref="ScreenArea.Detail"/>.</param>
     public IReadOnlyList<ScreenLine> Read(SKBitmap picture, int detail = 800)
-        => _ocr.Detect(picture, Options with { ImgResize = detail }).TextBlocks.Where(b => !string.IsNullOrWhiteSpace(b.Text))
-            .Select(b => new ScreenLine(b.Text, b.BoxPoints.Min(p => p.X), b.BoxPoints.Min(p => p.Y), b.BoxPoints.Max(p => p.X), b.BoxPoints.Max(p => p.Y)))
+    {
+        // The library only makes a picture smaller, never larger.
+        var scale = (double)detail / Math.Max(picture.Width, picture.Height);
+        using var larger = scale > 1
+            ? picture.Resize(new SKImageInfo((int)(picture.Width * scale), (int)(picture.Height * scale), picture.ColorType, picture.AlphaType), new SKSamplingOptions(SKCubicResampler.Mitchell))
+            : null;
+        var back = larger is null ? 1 : 1 / scale;
+        return _ocr.Detect(larger ?? picture, Options with { ImgResize = detail }).TextBlocks.Where(b => !string.IsNullOrWhiteSpace(b.Text))
+            .Select(b => new ScreenLine(b.Text, back * b.BoxPoints.Min(p => p.X), back * b.BoxPoints.Min(p => p.Y), back * b.BoxPoints.Max(p => p.X), back * b.BoxPoints.Max(p => p.Y)))
             .ToList();
+    }
 
     /// <inheritdoc />
     public void Dispose() => _ocr.Dispose();

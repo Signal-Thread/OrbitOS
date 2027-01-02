@@ -111,6 +111,12 @@ public sealed class OrbitOSSettings : NexusSettings
     /// <summary>Look at the game's window for a refinery's terminal, and keep the jobs on it in <see cref="RefineryJobs"/>. Off by default, as above.</summary>
     public bool ReadRefineryScreen { get; set; }
 
+    /// <summary>Look at the game's window for the mobiGlas contracts page, and show what the contracts on it pay. Off by default, as above.</summary>
+    public bool ReadContractScreen { get; set; }
+
+    /// <summary>Read how full the depot is off the salvage view while salvaging.</summary>
+    public bool ReadSalvageDepot { get; set; }
+
     /// <summary>The player's ranks, as last read off the reputation page. Stays on this PC.</summary>
     public List<SavedStanding> Reputation { get => _reputation; set => _reputation = value ?? new(); }
     private List<SavedStanding> _reputation = new();

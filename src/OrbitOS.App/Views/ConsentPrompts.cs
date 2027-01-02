@@ -63,6 +63,10 @@ public static class ConsentPrompts
             StarCitizenStrings.ReputationReaderExplained, "Your factions and ranks"),
         ScreenFeature.Signature => Reader("Read the scanner", "Let OrbitOS read the signature off your screen?",
             StarCitizenStrings.SignatureReaderExplained, "The signatures it finds"),
+        ScreenFeature.Contract => Reader("Read contract details", "Let OrbitOS watch your screen for the contracts page?",
+            StarCitizenStrings.ContractReaderExplained, "Your contracts"),
+        ScreenFeature.Salvage => Reader("Read the salvage depot", "Let OrbitOS read how full the depot is off your screen?",
+            StarCitizenStrings.SalvageReaderExplained, "How much you salvaged"),
         _ => Reader("Follow your refinery jobs", "Let OrbitOS watch your screen for a refinery?",
             StarCitizenStrings.RefineryReaderExplained, "Your refinery jobs"),
     };

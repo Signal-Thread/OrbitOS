@@ -436,7 +436,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         LightFrames(active, ScShields.MayBeOff(snap.Vehicle));
     }
 
-    private void ShowSession()
+    internal void ShowSession()
     {
         var s = _session;
         if (s.Handle is { } h) Handle = h;
@@ -456,12 +456,13 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             ShipName = ScNames.Ship(piloting);
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = Clock();
         ContractSummary = $"{s.ActiveContracts.Count} active · {s.ContractsCompleted} done · {s.ContractsFailed} failed";
         var lines = new List<string>();
         foreach (var c in s.ActiveContracts.Values.OrderBy(c => c.AcceptedAt))
         {
             lines.Add($"{c.Title}  ({Elapsed(now - c.AcceptedAt)})");
+            lines.AddRange(ScreenLines(c, s.ActiveContracts.Values, now));
             lines.AddRange(c.Objectives.Select(o => (o.Done ? "   ✓ " : "   ○ ") + o.Objective));
         }
         SyncLines(ContractLines, lines, ref _contractsKey);

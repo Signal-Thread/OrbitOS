@@ -32,6 +32,8 @@ public static class FeatureStates
         ["read_reputation"] = s.ReadReputationScreen,
         ["read_signature"] = s.ReadScannerSignature,
         ["read_refinery"] = s.ReadRefineryScreen,
+        ["read_contract"] = s.ReadContractScreen,
+        ["read_salvage"] = s.ReadSalvageDepot,
         ["keybind_backup"] = s.KeybindBackup.Enabled,
         ["auto_download_updates"] = s.AutoDownloadUpdates,
         ["crash_reports"] = s.CrashReportingEnabled == true,

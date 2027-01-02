@@ -13,8 +13,8 @@ public sealed record RockReading(int Signature);
 /// </summary>
 public sealed partial class SignaturePage : ScreenPage<RockReading>
 {
-    /// <summary>Where the number is, just above the middle.</summary>
-    public static readonly ScreenArea Area = new(-0.35, 0.24, 0.35, 0.50) { FromCentre = true };
+    /// <summary>Where the number is, just above the middle. It moves with the player's head, and is tiny: about 12 pixels high at 1080p.</summary>
+    public static readonly ScreenArea Area = new(-0.35, 0.27, 0.35, 0.47) { FromCentre = true, Detail = 1500 };
 
     private volatile bool _scanning;
 
@@ -36,7 +36,7 @@ public sealed partial class SignaturePage : ScreenPage<RockReading>
             .Select(m => int.Parse(m.Groups[1].Value + m.Groups[2].Value, CultureInfo.InvariantCulture))
             .Where(n => ScSignatures.Rocks(n).Count > 0).Distinct().Take(2).ToList() is [var one] ? one : null;
 
-    /// <summary>"3,170", with at most one sign in front for the icon, and nothing behind: "3,170 m" is a distance.</summary>
-    [GeneratedRegex(@"^\s*(?:[^\d\s.,+-]\s*)?(\d{1,3})[.,]?\s?(\d{3})\s*$")]
+    /// <summary>"3,170", with nothing behind: "3,170 m" is a distance. The icon in front can be read as one sign, or as a digit: "2 3,170".</summary>
+    [GeneratedRegex(@"^\s*(?:[^\d\s.,+-]\s*|\d\s+)?(\d{1,3})[.,:/]{0,2}\s?(\d{3})\s*$")]
     private static partial Regex Number();
 }

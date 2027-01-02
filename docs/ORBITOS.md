@@ -22,7 +22,7 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   (contracts, party, crime, shard and so on).
 - **The logs the game saved of earlier sessions** (`logbackups`, next to `Game.log`), once each, for the blueprints you received.
 - **The game's screen, optional and off by default** (Windows only), each on its own switch: the blueprint you select at the
-  fabricator, your ranks on the mobiGlas reputation page, the signature on the scanner, and the jobs at a refinery.
+  fabricator, your ranks on the mobiGlas reputation page, the signature on the scanner, the jobs at a refinery, what your contracts pay, and how full the salvage depot is.
 - **Community data, optional and off by default**: ship specs and cargo grids, blueprints, the missions that reward them, their materials and where those are mined from the
   Star Citizen Wiki API (`api.star-citizen.wiki`), and commodity and player marketplace prices from UEX Corp (`api.uexcorp.uk`). The UEX trade log, a separate
   opt-in, reads UEX's terminal and commodity lists and commodity names from the wiki.
@@ -38,7 +38,9 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   - *Blueprints*: FABRICATION KIOSK in the top left, then the selected blueprint's name. It asks before adding it to the Owned list.
   - *Reputation*: the tabs CAREER and DOSSIER of the mobiGlas, then the faction's page below them.
   - *Mining signature*: no heading; the middle of the window about once a second, only while telemetry says you scan or mine.
-  - *Refinery jobs*: REFINEMENT CENTER in the top third, then the whole window.
+  - *Refinery jobs*: REFINEMENT CENTER near the top, then most of the window.
+  - *Contract details*: the tabs OFFERS and BEACONS of the mobiGlas, then the selected contract. Kept in memory only.
+  - *Salvage depot*: no heading; right of and below the middle about once a second, only while telemetry says you salvage. Kept in memory only.
 
   Anything in front of the game in those parts is in the picture too. The pictures are read on your PC and never saved. It needs
   the game in English, in Borderless or Windowed mode.

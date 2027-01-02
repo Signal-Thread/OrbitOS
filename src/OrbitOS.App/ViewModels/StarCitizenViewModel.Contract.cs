@@ -48,6 +48,9 @@ public sealed partial class StarCitizenViewModel
     /// <summary>The log's line about accepting a contract, and the last look at its offer, need not come in that order.</summary>
     private static readonly TimeSpan AcceptLag = TimeSpan.FromSeconds(10);
 
+    /// <summary>An offer read this long before is the one they were looking at when they accepted it.</summary>
+    private static readonly TimeSpan LookingAt = TimeSpan.FromMinutes(2);
+
     private readonly List<(ContractReading Read, DateTimeOffset At)> _contractsRead = [];
 
     /// <summary>Keeps what the contracts page said, until OrbitOS closes.</summary>
@@ -59,7 +62,7 @@ public sealed partial class StarCitizenViewModel
 
     /// <summary>
     /// What was read about a contract the player has: from the page of that contract itself, or else the last offer with its title
-    /// before they accepted it. Many contracts share a title, and pay differently.
+    /// before they accepted it, or when that is long ago, the first right after. Many contracts share a title, and pay differently.
     /// </summary>
     private (ContractReading Read, DateTimeOffset At)? ReadOf(ScContract contract, IEnumerable<ScContract> active)
     {
@@ -67,7 +70,12 @@ public sealed partial class StarCitizenViewModel
         var same = _contractsRead.Where(r => ContractScreen.IsSameTitle(r.Read.Title, contract.Title)).ToList();
         var only = active.Count(c => c.Title == contract.Title) == 1;
         var found = same.FindLast(r => only && !r.Read.IsOffer && r.At >= contract.AcceptedAt);
-        if (found.Read is null) found = same.FindLast(r => r.Read.IsOffer && r.At <= contract.AcceptedAt + AcceptLag);
+        if (found.Read is null)
+        {
+            found = same.FindLast(r => r.Read.IsOffer && r.At <= contract.AcceptedAt);
+            if ((found.Read is null || contract.AcceptedAt - found.At > LookingAt)
+                && same.Find(r => r.Read.IsOffer && r.At > contract.AcceptedAt && r.At <= contract.AcceptedAt + AcceptLag) is { Read: not null } after) found = after;
+        }
         return found.Read is null ? null : found;
     }
 
@@ -76,7 +84,7 @@ public sealed partial class StarCitizenViewModel
     {
         if (ReadOf(contract, active) is not var (read, at)) yield break;
         yield return $"   {read.Reward.ToString("N0", Inv)} aUEC" + (read.Giver.Length > 0 ? $" · {read.Giver}" : "")
-            + (at + read.Left - now is { } left ? left > TimeSpan.Zero ? $" · {Elapsed(left)} left" : " · out of time" : "");
+            + ((read.IsOffer ? contract.AcceptedAt : at) + read.Left - now is { } left ? left > TimeSpan.Zero ? $" · {Elapsed(left)} left" : " · out of time" : "");
         if (read.DropOffs.Count > 0) yield return $"   Deliver to {string.Join(", ", read.DropOffs)}";
     }
 

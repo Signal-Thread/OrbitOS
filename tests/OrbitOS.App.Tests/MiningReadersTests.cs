@@ -112,6 +112,19 @@ public sealed class MiningReadersTests
     }
 
     [Theory]
+    [InlineData("Ice", "Gold 1,240 cSCU", "Ice 96 cSCU")]   // the amount was missed
+    [InlineData("", "Gold 1,240 cSCU", "Ice 96 cSCU")]
+    [InlineData("Tin", "Gold 1,240 cSCU", "Ice 96 cSCU", "Tin")]
+    public void Jobs_that_are_done_at_the_same_time_are_told_apart_by_their_ores(string read, params string[] expected)
+    {
+        var settings = new OrbitOSSettings();
+        using var vm = new StarCitizenViewModel(() => settings) { Screen = new(new FakeScreen()), Clock = () => new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero) };
+        vm.NoteRefineryJobs(new("ARC-L1", [new("Gold 1,240 cSCU", TimeSpan.FromMinutes(40)), new("Ice 96 cSCU", TimeSpan.FromMinutes(40))]));
+        vm.NoteRefineryJobs(new("ARC-L1", [new(read, TimeSpan.FromMinutes(40))]));
+        Assert.Equal(expected, settings.RefineryJobs.Select(j => j.Materials).Order());
+    }
+
+    [Theory]
     [InlineData("A Refinery Work Order has been Completed at Levski", false)]
     [InlineData("A Refinery Work Order has been Completed at ARC-L1 Wide Forest Station", true)]
     [InlineData("Refinery work order completed", true)]

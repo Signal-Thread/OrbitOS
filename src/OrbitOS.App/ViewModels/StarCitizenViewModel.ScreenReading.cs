@@ -219,18 +219,30 @@ public sealed partial class StarCitizenViewModel
         var now = Clock();
         var jobs = _settings().RefineryJobs;
         var running = jobs.Where(j => j.DoneAt > now && string.Equals(j.Station, reading.Station, StringComparison.OrdinalIgnoreCase)).ToList();
-        foreach (var read in reading.Jobs)
+        // The fullest first, so that one without materials does not take the place of another's.
+        foreach (var read in reading.Jobs.OrderByDescending(j => j.Materials.Length))
         {
-            if (running.Where(j => Apart(j) < SameJob).MinBy(Apart) is not { } same) continue;
-            running.Remove(same);
-            jobs.Remove(same);
+            var job = new SavedRefineryJob { Station = reading.Station, Materials = read.Materials, DoneAt = now + read.Left };
+            var ores = Ores(read.Materials);
+            // Jobs can be done at the same time. An ore can be missed, but is not taken for another.
+            if (running.Where(j => Apart(j) < SameJob && (ores.IsSubsetOf(Ores(j.Materials)) || ores.IsSupersetOf(Ores(j.Materials))))
+                    .OrderByDescending(j => ores.SetEquals(Ores(j.Materials))).ThenBy(Apart).FirstOrDefault() is { } same)
+            {
+                running.Remove(same);
+                jobs.Remove(same);
+                if (same.Materials.Length > job.Materials.Length) job.Materials = same.Materials;   // this look missed some
+            }
+            jobs.Add(job);
 
-            TimeSpan Apart(SavedRefineryJob j) => (now + read.Left - j.DoneAt).Duration();
+            TimeSpan Apart(SavedRefineryJob j) => (job.DoneAt - j.DoneAt).Duration();
         }
-        jobs.AddRange(reading.Jobs.Select(j => new SavedRefineryJob { Station = reading.Station, Materials = j.Materials, DoneAt = now + j.Left }));
         _saveSettings?.Invoke();
         ShowRefineryJobs();
     }
+
+    /// <summary>The ores in "Gold 1,240 cSCU, Ice", without the amounts.</summary>
+    private static HashSet<string> Ores(string materials)
+        => materials.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(m => m.Split(' ')[0]).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Says when a job is done, and keeps the times on the card running.</summary>
     internal void CheckRefineryJobs()

@@ -50,8 +50,16 @@ public sealed class ContractReaderTests
     {
         Assert.Null(ContractScreen.Read(Box, Height));
         Assert.Null(ContractScreen.Read([At("Please select a contract.", 0.45, 0.33)], Height));
-        Assert.Null(ContractScreen.Read(Hauling.Select(l => l.Text == "88,000" ? l with { Text = "88,0O0" } : l).ToArray(), Height));
     }
+
+    [Theory]
+    [InlineData("88,000", 88_000)]
+    [InlineData("¤ 88,000", 88_000)]
+    [InlineData("88,0O0", null)]
+    [InlineData("88,0O5", null)]
+    [InlineData("l5,000", null)]
+    public void Only_a_whole_reward_is_read(string text, int? reward)
+        => Assert.Equal(reward, ContractScreen.Read(Hauling.Select(l => l.Text == "88,000" ? l with { Text = text } : l).ToArray(), Height)?.Reward);
 
     [Theory]
     [InlineData("Defend InterSec Operative", "Defend Intersec Operative", true)]
@@ -83,6 +91,23 @@ public sealed class ContractReaderTests
         vm.NoteContract(new("Supply Run", false, 90_000, "Covalex", TimeSpan.Zero, []));
         vm.ShowSession();
         Assert.Contains("   90,000 aUEC · Covalex · out of time", vm.ContractLines);
+    }
+
+    [Theory]
+    [InlineData(1, "88,000")]    // looked at just before accepting it; the other is the next one in the list
+    [InlineData(60, "20,000")]   // that was another one, an hour ago
+    public void Of_offers_with_one_title_the_one_looked_at_when_accepting_counts(int minutesBefore, string shown)
+    {
+        var accepted = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        var now = accepted.AddMinutes(-minutesBefore);
+        using var vm = new StarCitizenViewModel(() => new OrbitOSSettings()) { Screen = new(new FakeScreen()), Clock = () => now };
+        vm.NoteContract(Offer("Supply Run", 88_000) with { Left = TimeSpan.FromMinutes(10) });
+        vm.ApplyLogEvent(new ContractUpdated(accepted, ContractChange.Accepted, "Supply Run", "a"));
+        now = accepted.AddSeconds(5);
+        vm.NoteContract(Offer("Supply Run", 20_000) with { Left = TimeSpan.FromMinutes(10) });
+        now = accepted;
+        vm.ShowSession();
+        Assert.Contains($"   {shown} aUEC · Covalex · 10 min left", vm.ContractLines);   // counted from accepting it
     }
 
     [Fact]

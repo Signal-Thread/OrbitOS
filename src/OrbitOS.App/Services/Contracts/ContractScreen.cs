@@ -43,7 +43,7 @@ public static partial class ContractScreen
     {
         var unit = height / PageHeight;
         if (Find(lines, "REWARD") is not { } reward || Value(reward) is not { } paid || Amount().Match(paid) is not { Success: true } amount
-            || !int.TryParse(amount.Value.Replace(",", ""), NumberStyles.None, CultureInfo.InvariantCulture, out var auec) || auec == 0) return null;
+            || !int.TryParse(amount.Groups[1].Value.Replace(",", ""), NumberStyles.None, CultureInfo.InvariantCulture, out var auec) || auec == 0) return null;
 
         var title = string.Join(' ', lines.Where(l => l.Height >= TitleHeight * unit && l.Middle < TitleBottom * unit && l.Right < reward.Left)
             .OrderBy(l => l.Middle).Select(l => l.Text.Trim()));
@@ -82,8 +82,8 @@ public static partial class ContractScreen
         static string Digits(string s) => string.Concat(s.Where(char.IsAsciiDigit));
     }
 
-    /// <summary>"88,000", with at most the currency's sign in front.</summary>
-    [GeneratedRegex(@"(?<![\d.,-])(?:\d{1,3}(?:,\d{3})+|\d+)$")]
+    /// <summary>"88,000", with at most the currency's sign in front. A letter touching it can be a misread digit: "l5,000".</summary>
+    [GeneratedRegex(@"^(?:[^\w\s.,-]\s*|[A-Za-z]\s+)?(\d{1,3}(?:,\d{3})+|\d+)$")]
     private static partial Regex Amount();
 
     [GeneratedRegex(@"^\W*(?:Deliver|Collect|Drop|Pick)\b", RegexOptions.IgnoreCase)]

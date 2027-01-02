@@ -46,7 +46,7 @@ public sealed class MiningSalvageCardTests
     }
 
     [Theory]
-    [InlineData("Iron", "Signatures: 4,270 (1 rock) · 8,540 (2) · 12,810 (3) · 17,080 (4) · 21,350 (5) · 25,620 (6)")]
+    [InlineData("Iron", "Signatures: 4,270 per rock. Multiples: 8,540 (2) · 12,810 (3) · 17,080 (4) · 21,350 (5) · 25,620 (6)")]
     [InlineData("Hadanite", "Signatures: 3,000 (hand-mining deposit) · 4,000 (ground-vehicle deposit), the same for every gem")]
     public void Picking_a_material_shows_its_signatures_without_prices(string material, string expected)
     {

@@ -16,7 +16,7 @@
     </Grid>
     <TextBlock Classes="scvalue" Text="{Binding Signatures}" TextWrapping="Wrap" Margin="0,0,0,6"
                IsVisible="{Binding Signatures, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-               ToolTip.Tip="The RS number the scanner shows for one rock, and for a cluster of that many. From community tables; a patch can change them." />
+               ToolTip.Tip="The RS number the scanner shows for one rock, and what that many rocks add up to. An ore may not come in clusters of every size. From community tables; a patch can change them." />
     <TextBlock Classes="label" Text="{Binding Status}" TextWrapping="Wrap" />
     <ItemsControl ItemsSource="{Binding Sections}">
       <ItemsControl.ItemTemplate>

@@ -10,7 +10,7 @@ namespace OrbitOS.App.Services;
 /// <remarks>
 /// Ore values: the tables scminer.rocks (marked 5.0), grimhex.net and starvein.app agree on, read December 2026. Panel and
 /// debris values: github.com/Diftic/SC_Signature_Scanner, extracted from the 4.7 game files. The game can change
-/// them in any patch. Largest cluster of one ore: dystopiandynasty.org/signatur, read January 2027.
+/// them in any patch.
 /// </remarks>
 public static class ScSignatures
 {
@@ -20,7 +20,7 @@ public static class ScSignatures
     /// <summary>The largest cluster of ground deposits considered.</summary>
     internal const int MaxDeposits = 20;
 
-    /// <summary>The cluster sizes listed for an ore: a community table has the common ores in clusters of up to six, the rare ones in fewer.</summary>
+    /// <summary>How many rocks the line for an ore goes up to. Plain multiples, not known cluster sizes: sources disagree on those.</summary>
     private const int ListedRocks = 6;
 
     private const int Panel = 2000, HandDeposit = 3000, GroundDeposit = 4000;
@@ -48,14 +48,14 @@ public static class ScSignatures
         return int.TryParse(digits, out var n) && n > 0 ? n : null;
     }
 
-    /// <summary>The signatures to look for when mining a material, in one line; null for anything that is not mined.</summary>
+    /// <summary>The signatures to look for when mining a material, in one line: one rock, and the multiples a cluster would add up to. Null for anything that is not mined.</summary>
     public static string? Of(string material)
     {
         if (Gems.Contains(material))
             return $"Signatures: {N(HandDeposit)} (hand-mining deposit) · {N(GroundDeposit)} (ground-vehicle deposit), the same for every gem";
         var one = Ores.FirstOrDefault(o => o.Ore == material).Signature;
         return one == 0 ? null
-            : $"Signatures: {N(one)} (1 rock) · " + string.Join(" · ", Enumerable.Range(2, ListedRocks - 1).Select(n => $"{N(one * n)} ({n})"));
+            : $"Signatures: {N(one)} per rock. Multiples: " + string.Join(" · ", Enumerable.Range(2, ListedRocks - 1).Select(n => $"{N(one * n)} ({n})"));
     }
 
     /// <summary>What a rock signature can be, fewest rocks first. Empty when no single ore fits.</summary>

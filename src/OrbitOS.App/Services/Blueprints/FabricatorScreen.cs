@@ -12,6 +12,11 @@ public readonly record struct ScreenLine(string Text, double Left, double Top, d
 /// <summary>A part of the game's window, as fractions of its width and height.</summary>
 public readonly record struct ScreenArea(double Left, double Top, double Right, double Bottom);
 
+/// <summary>What is selected at the fabricator.</summary>
+/// <param name="Name">The blueprint; when it is not <paramref name="Known"/>, the text read where its name should be, or "".</param>
+/// <param name="Known">The name is that of a blueprint.</param>
+public sealed record FabricatorSelection(string Name, bool Known);
+
 /// <summary>What the fabricator's screen says. The game moves the camera so that the screen fills most of the window.</summary>
 public static partial class FabricatorScreen
 {
@@ -20,6 +25,9 @@ public static partial class FabricatorScreen
 
     /// <summary>Where the selected blueprint's name is, above its statistics.</summary>
     public static readonly ScreenArea Details = new(0.5, 0.3, 1, 0.72);
+
+    /// <summary>The part of <see cref="Details"/> where it is in a wide window. Half the text, so it is read in half the time.</summary>
+    public static readonly ScreenArea Name = new(0.5, 0.38, 1, 0.62);
 
     private const string HeadingText = "FABRICATIONKIOSK", StatisticsText = "STATISTICS";
 
@@ -32,11 +40,10 @@ public static partial class FabricatorScreen
     });
 
     /// <summary>
-    /// The selected blueprint, or null when none is selected or its name can't be told for certain. From the bottom up
-    /// the panel has the heading STATISTICS, one line with the category and tier, and the name on one or more lines, all
-    /// starting at the same place.
+    /// What is selected, or null when nothing is. From the bottom up the panel has the heading STATISTICS, one line with the
+    /// category and tier, and the name on one or more lines, all starting at the same place.
     /// </summary>
-    public static string? SelectedBlueprint(IReadOnlyList<ScreenLine> details, BlueprintCatalog catalog)
+    public static FabricatorSelection? Selected(IReadOnlyList<ScreenLine> details, BlueprintCatalog catalog)
     {
         var headings = details.Where(l => BlueprintCatalog.Distance(BlueprintCatalog.Plain(l.Text), StatisticsText) <= 2).ToList();
         if (headings.Count != 1) return null;
@@ -46,7 +53,7 @@ public static partial class FabricatorScreen
             .OrderByDescending(l => l.Middle).ToList();
 
         // Further up it is not the category: that line was missed, and half a name could pass for another blueprint.
-        if (above.Count < 2 || statistics.Middle - above[0].Middle > 1.8 * height) return null;
+        if (above.Count < 2 || statistics.Middle - above[0].Middle > 1.8 * height) return new("", false);
         var name = new List<string>();
         var cutOff = false;
         var below = above[0];
@@ -59,7 +66,8 @@ public static partial class FabricatorScreen
             name.Insert(0, text);
             below = line;
         }
-        return catalog.Match(string.Join(' ', name), cutOff);
+        var read = string.Join(' ', name);
+        return catalog.Match(read, cutOff) is { } blueprint ? new(blueprint, true) : new(read.Trim(), false);
     }
 
     /// <summary>"Fabrication Time:" or "Crafting time", without the first letters that the name covers, and the letter mixed up with them.</summary>

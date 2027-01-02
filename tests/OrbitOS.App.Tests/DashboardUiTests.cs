@@ -282,6 +282,31 @@ public sealed class DashboardUiTests(HeadlessUi ui)
         }
     });
 
+    [Fact]
+    public Task Every_blueprint_seen_at_the_fabricator_is_asked_about_at_once() => ui.Run(() =>
+    {
+        using var app = new UiApp();
+        var window = Open(app, 1280, 800);
+        var blueprints = app.Dashboard.Blueprints;
+        foreach (var name in blueprints.Seen.ToList()) blueprints.DismissSeenCommand.Execute(name);
+
+        // One after the other, none answered, as when the player clicks through the list.
+        string[] names = ["Palatino Core Sunstone", "Antium Helmet Maroon", "Palatino Arms", "Karna Rifle Battery (35 cap)"];
+        foreach (var name in names)
+        {
+            blueprints.NoteSeen(name);
+            UiWindowExtensions.Settle();
+        }
+
+        var card = Container(window, "sc.blueprints");
+        var add = card.Shown<Button>().Where(b => names.Contains(b.CommandParameter) && b.Content is "Add").ToList();
+        Assert.Equal(names, add.Select(b => b.CommandParameter));
+        var at = add.Select(b => b.BoundsIn(card)).ToList();
+        Assert.All(at, b => Assert.True(b.Height > 0 && new Rect(card.Bounds.Size).Contains(b), $"{b} is outside the card, {card.Bounds.Size}"));
+        Assert.All(at.Zip(at.Skip(1)), p => Assert.True(p.First.Bottom <= p.Second.Top, "two rows overlap"));
+        window.Close();
+    });
+
     private static MainWindow Open(UiApp app, double width, double height) => new MainWindow { DataContext = app.Main }.Open(width, height);
 
     private static MasonryPanel Panel(Window window) => window.GetVisualDescendants().OfType<MasonryPanel>().First();

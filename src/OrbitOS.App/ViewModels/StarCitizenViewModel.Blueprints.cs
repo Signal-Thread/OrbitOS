@@ -84,7 +84,7 @@ public sealed partial class StarCitizenViewModel
         var on = !OnSample && _settings().WatchFabricatorScreen;
         if (!on && Fabricator.State != FabricatorWatch.Off) Blueprints.ClearSeen();
         Fabricator.Set(on);
-        while (Fabricator.TryTake(out var name)) Blueprints.NoteSeen(name);
+        while (Fabricator.TryTake(out var selected)) Blueprints.NoteSelected(selected);
         Blueprints.CanTurnOnReader = !OnSample && !on && Fabricator.IsSupported;
         Blueprints.ReaderStatus = Fabricator.State switch
         {

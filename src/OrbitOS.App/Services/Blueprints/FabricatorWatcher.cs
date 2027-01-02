@@ -21,21 +21,25 @@ public enum FabricatorWatch
 
 /// <summary>
 /// Only while the player has turned it on: looks for the fabricator's heading in the top left of the game's window, and
-/// while that is there, reads the name of the selected blueprint. The name is all that is kept.
+/// while the fabricator is open, reads the name of the selected blueprint. The name, or the text in its place,
+/// is all that is kept.
 /// </summary>
 public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog catalog, TimeProvider? clock = null) : IDisposable
 {
-    /// <summary>How often it looks whether the fabricator is open.</summary>
+    /// <summary>How long after a look at another screen of the game it looks for the fabricator again.</summary>
     internal static readonly TimeSpan WaitingPause = TimeSpan.FromSeconds(3);
 
-    /// <summary>How often it reads the name while it is.</summary>
-    internal static readonly TimeSpan ReadingPause = TimeSpan.FromMilliseconds(700);
+    /// <summary>
+    /// How long after it read the name it does so again, and after the game was not in front it checks whether it is now,
+    /// which takes no picture.
+    /// </summary>
+    internal static readonly TimeSpan ReadingPause = TimeSpan.FromMilliseconds(400);
 
-    private readonly ConcurrentQueue<string> _seen = new();
+    private readonly ConcurrentQueue<FabricatorSelection> _seen = new();
     private CancellationTokenSource? _running;
     private Task _loop = Task.CompletedTask;
     private volatile FabricatorWatch _state;
-    private string? _last, _reported;
+    private FabricatorSelection? _last, _reported;
 
     /// <summary>The one for this PC; away from Windows it is not supported and does nothing.</summary>
     public static FabricatorWatcher CreateForPlatform(IReadOnlyList<string> gameProcessNames)
@@ -68,12 +72,13 @@ public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog cat
         }
     }
 
-    /// <summary>The next blueprint that was selected at the fabricator, if there is one.</summary>
-    public bool TryTake(out string blueprint) => _seen.TryDequeue(out blueprint!);
+    /// <summary>The next thing that was selected at the fabricator, if there is one.</summary>
+    public bool TryTake(out FabricatorSelection selected) => _seen.TryDequeue(out selected!);
 
     private async Task RunAsync(Task previous, CancellationToken ct)
     {
         await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        Closed(WaitingPause);   // nothing is known from before it was turned off
         try
         {
             while (!ct.IsCancellationRequested)
@@ -81,7 +86,7 @@ public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog cat
                 var open = Look(ct);
                 if (ct.IsCancellationRequested) break;
                 _state = open ? FabricatorWatch.Reading : FabricatorWatch.Waiting;
-                await Task.Delay(open ? ReadingPause : WaitingPause, clock ?? TimeProvider.System, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                await Task.Delay(Pause, clock ?? TimeProvider.System, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
         catch (Exception ex)
@@ -96,24 +101,57 @@ public sealed class FabricatorWatcher(IScreenReader screen, BlueprintCatalog cat
         }
     }
 
+    /// <summary>How long after the last look the next one is.</summary>
+    internal TimeSpan Pause { get; private set; } = WaitingPause;
+
     /// <summary>One look at the screen. True while the fabricator is open.</summary>
     internal bool Look(CancellationToken ct = default)
     {
-        if (screen.Read(FabricatorScreen.Heading) is not { } heading || !FabricatorScreen.IsOpen(heading))
+        // A blueprint that is still selected is enough to know that the fabricator is open. Reading the heading each time
+        // too would leave the player's next choices unread for longer.
+        if (_last is not { Known: true })
         {
-            _last = _reported = null;
-            return false;
+            if (screen.Read(FabricatorScreen.Heading) is not { } heading) return Closed(ReadingPause);
+            if (!FabricatorScreen.IsOpen(heading)) return Closed(WaitingPause);
         }
-        if (ct.IsCancellationRequested) return false; // turned off meanwhile: don't look again
-        var name = screen.Read(FabricatorScreen.Details) is { } details ? FabricatorScreen.SelectedBlueprint(details, catalog) : null;
-        // Read the same twice in a row: the first look can catch the screen as it changes.
-        if (name is not null && name == _last && name != _reported && !ct.IsCancellationRequested)
+        // Read the same twice in a row: the first look can catch the screen as it changes. The second is taken at once,
+        // because the player may be clicking through the list.
+        for (var read = 0; read < 2; read++)
         {
-            _reported = name;
-            _seen.Enqueue(name);
+            if (ct.IsCancellationRequested) return false; // turned off meanwhile: don't look again
+            if (!TryRead(ct, out var selected)) return Closed(ReadingPause);
+            var same = selected == _last;
+            _last = selected;
+            if (selected is null || selected == _reported) break;
+            if (!same) continue;
+            if (ct.IsCancellationRequested) return false;
+            _reported = selected;
+            _seen.Enqueue(selected);
+            break;
         }
-        _last = name;
+        Pause = ReadingPause;
         return true;
+    }
+
+    /// <summary>Reads what is selected. False when the game is not in front any more.</summary>
+    private bool TryRead(CancellationToken ct, out FabricatorSelection? selected)
+    {
+        selected = null;
+        if (screen.Read(FabricatorScreen.Name) is not { } name) return false;
+        selected = FabricatorScreen.Selected(name, catalog);
+        if (selected is { Known: true } || ct.IsCancellationRequested) return true;
+        // Not there, or not all of it: the window may have another shape.
+        if (screen.Read(FabricatorScreen.Details) is not { } details) return false;
+        selected = FabricatorScreen.Selected(details, catalog) ?? selected;
+        return true;
+    }
+
+    /// <summary>The fabricator is not open, so what is selected next is news again.</summary>
+    private bool Closed(TimeSpan pause)
+    {
+        _last = _reported = null;
+        Pause = pause;
+        return false;
     }
 
     /// <inheritdoc />

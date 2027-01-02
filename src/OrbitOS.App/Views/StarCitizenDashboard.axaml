@@ -459,6 +459,8 @@
                     </Grid>
                     <TextBlock Classes="label" Text="{Binding ReaderProblem}" TextWrapping="Wrap" Margin="0,0,0,8"
                                IsVisible="{Binding ReaderProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="label" Text="{Binding ReaderNote}" TextWrapping="Wrap" Margin="0,0,0,8"
+                               IsVisible="{Binding ReaderNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <StackPanel IsVisible="{Binding HasSeen}" Margin="0,0,0,12">
                       <TextBlock Classes="label" Text="SEEN AT THE FABRICATOR. DO YOU HAVE THESE?" FontSize="11" LetterSpacing="1" TextWrapping="Wrap" />
                       <ItemsControl x:Name="BlueprintsSeen" ItemsSource="{Binding Seen}">

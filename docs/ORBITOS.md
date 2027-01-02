@@ -33,8 +33,11 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   below.
 - **Reading the fabricator's screen** (opt-in, default off) sends nothing, but it watches your screen: while Star Citizen is
   the window in front, it takes a picture of the top left part of the game's window about every 3 seconds and looks for the
-  words FABRICATION KIOSK. Only while they are there, it also reads the part with the blueprint's name, about once a second,
-  and then asks you whether to add that blueprint to the Owned list. Anything in front of the game in those parts is in the
+  words FABRICATION KIOSK. Only while the fabricator is open, it also reads the part with the blueprint's name, once or twice a
+  second (it checks every few seconds that the words are still there), and then asks you whether to add that blueprint to the Owned list. It asks about every one you select, so you can click
+  through several and answer later; leave each selected for about two seconds. When it does not ask, the Blueprints card says why:
+  you have that one already, you said you don't have it, or its name could not be matched, with the text it read. That text is
+  only shown there, never saved or sent. Anything in front of the game in those parts is in the
   picture too. The pictures are read on your PC and never saved. It needs the game in English, in Borderless or Windowed mode.
 - **Online lookups** (opt-in, default off): the ship's class name (e.g. `DRAK_Cutlass_Black`) to the Star
   Citizen Wiki API for specs and cargo grids, the ship names you look up on the Cargo grid card, and the blueprint names you search for and choose on the Blueprints card for the missions that

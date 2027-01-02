@@ -412,7 +412,7 @@ public sealed class FabricatorReaderTests
     public async Task Turned_on_again_it_looks_for_the_heading_first()
     {
         var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
-        using var page = new FabricatorPage(BlueprintCatalog.Default);
+        using var readers = new ScreenReaders(screen);
         readers.Set(readers.Fabricator, true);
         var seen = false;
         await Until(() => seen |= readers.Fabricator.TryTake(out _));

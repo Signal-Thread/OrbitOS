@@ -45,38 +45,54 @@ public sealed partial class StarCitizenViewModel
     /// <summary>More than anyone looks through while they have one contract; they are small.</summary>
     private const int MaxContractsRead = 1000;
 
-    /// <summary>The log's line about accepting a contract, and the last look at its offer, need not come in that order.</summary>
-    private static readonly TimeSpan AcceptLag = TimeSpan.FromSeconds(10);
+    /// <summary>
+    /// An offer that was on the screen this long before one was accepted is the one: the server can take a while to say so.
+    /// </summary>
+    private static readonly TimeSpan LookingAt = TimeSpan.FromSeconds(30);
 
-    /// <summary>An offer read this long before is the one they were looking at when they accepted it.</summary>
-    private static readonly TimeSpan LookingAt = TimeSpan.FromMinutes(2);
+    private readonly List<(ContractReading Read, DateTimeOffset At, DateTimeOffset Until)> _contractsRead = [];
 
-    private readonly List<(ContractReading Read, DateTimeOffset At)> _contractsRead = [];
+    /// <summary>The offer behind each contract that was accepted while it was on the screen.</summary>
+    private readonly Dictionary<(string Title, DateTimeOffset AcceptedAt), ContractReading> _acceptedOffers = [];
 
     /// <summary>Keeps what the contracts page said, until OrbitOS closes.</summary>
     internal void NoteContract(ContractReading read)
     {
-        _contractsRead.Add((read, Clock()));
+        var now = Clock();
+        _contractsRead.Add((read, now, now));
         if (_contractsRead.Count > MaxContractsRead) _contractsRead.RemoveAt(0);
     }
 
+    /// <summary>The page still says what was read last: it says so only once.</summary>
+    private void NoteContractShown(ContractReading? shown)
+    {
+        if (shown is not null && _contractsRead is [.., var last] && ReferenceEquals(last.Read, shown)) _contractsRead[^1] = last with { Until = Clock() };
+    }
+
     /// <summary>
-    /// What was read about a contract the player has: from the page of that contract itself, or else the last offer with its title
-    /// before they accepted it, or when that is long ago, the first right after. Many contracts share a title, and pay differently.
+    /// A contract was accepted: keeps the offer with its title that was on the screen. Many contracts share a title and pay
+    /// differently, so one seen earlier or later is no answer, and nor are those read so far for the next contract.
+    /// </summary>
+    private void NoteAccepted(GameLogEvent e)
+    {
+        if (e is not ContractUpdated { Change: ContractChange.Accepted } accepted) return;
+        var at = accepted.Timestamp;
+        if (_contractsRead.FindLast(r => r.Read.IsOffer && r.At <= at && at - r.Until <= LookingAt && ContractScreen.IsSameTitle(r.Read.Title, accepted.Title)) is { Read: { } offer })
+            _acceptedOffers[(accepted.Title, at)] = offer;
+        _contractsRead.RemoveAll(r => r.Read.IsOffer && r.At <= at);
+    }
+
+    /// <summary>
+    /// What was read about a contract the player has: from the page of that contract itself, or else its offer. Null when they do
+    /// not pay the same: then one of them is another contract with its title, or misread.
     /// </summary>
     private (ContractReading Read, DateTimeOffset At)? ReadOf(ScContract contract, IEnumerable<ScContract> active)
     {
         if (OnSample) return (ScSampleScreen.Contract(contract.Title), Clock());
-        var same = _contractsRead.Where(r => ContractScreen.IsSameTitle(r.Read.Title, contract.Title)).ToList();
-        var only = active.Count(c => c.Title == contract.Title) == 1;
-        var found = same.FindLast(r => only && !r.Read.IsOffer && r.At >= contract.AcceptedAt);
-        if (found.Read is null)
-        {
-            found = same.FindLast(r => r.Read.IsOffer && r.At <= contract.AcceptedAt);
-            if ((found.Read is null || contract.AcceptedAt - found.At > LookingAt)
-                && same.Find(r => r.Read.IsOffer && r.At > contract.AcceptedAt && r.At <= contract.AcceptedAt + AcceptLag) is { Read: not null } after) found = after;
-        }
-        return found.Read is null ? null : found;
+        var found = active.Count(c => c.Title == contract.Title) > 1 ? []
+            : _contractsRead.Where(r => !r.Read.IsOffer && r.At >= contract.AcceptedAt && ContractScreen.IsSameTitle(r.Read.Title, contract.Title)).Select(r => (r.Read, r.At)).ToList();
+        if (_acceptedOffers.TryGetValue((contract.Title, contract.AcceptedAt), out var offer)) found.Insert(0, (offer, contract.AcceptedAt));
+        return found.Select(r => r.Read.Reward).Distinct().Count() == 1 ? found[^1] : null;
     }
 
     /// <summary>The lines about a contract that come from the screen.</summary>
@@ -84,7 +100,7 @@ public sealed partial class StarCitizenViewModel
     {
         if (ReadOf(contract, active) is not var (read, at)) yield break;
         yield return $"   {read.Reward.ToString("N0", Inv)} aUEC" + (read.Giver.Length > 0 ? $" · {read.Giver}" : "")
-            + ((read.IsOffer ? contract.AcceptedAt : at) + read.Left - now is { } left ? left > TimeSpan.Zero ? $" · {Elapsed(left)} left" : " · out of time" : "");
+            + (at + read.Left - now is { } left ? left > TimeSpan.Zero ? $" · {Elapsed(left)} left" : " · out of time" : "");
         if (read.DropOffs.Count > 0) yield return $"   Deliver to {string.Join(", ", read.DropOffs)}";
     }
 

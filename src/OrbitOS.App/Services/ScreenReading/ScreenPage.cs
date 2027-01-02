@@ -71,6 +71,12 @@ public abstract class ScreenPage<T> : ScreenPage where T : class
     /// <summary>The next thing that was read, if there is one.</summary>
     public bool TryTake(out T seen) => _seen.TryDequeue(out seen!);
 
+    /// <summary>What was reported last, while the page still says it; null once it says something else, or nothing certain.</summary>
+    internal T? Shown
+    {
+        get { lock (_gate) return _reported is not null && _last is not null && Same(_last, _reported) ? _reported : null; }
+    }
+
     /// <summary>Whether two reads say the same.</summary>
     private protected virtual bool Same(T a, T b) => a.Equals(b);
 

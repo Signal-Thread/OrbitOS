@@ -53,9 +53,9 @@ public static partial class ContractScreen
         var left = Find(lines, "CONTRACTDEADLINE") is { } deadline && Value(deadline) is { } time ? RefineryScreen.Time(time) : null;
         return new(title, Find(lines, "ACCEPTOFFER") is not null, auec, giver, left, DropOffs(lines, unit));
 
-        // What stands at the right end of a row.
+        // All that stands after it in its row: a value can be read in pieces, and a piece of one is another value.
         string? Value(ScreenLine label) => lines.Where(l => l.Left > label.Right && Math.Abs(l.Middle - label.Middle) < RowGap * unit)
-            .OrderByDescending(l => l.Right).Select(l => l.Text.Trim()).FirstOrDefault();
+            .OrderBy(l => l.Left).Select(l => l.Text.Trim()).ToList() is { Count: > 0 } pieces ? string.Join(' ', pieces) : null;
     }
 
     /// <summary>The places in "Deliver … to …", each once. An objective can run on over several lines.</summary>
@@ -82,8 +82,11 @@ public static partial class ContractScreen
         static string Digits(string s) => string.Concat(s.Where(char.IsAsciiDigit));
     }
 
-    /// <summary>"88,000", with at most the currency's sign in front. A letter touching it can be a misread digit: "l5,000".</summary>
-    [GeneratedRegex(@"^(?:[^\w\s.,-]\s*|[A-Za-z]\s+)?(\d{1,3}(?:,\d{3})+|\d+)$")]
+    /// <summary>
+    /// "88,000", with at most the currency's sign in front. A letter touching it can be a misread digit: "l5,000". So can a comma:
+    /// "881000".
+    /// </summary>
+    [GeneratedRegex(@"^(?:[^\w\s.,-]\s*|[A-Za-z]\s+)?(\d{1,3}(?:,\d{3})*)$")]
     private static partial Regex Amount();
 
     [GeneratedRegex(@"^\W*(?:Deliver|Collect|Drop|Pick)\b", RegexOptions.IgnoreCase)]
@@ -107,8 +110,8 @@ public sealed class ContractPage : ScreenPage<ContractReading>
         return true;
     }
 
-    /// <summary>The deadline runs on between two looks.</summary>
+    /// <summary>The time left runs on between two looks, but not by much.</summary>
     private protected override bool Same(ContractReading a, ContractReading b)
         => (a.Title, a.IsOffer, a.Reward, a.Giver) == (b.Title, b.IsOffer, b.Reward, b.Giver) && a.DropOffs.SequenceEqual(b.DropOffs)
-            && (a.Left is null) == (b.Left is null);
+            && (a.Left is null) == (b.Left is null) && !((a.Left - b.Left)?.Duration() > TimeSpan.FromSeconds(90));
 }

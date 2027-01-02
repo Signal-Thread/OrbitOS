@@ -87,6 +87,16 @@ public sealed class MiningReadersTests
         Assert.Null(RefineryScreen.Read(Terminal.Where(l => l is not { Text: "TIME REMAINING", Left: 1600 }).ToArray()));
         Assert.Null(RefineryScreen.Read(Terminal.Where(l => !l.Text.StartsWith("CRU", StringComparison.Ordinal)).ToArray()));   // whose jobs?
         Assert.False(RefineryScreen.IsOpen([At("COMMODITIES", 0, 0)]));
+        // All of the next job's TIME REMAINING is missed, so its materials would pass for this one's.
+        Assert.Null(RefineryScreen.Read([.. Terminal[..2], .. Panel(400, "11m 24s", "GOLD/575/8/2/1"), .. Panel(800, "1h 19m", "ICE/512/40/40/0").Where(l => l.Top < 600)]));
+    }
+
+    [Fact]
+    public void A_time_that_is_read_in_pieces_is_read_whole_or_not_at_all()
+    {
+        ScreenLine[] job = [.. Terminal[..2], .. Panel(400, "1h", "GOLD/575/8/2/1"), At("19m", 700, 600)];
+        Assert.Equal(new TimeSpan(1, 19, 0), Assert.Single(RefineryScreen.Read(job)!.Jobs).Left);
+        Assert.Null(RefineryScreen.Read(job.Where(l => l.Text != "19m").ToArray()));
     }
 
     [Theory]
@@ -96,6 +106,9 @@ public sealed class MiningReadersTests
     [InlineData("l1m 42s", null)]   // eleven minutes, not none
     [InlineData("1 1m 42s", null)]
     [InlineData("0m", null)]
+    [InlineData("1h", null)]        // the minutes were missed
+    [InlineData("1h 42s", null)]
+    [InlineData("1h 79m", null)]
     public void Times_are_read(string text, int? minutes)
         => Assert.Equal(minutes, RefineryScreen.Time(text)?.TotalMinutes is { } m ? (int)m : null);
 
@@ -122,6 +135,22 @@ public sealed class MiningReadersTests
         vm.NoteRefineryJobs(new("ARC-L1", [new("Gold 1,240 cSCU", TimeSpan.FromMinutes(40)), new("Ice 96 cSCU", TimeSpan.FromMinutes(40))]));
         vm.NoteRefineryJobs(new("ARC-L1", [new(read, TimeSpan.FromMinutes(40))]));
         Assert.Equal(expected, settings.RefineryJobs.Select(j => j.Materials).Order());
+    }
+
+    [Theory]
+    [InlineData("Gold 200 cSCU", 40, "Gold 100 cSCU", "Gold 200 cSCU")]                     // the other one is scrolled away
+    [InlineData("Gold", 40, "Gold 100 cSCU", "Gold 200 cSCU")]                              // either of them
+    [InlineData("Gold 300 cSCU", 40, "Gold 100 cSCU", "Gold 200 cSCU", "Gold 300 cSCU")]    // neither
+    [InlineData("", 41, "Gold 100 cSCU", "Gold 200 cSCU")]                                  // no telling
+    public void A_job_on_the_list_is_replaced_only_by_itself(string read, int minutes, params string[] expected)
+    {
+        var settings = new OrbitOSSettings();
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        using var vm = new StarCitizenViewModel(() => settings) { Screen = new(new FakeScreen()), Clock = () => now };
+        vm.NoteRefineryJobs(new("ARC-L1", [new("Gold 100 cSCU", TimeSpan.FromMinutes(40)), new("Gold 200 cSCU", TimeSpan.FromMinutes(40))]));
+        vm.NoteRefineryJobs(new("ARC-L1", [new(read, TimeSpan.FromMinutes(minutes))]));
+        Assert.Equal(expected, settings.RefineryJobs.Select(j => j.Materials).Order());
+        Assert.All(settings.RefineryJobs, j => Assert.Equal(now.AddMinutes(40), j.DoneAt));
     }
 
     [Theory]

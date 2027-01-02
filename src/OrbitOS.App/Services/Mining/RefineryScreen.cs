@@ -55,10 +55,15 @@ public static partial class RefineryScreen
         {
             var start = clock.Left - 2 * clock.Height;
             var end = ends.Where(e => e > clock.Right).Select(e => e - 2 * clock.Height).FirstOrDefault(double.MaxValue);
-            var time = Time(clock.Text) ?? lines.Where(l => OnRow(l, clock) && l.Left >= clock.Left && l.Left < end).OrderBy(l => l.Left)
-                .Select(l => Time(l.Text)).FirstOrDefault(t => t is not null);
+            // It can be read in pieces: "1h" and "19m".
+            var time = Time(clock.Text) ?? Time(string.Join(' ', lines.Where(l => OnRow(l, clock) && l.Left >= clock.Left && l.Left < end && l.Text.Any(char.IsAsciiDigit))
+                .OrderBy(l => l.Left).Select(l => l.Text)));
             if (time is not { } left) return null;
-            jobs.Add(new(Materials(lines.Where(l => l.Middle < clock.Middle && l.Middle > heading.Bottom && l.Left >= start && l.Left < end).ToList()), left));
+            var panel = lines.Where(l => l.Middle < clock.Middle && l.Middle > heading.Bottom && l.Left >= start && l.Left < end).ToList();
+            // Two ores side by side are in two panels: all of the next one's TIME REMAINING was missed.
+            var ores = panel.Where(l => Ore(l) is not null).ToList();
+            if (ores.Any(a => ores.Any(b => a != b && OnRow(a, b)))) return null;
+            jobs.Add(new(Materials(panel), left));
         }
         return jobs.Count == 0 ? null : new(station, jobs);
     }
@@ -75,13 +80,16 @@ public static partial class RefineryScreen
         return name.Length < 3 ? null : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
     }
 
+    private static string? Ore(ScreenLine line)
+        => ScSignatures.Ores.Select(o => o.Ore).FirstOrDefault(o => line.Text.Contains(o, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>The ores named in a panel, each with what it yields. The same ore has a row for every quality of it.</summary>
     private static string Materials(List<ScreenLine> panel)
     {
         var found = new List<(string Ore, int? Yield)>();
         foreach (var line in panel.OrderBy(l => l.Middle))
         {
-            if (ScSignatures.Ores.Select(o => o.Ore).FirstOrDefault(o => line.Text.Contains(o, StringComparison.OrdinalIgnoreCase)) is not { } ore) continue;
+            if (Ore(line) is not { } ore) continue;
             // Quality, yield, to do, done. With one of them missed there is no telling which is which.
             var numbers = panel.Where(l => l != line && OnRow(l, line) && l.Left > line.Left && Whole().IsMatch(l.Text)).OrderBy(l => l.Left).ToList();
             found.Add((ore, numbers.Count == 4 ? int.Parse(numbers[1].Text.Replace(",", ""), CultureInfo.InvariantCulture) : null));
@@ -90,11 +98,16 @@ public static partial class RefineryScreen
             .Select(g => g.All(f => f.Yield is not null) ? $"{g.Key} {g.Sum(f => f.Yield!.Value).ToString("N0", CultureInfo.InvariantCulture)} cSCU" : g.Key));
     }
 
-    /// <summary>"14h 53m", "41m 35s", "1d 2h", also behind TIME REMAINING; null when there is no such time or part of it was misread.</summary>
+    /// <summary>
+    /// "14h 53m", "41m 35s", "1d 2h", also behind TIME REMAINING; null when there is no such time or part of it was misread. One
+    /// unit alone is part of a time: "19m" can be what was read of "1h 19m".
+    /// </summary>
     internal static TimeSpan? Time(string text)
     {
         var m = Duration().Match(text);
         if (!m.Success) return null;
+        var units = Enumerable.Range(1, 4).Where(i => m.Groups[i].Success).ToList();
+        if (units.Count < 2 || units[^1] - units[0] >= units.Count || (units[0] == 1 && Part(2) > 23) || Part(3) > 59 || Part(4) > 59) return null;
         var time = new TimeSpan(Part(1), Part(2), Part(3), Part(4));
         return time > TimeSpan.Zero && time < TimeSpan.FromDays(14) ? time : null;
 

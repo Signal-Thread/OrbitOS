@@ -58,8 +58,37 @@ public sealed class ContractReaderTests
     [InlineData("88,0O0", null)]
     [InlineData("88,0O5", null)]
     [InlineData("l5,000", null)]
+    [InlineData("881000", null)]   // the comma, read as a digit
     public void Only_a_whole_reward_is_read(string text, int? reward)
         => Assert.Equal(reward, ContractScreen.Read(Hauling.Select(l => l.Text == "88,000" ? l with { Text = text } : l).ToArray(), Height)?.Reward);
+
+    /// <summary>The offer with a deadline of these texts, side by side.</summary>
+    private static ContractReading? WithDeadline(params string[] texts) => ContractScreen.Read(
+        [.. Hauling, At("Contract Deadline", 0.618, 0.098), .. texts.Select((t, i) => At(t, 0.95 + 0.03 * i, 0.098))], Height);
+
+    [Fact]
+    public void A_value_that_is_read_in_pieces_is_read_whole_or_not_at_all()
+    {
+        Assert.Null(ContractScreen.Read([.. Hauling, At("1", 0.94, 0.031)], Height));   // 188,000
+        Assert.Equal(new TimeSpan(1, 19, 0), WithDeadline("1h", "19m")!.Left);
+        Assert.Null(WithDeadline("lh", "19m")!.Left);
+    }
+
+    [Fact]
+    public void A_deadline_counts_only_when_two_looks_agree_on_it()
+    {
+        var page = new ContractPage();
+        var screen = new FakeScreen { Top = [At("OFFERS", 0, 0.02), At("BEACONS", 0.4, 0.02)], Picture = new(1166, Height) };
+        foreach (var time in new[] { "14h 53m", "11h 53m" })
+        {
+            screen.Rest = [.. Hauling, At("Contract Deadline", 0.618, 0.098), At(time, 0.95, 0.098)];
+            page.Look(screen, CancellationToken.None);
+        }
+        Assert.False(page.TryTake(out _));
+        page.Look(screen, CancellationToken.None);
+        Assert.True(page.TryTake(out var read));
+        Assert.Equal(new TimeSpan(11, 53, 0), read.Left);
+    }
 
     [Theory]
     [InlineData("Defend InterSec Operative", "Defend Intersec Operative", true)]
@@ -87,19 +116,24 @@ public sealed class ContractReaderTests
         Assert.Contains("   Deliver to Everus Harbor", vm.ContractLines);
         Assert.Equal(3, vm.ContractLines.Count);
 
-        // Its own page says it best, and only that one can name a deadline.
-        vm.NoteContract(new("Supply Run", false, 90_000, "Covalex", TimeSpan.Zero, []));
+        // Its own page says how much time is left.
+        vm.NoteContract(new("Supply Run", false, 88_000, "Covalex", TimeSpan.Zero, []));
         vm.ShowSession();
-        Assert.Contains("   90,000 aUEC · Covalex · out of time", vm.ContractLines);
+        Assert.Contains("   88,000 aUEC · Covalex · out of time", vm.ContractLines);
+
+        // One that pays something else is another contract, or misread: there is no telling which is right.
+        vm.NoteContract(new("Supply Run", false, 20_000, "Covalex", null, []));
+        vm.ShowSession();
+        Assert.Single(vm.ContractLines);
     }
 
     [Theory]
-    [InlineData(1, "88,000")]    // looked at just before accepting it; the other is the next one in the list
-    [InlineData(60, "20,000")]   // that was another one, an hour ago
-    public void Of_offers_with_one_title_the_one_looked_at_when_accepting_counts(int minutesBefore, string shown)
+    [InlineData(10, 2)]     // looked at just before accepting it; the other is the next one in the list
+    [InlineData(3600, 1)]   // that was another one, an hour ago, and so can be the one read after it
+    public void Of_offers_with_one_title_only_the_one_looked_at_when_accepting_counts(int secondsBefore, int lines)
     {
         var accepted = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
-        var now = accepted.AddMinutes(-minutesBefore);
+        var now = accepted.AddSeconds(-secondsBefore);
         using var vm = new StarCitizenViewModel(() => new OrbitOSSettings()) { Screen = new(new FakeScreen()), Clock = () => now };
         vm.NoteContract(Offer("Supply Run", 88_000) with { Left = TimeSpan.FromMinutes(10) });
         vm.ApplyLogEvent(new ContractUpdated(accepted, ContractChange.Accepted, "Supply Run", "a"));
@@ -107,7 +141,37 @@ public sealed class ContractReaderTests
         vm.NoteContract(Offer("Supply Run", 20_000) with { Left = TimeSpan.FromMinutes(10) });
         now = accepted;
         vm.ShowSession();
-        Assert.Contains($"   {shown} aUEC · Covalex · 10 min left", vm.ContractLines);   // counted from accepting it
+        Assert.Equal(lines > 1 ? ["   88,000 aUEC · Covalex · 10 min left", "   Deliver to Everus Harbor"] : [], vm.ContractLines.Skip(1));   // counted from accepting it
+    }
+
+    [Fact]
+    public void An_offer_that_was_accepted_is_not_taken_for_the_next_one_with_its_title()
+    {
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        using var vm = new StarCitizenViewModel(() => new OrbitOSSettings()) { Screen = new(new FakeScreen()), Clock = () => now };
+        vm.NoteContract(Offer("Supply Run", 88_000));
+        vm.ApplyLogEvent(new ContractUpdated(now.AddSeconds(5), ContractChange.Accepted, "Supply Run", "a"));
+        vm.ApplyLogEvent(new ContractUpdated(now.AddSeconds(9), ContractChange.Accepted, "Supply Run", "b"));   // too quick to be read
+        now = now.AddMinutes(1);
+        vm.ShowSession();
+        Assert.Single(vm.ContractLines);
+    }
+
+    [Fact]
+    public void An_offer_that_is_looked_at_for_long_still_counts()
+    {
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        using var vm = new StarCitizenViewModel(() => new OrbitOSSettings()) { Screen = new(new FakeScreen()), Clock = () => now };
+        var screen = new FakeScreen { Top = [At("OFFERS", 0, 0.02), At("BEACONS", 0.4, 0.02)], Rest = Hauling, Picture = new(1166, Height) };
+        foreach (var minutes in new[] { 0, 0, 5 })
+        {
+            now = now.AddMinutes(minutes);
+            vm.Screen.Contract.Look(screen, CancellationToken.None);
+            vm.PumpScreen();
+        }
+        vm.ApplyLogEvent(new ContractUpdated(now.AddSeconds(5), ContractChange.Accepted, "Medium Multi-Delivery Supply Run", "a"));
+        vm.ShowSession();
+        Assert.Contains("   88,000 aUEC · Covalex Independent Contractors", vm.ContractLines);
     }
 
     [Fact]

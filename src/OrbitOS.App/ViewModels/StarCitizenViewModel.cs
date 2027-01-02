@@ -312,6 +312,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         NoteMaterial(e);
         _earnings.Apply(e);
         NoteRefinery(e);
+        NoteAccepted(e);
         NoteBlueprint(e);
         ReplayOnLog(e);
         _timeline.Add(e);

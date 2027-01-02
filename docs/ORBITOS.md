@@ -40,6 +40,7 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   - *Mining signature*: no heading; the middle of the window about once a second, only while telemetry says you scan or mine.
   - *Refinery jobs*: REFINEMENT CENTER near the top, then most of the window.
   - *Contract details*: the tabs OFFERS and BEACONS of the mobiGlas, then the selected contract. Kept in memory only.
+    What it pays is left out when that is not certain, such as when you accept it within a few seconds.
   - *Salvage depot*: no heading; right of and below the middle about once a second, only while telemetry says you salvage. Kept in memory only.
 
   Anything in front of the game in those parts is in the picture too. The pictures are read on your PC and never saved. It needs

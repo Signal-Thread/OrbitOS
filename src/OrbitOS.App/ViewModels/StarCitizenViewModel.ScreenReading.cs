@@ -124,6 +124,7 @@ public sealed partial class StarCitizenViewModel
         while (Screen.Refinery.TryTake(out var refinery))
             if (!OnTestServer) NoteRefineryJobs(refinery);
         while (Screen.Contract.TryTake(out var contract)) NoteContract(contract);
+        NoteContractShown(Screen.Contract.Shown);
         while (Screen.Salvage.TryTake(out var depot)) NoteDepot(depot);
         if (!OnSample && !IsWanted(ScreenFeature.Salvage)) ShowDepot(null);
 
@@ -211,8 +212,8 @@ public sealed partial class StarCitizenViewModel
     }
 
     /// <summary>
-    /// Adds the jobs on the terminal, in place of the same ones read before, told by when they are done. The others stay: the
-    /// terminal scrolls sideways, so it need not show all of them. Any stays until the player takes it off.
+    /// Adds the jobs on the terminal, in place of the same ones read before, told by when they are done and what they make. The
+    /// others stay: the terminal scrolls sideways, so it need not show all of them. Any stays until the player takes it off.
     /// </summary>
     internal void NoteRefineryJobs(RefineryReading reading)
     {
@@ -223,14 +224,16 @@ public sealed partial class StarCitizenViewModel
         foreach (var read in reading.Jobs.OrderByDescending(j => j.Materials.Length))
         {
             var job = new SavedRefineryJob { Station = reading.Station, Materials = read.Materials, DoneAt = now + read.Left };
-            var ores = Ores(read.Materials);
-            // Jobs can be done at the same time. An ore can be missed, but is not taken for another.
-            if (running.Where(j => Apart(j) < SameJob && (ores.IsSubsetOf(Ores(j.Materials)) || ores.IsSupersetOf(Ores(j.Materials))))
-                    .OrderByDescending(j => ores.SetEquals(Ores(j.Materials))).ThenBy(Apart).FirstOrDefault() is { } same)
+            // Jobs can be done at the same time. An ore or its amount can be missed, but is not taken for another.
+            var same = running.Where(j => Apart(j) < SameJob && CanBeSame(read.Materials, j.Materials)).GroupBy(j => Unlike(read.Materials, j.Materials)).MinBy(g => g.Key)?.ToList();
+            if (same is not null)
             {
-                running.Remove(same);
-                jobs.Remove(same);
-                if (same.Materials.Length > job.Materials.Length) job.Materials = same.Materials;   // this look missed some
+                // No telling which it is, or whether it is one of them: those on the list stay as they are.
+                if (read.Materials.Length == 0 || same.Any(j => j.Materials != same[0].Materials)) continue;
+                var old = same.MinBy(Apart)!;
+                running.Remove(old);
+                jobs.Remove(old);
+                if (old.Materials.Length > job.Materials.Length) job.Materials = old.Materials;   // this look missed some
             }
             jobs.Add(job);
 
@@ -240,9 +243,21 @@ public sealed partial class StarCitizenViewModel
         ShowRefineryJobs();
     }
 
-    /// <summary>The ores in "Gold 1,240 cSCU, Ice", without the amounts.</summary>
-    private static HashSet<string> Ores(string materials)
-        => materials.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(m => m.Split(' ')[0]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Whether two reads can be of one job: one names all ores of the other, and no amount differs.</summary>
+    private static bool CanBeSame(string a, string b)
+    {
+        Dictionary<string, string?> x = Ores(a), y = Ores(b);
+        return (x.Keys.All(y.ContainsKey) || y.Keys.All(x.ContainsKey))
+            && !x.Any(o => o.Value is not null && y.GetValueOrDefault(o.Key) is { } amount && amount != o.Value);
+    }
+
+    /// <summary>0 when two reads say the same, 1 when only an amount was missed, 2 when an ore was.</summary>
+    private static int Unlike(string a, string b) => a == b ? 0 : Ores(a).Count == Ores(b).Count ? 1 : 2;
+
+    /// <summary>The ores in "Gold 1,240 cSCU, Ice", each with its amount where there is one.</summary>
+    private static Dictionary<string, string?> Ores(string materials)
+        => materials.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(m => m.Split(' ')).DistinctBy(m => m[0], StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(m => m[0], m => m.ElementAtOrDefault(1), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Says when a job is done, and keeps the times on the card running.</summary>
     internal void CheckRefineryJobs()

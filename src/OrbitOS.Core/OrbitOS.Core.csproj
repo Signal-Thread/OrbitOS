@@ -16,4 +16,9 @@
     <ProjectReference Include="..\SignalThread.Orbit\SignalThread.Orbit.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="OrbitOS" />
+    <InternalsVisibleTo Include="OrbitOS.App.Tests" />
+  </ItemGroup>
+
 </Project>

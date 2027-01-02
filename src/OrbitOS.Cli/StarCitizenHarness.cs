@@ -23,6 +23,7 @@ internal static class StarCitizenHarness
         if (Array.IndexOf(args, "--sc-telemetry") is var ti and >= 0) return await TelemetryAsync(args, ti);
         if (Array.IndexOf(args, "--sc-ship") is var si and >= 0) return await ShipAsync(args, si);
         if (Array.IndexOf(args, "--sc-trade") is var tri and >= 0) return await TradeAsync(args, tri);
+        if (Array.IndexOf(args, "--mcp") is var mi and >= 0) return await SignatureServer.RunAsync(args, mi);
         string? path = null;
         var i = Array.IndexOf(args, "--sc-log");
         if (i >= 0)

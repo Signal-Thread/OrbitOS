@@ -35,6 +35,9 @@ public sealed class StarCitizenHarnessTests : IDisposable
     [InlineData("--sc-ship", "--events")]
     [InlineData("--sc-telemetry", "--dump")]
     [InlineData("--sc", "--sc-log")]
+    [InlineData("--mcp")]
+    [InlineData("--mcp", "--events")]
+    [InlineData("--mcp", "70000")]
     public async Task Missing_values_are_usage_errors(params string[] args)
     {
         Assert.Equal(2, await StarCitizenHarness.RunAsync(args));

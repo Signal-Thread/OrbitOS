@@ -1,4 +1,4 @@
-namespace OrbitOS.App.Services;
+namespace OrbitOS.Core;
 
 /// <summary>
 /// What a radar signature (the RS number on the scanner) can be. Every rock of an ore, and every salvageable panel,

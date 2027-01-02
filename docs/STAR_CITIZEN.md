@@ -299,6 +299,20 @@ dotnet run --project src/OrbitOS.Cli -- --sc-telemetry 2942 20
 dotnet run --project src/OrbitOS.Cli -- --sc-telemetry 2942 20 --dump frames.jsonl
 ```
 
+### Ask an AI assistant (experimental)
+
+`OrbitOS.Cli` can serve the signature lookup to an assistant on the same PC over MCP. It serves a fixed table only: nothing from
+the telemetry or `Game.log`, and no game actions. In PowerShell, with a token of your choice:
+
+```powershell
+$env:ORBITOS_MCP_TOKEN = "<your token>"
+dotnet run --project src/OrbitOS.Cli -- --mcp
+```
+
+In Wingman AI, add an MCP server of type `http` named `orbitos` with the URL `http://127.0.0.1:2944/mcp`, add a secret called
+`mcp_orbitos` with the same token, and turn the server on for your Wingman. Then ask "what is a 17,140 signature?". The answer
+should be aluminum, 4 rocks. Unless Wingman uses a local model, the question and the answer go to its cloud model.
+
 OrbitOS and the CLI look for Game.log where the RSI Launcher's own log says the game is, then in the usual folders. On Linux
 they do so in the Wine and Proton prefixes of the LUG Helper, the RSI Launcher Flatpak, umu, Lutris, Heroic, Bottles and Steam
 (`WinePrefixes`), and in `WINEPREFIX`. In OrbitOS, Settings → Star Citizen → Game folder shows what was found and takes another folder; the

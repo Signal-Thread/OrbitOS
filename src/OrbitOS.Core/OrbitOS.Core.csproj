@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    OrbitOS's own rules on top of the game data: which alerts to raise and how they are worded, where earnings come
+    from, and the labels and states of action buttons. Shared by the app and the CLI, without a UI. Not published:
+    SignalThread.Orbit holds what other developers get, and must never reference this project.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SignalThread.Orbit\SignalThread.Orbit.csproj" />
+  </ItemGroup>
+
+</Project>

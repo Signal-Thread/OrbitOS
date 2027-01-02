@@ -9,7 +9,6 @@ Start with [Getting started](Getting-started.md) and [Rules for your application
 | [Telemetry](Telemetry.md) | Follow the ship and the character live, through the game's telemetry service |
 | [Game actions](Game-actions.md) | Let the player press a game action from your tool |
 | [Game.log](Game-log.md) | Follow the session: contracts, locations, purchases, party |
-| [Alerts and earnings](Alerts-and-earnings.md) | Warn about low oxygen or fuel, and work out aUEC per hour |
 
 The [API reference](https://github.com/Signal-Thread/OrbitOS/wiki/API-reference) lists every public type and member.
 

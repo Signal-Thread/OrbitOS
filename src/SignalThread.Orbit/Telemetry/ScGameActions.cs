@@ -9,11 +9,7 @@ namespace SignalThread.Orbit.Telemetry;
 /// <param name="Name">Stable engine action id, e.g. "v_lights". Send this to <see cref="ScGameActions.TriggerAsync"/>.</param>
 /// <param name="Category">The game's grouping for the action, or "" when it sent none.</param>
 /// <param name="Holdable">Whether the action may be held (<c>holdMs</c>) instead of tapped.</param>
-public sealed record ScTriggerableAction(string Name, string Category, bool Holdable)
-{
-    /// <summary>A readable label for the action id ("v_toggle_landing_system" → "Landing gear").</summary>
-    public string DisplayName => ScActionNames.Display(Name);
-}
+public sealed record ScTriggerableAction(string Name, string Category, bool Holdable);
 
 /// <summary>How a <see cref="ScGameActions"/> call ended.</summary>
 public enum ScActionOutcome
@@ -70,7 +66,7 @@ public sealed record ScActionResult(string Action, ScActionOutcome Outcome, stri
 /// <param name="Message">A sentence for the player when the list could not be read; null on success.</param>
 public sealed record ScActionList(ScActionOutcome Outcome, IReadOnlyList<ScTriggerableAction> Actions, string? Message);
 
-/// <summary>What the app calls to read the allowed actions and press one. See <see cref="ScGameActions"/>.</summary>
+/// <summary>Reads the allowed actions and presses one. See <see cref="ScGameActions"/>.</summary>
 public interface IScGameActions
 {
     /// <summary>Asks the running game which actions it lets clients trigger, and remembers the answer.</summary>
@@ -328,35 +324,5 @@ public sealed class ScGameActions : IScGameActions, IDisposable
             _channel = null;
         }
         channel?.Dispose();
-    }
-}
-
-/// <summary>Readable labels for game action ids.</summary>
-public static class ScActionNames
-{
-    private static readonly Dictionary<string, string> Known = new(StringComparer.Ordinal)
-    {
-        ["v_lights"] = "Lights",
-        ["v_toggle_landing_system"] = "Landing gear",
-        ["v_toggle_all_doors"] = "Doors",
-        ["v_toggle_all_doorlocks"] = "Door locks",
-        ["v_vtol_toggle"] = "VTOL",
-        ["v_power_toggle"] = "Power",
-        ["v_power_toggle_shields"] = "Shields power",
-        ["v_power_toggle_weapons"] = "Weapons power",
-        ["v_power_toggle_thrusters"] = "Thrusters power",
-    };
-
-    /// <summary>
-    /// A label for <paramref name="actionName"/>: a known name, else the id without its "v_"-style prefix, with
-    /// spaces and a capital ("v_ifcs_toggle_esp" → "Ifcs toggle esp").
-    /// </summary>
-    public static string Display(string actionName)
-    {
-        if (string.IsNullOrWhiteSpace(actionName)) return "";
-        if (Known.TryGetValue(actionName, out var known)) return known;
-        var name = actionName.Length > 2 && actionName[1] == '_' ? actionName[2..] : actionName;
-        name = name.Replace('_', ' ').Trim();
-        return name.Length == 0 ? actionName : char.ToUpperInvariant(name[0]) + name[1..];
     }
 }

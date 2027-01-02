@@ -1,4 +1,6 @@
-namespace SignalThread.Orbit.Telemetry;
+using SignalThread.Orbit.Telemetry;
+
+namespace OrbitOS.Core;
 
 /// <summary>A condition worth telling the player about, read from the telemetry stream.</summary>
 public enum ScAlertKind

@@ -66,6 +66,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         InitCargoGrid();
         InitSpecs();
         InitTradeRoutes(saveSettings);
+        InitReputation();
         InitCards(saveSettings);
     }
 
@@ -175,6 +176,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _places.Interrupt();
         IsSampleData = OnSample;
         ShowBlueprints();
+        ShowReputation();
         ShowCrafting();
         ShowCargoGrid();
         if (OnSample)
@@ -207,7 +209,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         _lookups.CancelAll();
         TradeLog.Stop();
         _savedLogs = null;
-        Fabricator.Set(false);
+        Screen.Stop();
         StopActions();
         TelemetryStatus = "Telemetry: off";
         TelemetryLive = false;
@@ -256,6 +258,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         ShowActions(snap);
         ShowTradeLog();
         PumpBlueprints();
+        PumpScreen(snap);
         foreach (var card in _allCards)
             if (card.IsCollapsed) card.RefreshCollapsedSummary();
     }
@@ -308,8 +311,9 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         NoteTrade(e);   // both before the earnings, which may confirm it at once
         NoteMaterial(e);
         _earnings.Apply(e);
-        _refineryOrders.Apply(e, _settings().CollectedRefineryOrders);
+        NoteRefinery(e);
         NoteBlueprint(e);
+        NoteAccepted(e);
         ReplayOnLog(e);
         _timeline.Add(e);
     }
@@ -433,7 +437,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         LightFrames(active, ScShields.MayBeOff(snap.Vehicle));
     }
 
-    private void ShowSession()
+    internal void ShowSession()
     {
         var s = _session;
         if (s.Handle is { } h) Handle = h;
@@ -453,12 +457,13 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
             ShipName = ScNames.Ship(piloting);
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = Clock();
         ContractSummary = $"{s.ActiveContracts.Count} active · {s.ContractsCompleted} done · {s.ContractsFailed} failed";
         var lines = new List<string>();
         foreach (var c in s.ActiveContracts.Values.OrderBy(c => c.AcceptedAt))
         {
             lines.Add($"{c.Title}  ({Elapsed(now - c.AcceptedAt)})");
+            lines.AddRange(ScreenLines(c, now));
             lines.AddRange(c.Objectives.Select(o => (o.Done ? "   ✓ " : "   ○ ") + o.Objective));
         }
         SyncLines(ContractLines, lines, ref _contractsKey);

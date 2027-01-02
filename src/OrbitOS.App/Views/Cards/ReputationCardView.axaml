@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:OrbitOS.App.ViewModels"
+             x:Class="OrbitOS.App.Views.Cards.ReputationCardView"
+             x:DataType="vm:ScReputationCard">
+  <StackPanel DataContext="{Binding Sc.Reputation}">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8"
+          IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <TextBlock Classes="label" Text="{Binding Status, StringFormat='● {0}'}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Classes="mini" Content="Turn off" VerticalAlignment="Center" Click="OnTurnOff"
+              AutomationProperties.Name="Stop watching the screen for the reputation page" />
+    </Grid>
+    <TextBlock Classes="label" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,0,0,8"
+               IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <TextBlock Classes="label" TextWrapping="Wrap" IsVisible="{Binding !IsSupported}"
+               Text="Neither the telemetry nor Game.log reports your reputation, and reading it off the screen works on Windows only." />
+    <StackPanel IsVisible="{Binding IsSupported}">
+      <TextBlock Classes="label" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}"
+                 Text="With the reader on, open the mobiGlas, go to your reputation, and click through the factions you want here. Each one is read when it is shown." />
+    </StackPanel>
+    <ItemsControl x:Name="ReputationFactions" ItemsSource="{Binding Factions}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ScReputationFaction">
+          <StackPanel Margin="0,0,0,12">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+              <TextBlock Text="{Binding Name}" Foreground="{StaticResource AmberBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="label" FontSize="11" Text="{Binding ReadAt}" VerticalAlignment="Center" />
+              <Button Grid.Column="2" Classes="mini" Content="✕" VerticalAlignment="Center" ToolTip.Tip="Take it off the list. Opening its page again brings it back."
+                      AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
+                      Command="{Binding #ReputationFactions.((vm:ScReputationViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Standings}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ScReputationRow">
+                  <StackPanel Spacing="3" Margin="0,5,0,0">
+                    <Grid ColumnDefinitions="110,*">
+                      <TextBlock Classes="label" Text="{Binding Section}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="1" Classes="scvalue" Text="{Binding Rank}" TextWrapping="Wrap" />
+                    </Grid>
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding Percent}" Height="4"
+                                 AutomationProperties.Name="{Binding Rank}"
+                                 Foreground="{StaticResource AmberBrush}" Background="{StaticResource SurfaceRaised}" />
+                    <TextBlock Classes="label" FontSize="11" Text="{Binding Next}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Button Classes="mini" Content="Read my reputation off the screen…" IsVisible="{Binding CanTurnOn}" Margin="0,6,0,0"
+            Click="OnTurnOn" ToolTip.Tip="Needs to watch your screen. Explains how before it starts." />
+  </StackPanel>
+</UserControl>

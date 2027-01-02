@@ -21,7 +21,7 @@ public sealed class SettingsWindowUiTests(HeadlessUi ui)
         using var app = new UiApp();
         var window = new SettingsWindow(app.Boot, app.Main).Open(width, height);
         var tabs = window.Shown<TabControl>().Single();
-        Assert.Equal(6, tabs.ItemCount);
+        Assert.Equal(7, tabs.ItemCount);
 
         for (var i = 0; i < tabs.ItemCount; i++)
         {

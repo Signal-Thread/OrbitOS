@@ -110,6 +110,10 @@ public sealed class ScMiningCard(StarCitizenViewModel sc) : ScCardViewModel(sc, 
 public sealed class ScSalvageCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.salvage", Resources.StarCitizenStrings.CardSalvage,
         s => [Labelled("Salvaging", s.SalvageTime), s.SalvageMarket.Best]);
 
+/// <summary>The player's ranks with each faction, read off the reputation page.</summary>
+public sealed class ScReputationCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.reputation", Resources.StarCitizenStrings.CardReputation,
+        s => [s.Reputation.Summary]);
+
 /// <summary>Chosen blueprints and the missions that reward them.</summary>
 public sealed class ScBlueprintsCard(StarCitizenViewModel sc) : ScCardViewModel(sc, "sc.blueprints", Resources.StarCitizenStrings.CardBlueprints,
         s => [s.Blueprints.Summary]);

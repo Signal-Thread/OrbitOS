@@ -82,6 +82,9 @@
   <data name="CardCrafting" xml:space="preserve">
     <value>CRAFTING</value>
   </data>
+  <data name="CardReputation" xml:space="preserve">
+    <value>REPUTATION</value>
+  </data>
   <data name="CardBlueprints" xml:space="preserve">
     <value>BLUEPRINTS</value>
   </data>
@@ -231,6 +234,21 @@
   </data>
   <data name="FabricatorReaderExplained" xml:space="preserve">
     <value>To see which blueprint you select, OrbitOS has to watch your screen. While Star Citizen is the window in front, it takes a picture of the top left part of the game's window about every 3 seconds and looks for the words FABRICATION KIOSK. Only while the fabricator is open, it also reads the part with the blueprint's name, once or twice a second, and checks every few seconds that the words are still there. It then asks you on the Blueprints card whether to add that blueprint. Anything else in front of the game in those parts, such as an overlay or a chat, is in the picture too. You can turn it off again on the card or in Settings.</value>
+  </data>
+  <data name="ReputationReaderExplained" xml:space="preserve">
+    <value>The game tells other programs nothing about your reputation, so OrbitOS has to watch your screen. While Star Citizen is the window in front, it takes a picture of a strip at the top of where the mobiGlas appears, about every 3 seconds, and looks for the tabs CAREER and DOSSIER. Only while they are there, it also reads the page below them, about once a second, and keeps the faction, your rank and how far you are through it on the Reputation card. Anything else in front of the game there, such as an overlay or a chat, is in the picture too. You can turn it off again on the card or in Settings.</value>
+  </data>
+  <data name="SignatureReaderExplained" xml:space="preserve">
+    <value>The game tells other programs nothing about what the scanner finds, so OrbitOS has to watch your screen. Only while Star Citizen is the window in front and its telemetry says you are scanning or mining, it takes a picture of the middle of the game's window about once a second and looks for a signature. It shows which ore that is on the Mining card and the overlay. Anything else in front of the game there, such as an overlay or a chat, is in the picture too. You can turn it off again on the card or in Settings.</value>
+  </data>
+  <data name="ContractReaderExplained" xml:space="preserve">
+    <value>The game does not tell other programs what a contract pays or everywhere it goes, so OrbitOS has to watch your screen. While Star Citizen is the window in front, it takes a picture of a strip at the top of where the mobiGlas appears, about every 3 seconds, and looks for the tabs OFFERS and BEACONS. Only while they are there, it also reads the contract you have selected, about once a second. When you accept that contract, its pay, who it is for and where it says to deliver are shown on the Contracts card, until you close OrbitOS. Anything else in front of the game there, such as an overlay or a chat, is in the picture too. You can turn it off again on the card or in Settings.</value>
+  </data>
+  <data name="RefineryReaderExplained" xml:space="preserve">
+    <value>The game tells other programs nothing about your refinery jobs, so OrbitOS has to watch your screen. While Star Citizen is the window in front, it takes a picture of a strip near the top of the game's window about every 3 seconds and looks for the words REFINEMENT CENTER. Only while they are there, it also reads most of the window, about once a second, and keeps each job's station, materials and time left on the Mining card. It tells you when one is done. Anything else in front of the game there, such as an overlay or a chat, is in the picture too. You can turn it off again on the card or in Settings.</value>
+  </data>
+  <data name="SalvageReaderExplained" xml:space="preserve">
+    <value>The game tells other programs nothing about what you salvage, so OrbitOS has to watch your screen. Only while Star Citizen is the window in front and its telemetry says you are salvaging, it takes a picture of the part of the game's window right of and below the middle about once a second and looks for the word DEPOT and the SCU next to it. It shows how full the depot is on the Salvage card, and tells you when it is full. Anything else in front of the game there, such as an overlay or a chat, is in the picture too. You can turn it off again on the card or in Settings.</value>
   </data>
   <data name="AboutNotice" xml:space="preserve">
     <value>OrbitOS is a free companion app for Star Citizen, by Signal &amp; Thread. This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games. Support and privacy: support@signal-and-thread.com</value>

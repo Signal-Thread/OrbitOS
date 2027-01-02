@@ -16,9 +16,6 @@ public sealed partial class StarCitizenViewModel
     /// <summary>Chosen blueprints and the missions that reward them, and the ones the player has.</summary>
     public ScBlueprintsViewModel Blueprints { get; private set; } = null!;
 
-    /// <summary>Reads the fabricator's screen while the player has that on.</summary>
-    internal FabricatorWatcher Fabricator { get; init; } = FabricatorWatcher.CreateForPlatform(ScOverlayContent.GameProcessNames);
-
     private void InitBlueprints(Action? saveSettings)
     {
         _saveSettings = saveSettings;
@@ -67,7 +64,7 @@ public sealed partial class StarCitizenViewModel
         _savedLogs.Forget("Blueprints: read the saved logs");
     }
 
-    /// <summary>UI thread, on every tick: what the saved logs had, and what the fabricator reader saw.</summary>
+    /// <summary>UI thread, on every tick: what the saved logs had.</summary>
     internal void PumpBlueprints()
     {
         if (_savedLogs is { IsCompleted: true } done)
@@ -80,41 +77,5 @@ public sealed partial class StarCitizenViewModel
                 _saveSettings?.Invoke();
             }
         }
-
-        var on = !OnSample && _settings().WatchFabricatorScreen;
-        if (!on && Fabricator.State != FabricatorWatch.Off) Blueprints.ClearSeen();
-        Fabricator.Set(on);
-        while (Fabricator.TryTake(out var selected))
-            if (on) Blueprints.NoteSelected(selected);
-        Blueprints.CanTurnOnReader = !OnSample && !on && Fabricator.IsSupported;
-        Blueprints.ReaderStatus = Fabricator.State switch
-        {
-            FabricatorWatch.Waiting => "Watching the screen for the fabricator",
-            FabricatorWatch.Reading => "Reading the fabricator",
-            FabricatorWatch.Failed => "Could not read the screen, so it stopped. Turn it off and on to try again.",
-            _ => "",
-        };
-    }
-
-    /// <summary>The player turned the fabricator reader on or off on the card.</summary>
-    internal void SetFabricatorReader(bool on)
-    {
-        var saved = _changeSettings(d => d with { WatchFabricatorScreen = on });
-        Blueprints.ReaderProblem = saved ? ""
-            : on ? "Your choice was not saved, so the screen is not watched. Check the disk and try again."
-            : "The screen is not watched any more, but that was not saved: it may be on again when OrbitOS restarts.";
-        PumpBlueprints();
-    }
-
-    /// <summary>
-    /// The player took something back: stop now what works on its own, instead of at the next tick. The settings
-    /// already say so, but may not be written yet.
-    /// </summary>
-    internal void StopWhatWasTurnedOff()
-    {
-        FollowConsent();
-        if (_settings().WatchFabricatorScreen || Fabricator.State == FabricatorWatch.Off) return;
-        Fabricator.Set(false);
-        Blueprints.ClearSeen();
     }
 }

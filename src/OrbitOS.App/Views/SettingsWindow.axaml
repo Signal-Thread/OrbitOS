@@ -308,6 +308,81 @@
         </StackPanel>
       </controls:MasonryPanel></ScrollViewer></TabItem>
 
+      <TabItem Header="Screen reading"><ScrollViewer><controls:MasonryPanel Classes="page">
+        <StackPanel Spacing="8">
+          <TextBlock Text="READING THE SCREEN (OCR)" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="hint"
+                         Text="Some things the game shows but tells no other program. OrbitOS can read them off your screen, which means watching it. Each of these is off until you turn it on, and with all of them off nothing looks at your screen." />
+              <TextBlock Classes="hint"
+                         Text="Nothing is saved as a picture or sent: the pictures are read on this PC and thrown away at once. Needs Windows, the game in English, and its window mode on Borderless or Windowed." />
+              <TextBlock x:Name="ScreenReadingUnsupported" Classes="hint" IsVisible="False" Text="This computer can't do it: it works on Windows only." />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="REPUTATION" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="ReputationReaderToggle" Content="Read my reputation off the mobiGlas (off by default)" />
+              <TextBlock x:Name="ReputationReaderExplained" Classes="hint" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="BLUEPRINTS" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="FabricatorReaderToggle" Content="Find blueprints I own at the fabricator (off by default)" />
+              <TextBlock x:Name="FabricatorReaderExplained" Classes="hint" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="CONTRACT DETAILS" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="ContractReaderToggle" Content="Show what my contracts pay and where they deliver (off by default)" />
+              <TextBlock x:Name="ContractReaderExplained" Classes="hint" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="MINING SIGNATURE" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="SignatureReaderToggle" Content="Read the scanner's signature and say which ore it is (off by default)" />
+              <TextBlock x:Name="SignatureReaderExplained" Classes="hint" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="REFINERY JOBS" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="RefineryReaderToggle" Content="Follow my refinery jobs and say when one is done (off by default)" />
+              <TextBlock x:Name="RefineryReaderExplained" Classes="hint" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="SALVAGE DEPOT" Classes="section" />
+          <Border Classes="block">
+            <StackPanel Spacing="10">
+              <CheckBox x:Name="SalvageReaderToggle" Content="Show how full my salvage depot is and say when it is full (off by default)" />
+              <TextBlock x:Name="SalvageReaderExplained" Classes="hint" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </controls:MasonryPanel></ScrollViewer></TabItem>
+
       <TabItem Header="Online &amp; privacy"><ScrollViewer><controls:MasonryPanel Classes="page">
         <StackPanel Spacing="8">
           <TextBlock Text="PRIVACY &amp; ONLINE LOOKUPS" Classes="section" />
@@ -325,18 +400,6 @@
               <TextBlock x:Name="SentryStatus" Classes="hint" />
               <Button Content="Privacy policy ↗" Click="OnOpenPrivacyPolicy" HorizontalAlignment="Left"
                       Padding="8,2" FontSize="11" ToolTip.Tip="Opens the privacy policy in your default browser." />
-            </StackPanel>
-          </Border>
-        </StackPanel>
-
-        <StackPanel Spacing="8">
-          <TextBlock Text="SCREEN READING" Classes="section" />
-          <Border Classes="block">
-            <StackPanel Spacing="10">
-              <CheckBox x:Name="FabricatorReaderToggle" Content="Watch my screen for the fabricator to find blueprints I own (off by default)" />
-              <TextBlock x:Name="FabricatorReaderExplained" Classes="hint" />
-              <TextBlock Classes="hint"
-                         Text="Nothing is saved or sent: the pictures are read on this PC and thrown away at once. Needs Windows, the game in English, and its window mode on Borderless or Windowed." />
             </StackPanel>
           </Border>
         </StackPanel>

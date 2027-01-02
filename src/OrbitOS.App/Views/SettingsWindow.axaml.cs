@@ -66,9 +66,22 @@ public partial class SettingsWindow : Window
         SentryStatus.IsVisible = SentryStatus.Text.Length > 0;
         boot.Usage.Count(UsageMetrics.SettingsOpened);
 
-        FabricatorReaderToggle.IsChecked = s.WatchFabricatorScreen;
-        FabricatorReaderToggle.IsEnabled = main.StarCitizen.Fabricator.IsSupported;
-        FabricatorReaderExplained.Text = StarCitizenStrings.FabricatorReaderExplained;
+        var canRead = main.StarCitizen.Screen.IsSupported;
+        foreach (var (toggle, on, hint, explained) in new[]
+                 {
+                     (ReputationReaderToggle, s.ReadReputationScreen, ReputationReaderExplained, StarCitizenStrings.ReputationReaderExplained),
+                     (FabricatorReaderToggle, s.WatchFabricatorScreen, FabricatorReaderExplained, StarCitizenStrings.FabricatorReaderExplained),
+                     (SignatureReaderToggle, s.ReadScannerSignature, SignatureReaderExplained, StarCitizenStrings.SignatureReaderExplained),
+                     (RefineryReaderToggle, s.ReadRefineryScreen, RefineryReaderExplained, StarCitizenStrings.RefineryReaderExplained),
+                     (ContractReaderToggle, s.ReadContractScreen, ContractReaderExplained, StarCitizenStrings.ContractReaderExplained),
+                     (SalvageReaderToggle, s.ReadSalvageDepot, SalvageReaderExplained, StarCitizenStrings.SalvageReaderExplained),
+                 })
+        {
+            toggle.IsChecked = on;
+            toggle.IsEnabled = canRead;
+            hint.Text = explained;
+        }
+        ScreenReadingUnsupported.IsVisible = !canRead;
 
         UexLogToggle.IsChecked = s.UexTradeLog.Enabled;
         UexTestToggle.IsChecked = s.UexTradeLog.TestMode;
@@ -245,6 +258,11 @@ public partial class SettingsWindow : Window
         SaveReplayOnShipKill = ReplayShipKillToggle.IsChecked == true,
         SaveReplayOnCrimeStat = ReplayCrimeStatToggle.IsChecked == true,
         WatchFabricatorScreen = FabricatorReaderToggle.IsChecked == true,
+        ReadReputationScreen = ReputationReaderToggle.IsChecked == true,
+        ReadScannerSignature = SignatureReaderToggle.IsChecked == true,
+        ReadRefineryScreen = RefineryReaderToggle.IsChecked == true,
+        ReadContractScreen = ContractReaderToggle.IsChecked == true,
+        ReadSalvageDepot = SalvageReaderToggle.IsChecked == true,
         SpeakAlerts = SpeakAlertsToggle.IsChecked == true,
         TabFollowOff = [.. FollowToggles().Where(t => t.Toggle.IsChecked != true).Select(t => t.Activity)],
         TabFollowDelaySeconds = (int)(FollowDelayBox.Value ?? 0),

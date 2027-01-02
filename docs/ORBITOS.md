@@ -21,7 +21,8 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
 - **`Game.log`**, the text log the game writes in its install folder, for events the telemetry does not carry
   (contracts, party, crime, shard and so on).
 - **The logs the game saved of earlier sessions** (`logbackups`, next to `Game.log`), once each, for the blueprints you received.
-- **The fabricator's screen, optional and off by default** (Windows only): which blueprint you select there, read off the screen.
+- **The game's screen, optional and off by default** (Windows only), each on its own switch: the blueprint you select at the
+  fabricator, your ranks on the mobiGlas reputation page, the signature on the scanner, the jobs at a refinery, what your contracts pay, and how full the salvage depot is.
 - **Community data, optional and off by default**: ship specs and cargo grids, blueprints, the missions that reward them, their materials and where those are mined from the
   Star Citizen Wiki API (`api.star-citizen.wiki`), and commodity and player marketplace prices from UEX Corp (`api.uexcorp.uk`). The UEX trade log, a separate
   opt-in, reads UEX's terminal and commodity lists and commodity names from the wiki.
@@ -31,14 +32,23 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
 - The telemetry and `Game.log` are read **on your PC and stay there**: nothing is pooled across players, and
   nothing is used for tracking or profiling. Nothing leaves your device unless you turn on one of the opt-ins
   below.
-- **Reading the fabricator's screen** (opt-in, default off) sends nothing, but it watches your screen: while Star Citizen is
-  the window in front, it takes a picture of the top left part of the game's window about every 3 seconds and looks for the
-  words FABRICATION KIOSK. Only while the fabricator is open, it also reads the part with the blueprint's name, once or twice a
-  second (it checks every few seconds that the words are still there), and then asks you whether to add that blueprint to the Owned list. It asks about every one you select, so you can click
-  through several and answer later; leave each selected for about two seconds. When it does not ask, the Blueprints card says why:
-  you have that one already, you said you don't have it, or its name could not be matched, with the text it read. That text is
-  only shown there, never saved or sent. Anything in front of the game in those parts is in the
-  picture too. The pictures are read on your PC and never saved. It needs the game in English, in Borderless or Windowed mode.
+- **Reading the screen** (opt-in, default off, one switch each in Settings → Screen reading) sends nothing, but it watches your
+  screen while Star Citizen is the window in front. Each reader looks at one part of the game's window about every 3 seconds for a
+  heading, and only while that is there, about once a second, at the heading and the part it reads:
+  - *Blueprints*: FABRICATION KIOSK in the top left, then the selected blueprint's name, once or twice a second (it checks every few
+    seconds that the words are still there). It asks before adding one to the Owned list. It asks about every one you select, so you
+    can click through several and answer later; leave each selected for about two seconds. When it does not ask, the Blueprints card
+    says why: you have that one already, you said you don't have it, or its name could not be matched, with the text it read. That
+    text is only shown there, never saved or sent. While the fabricator is open, the other readers wait.
+  - *Reputation*: the tabs CAREER and DOSSIER of the mobiGlas, then the faction's page below them.
+  - *Mining signature*: no heading; the middle of the window about once a second, only while telemetry says you scan or mine.
+  - *Refinery jobs*: REFINEMENT CENTER near the top, then most of the window.
+  - *Contract details*: the tabs OFFERS and BEACONS of the mobiGlas, then the selected contract. Kept in memory only.
+    What it pays is left out when that is not certain, such as when you accept it within a few seconds.
+  - *Salvage depot*: no heading; right of and below the middle about once a second, only while telemetry says you salvage. Kept in memory only.
+
+  Anything in front of the game in those parts is in the picture too. The pictures are read on your PC and never saved. It needs
+  the game in English, in Borderless or Windowed mode.
 - **Online lookups** (opt-in, default off): the ship's class name (e.g. `DRAK_Cutlass_Black`) to the Star
   Citizen Wiki API for specs and cargo grids, the ship names you look up on the Cargo grid card, and the blueprint names you search for and choose on the Blueprints card for the missions that
   reward them (chosen ones again when OrbitOS starts), and the ids of the blueprint you pick on the Crafting card, the item it makes and

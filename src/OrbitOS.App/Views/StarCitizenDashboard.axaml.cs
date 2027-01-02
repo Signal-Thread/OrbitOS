@@ -221,15 +221,16 @@ public partial class StarCitizenDashboard : UserControl
         return null;
     }
 
-    /// <summary>Explains what the fabricator reader looks at, and turns it on only when the player agrees.</summary>
-    private async void OnTurnOnFabricatorReader(object? sender, RoutedEventArgs e)
+    /// <summary>Explains what the reader in the button's Tag looks at, and turns it on only when the player agrees.</summary>
+    private async void OnTurnOnReader(object? sender, RoutedEventArgs e)
     {
-        if (Vm is not { } vm || OwnerWindow is not { } owner) return;
-        if (await new ConsentWindow(OrbitOSApp.Identity, ConsentPrompts.FabricatorReader).ShowDialog<bool?>(owner) == true)
-            vm.SetFabricatorReader(true);
+        if (Vm is { } vm && sender is Control { Tag: ScreenFeature feature }) await ConsentPrompts.AskForReaderAsync(this, vm, feature);
     }
 
-    private void OnTurnOffFabricatorReader(object? sender, RoutedEventArgs e) => Vm?.SetFabricatorReader(false);
+    private void OnTurnOffReader(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: ScreenFeature feature }) Vm?.SetReader(feature, false);
+    }
 
     // --- Workspace tab menu. Each item carries its tab id in Tag.
 

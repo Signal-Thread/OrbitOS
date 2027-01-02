@@ -32,6 +32,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         StarCitizen = new StarCitizenViewModel(() => _boot.Settings, () => _boot.SampleData, SpeakStarCitizenAlert, _boot.Save, _boot.Usage, _boot.TryChange)
         {
             SaveReplay = _boot.Replay.SaveAsync,
+            Announce = Announce,
         };
         _boot.OptedOut += StarCitizen.StopWhatWasTurnedOff;
         _boot.GameSourceChanged += StarCitizen.Reconnect;
@@ -76,6 +77,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         catch (Exception ex) { Failures.Report("Dashboard: refresh", ex); }
         RefreshDiscord();
         UpdateOverlay();
+    }
+
+    /// <summary>Something read off the screen: on the overlay, and spoken with the alerts when <paramref name="speak"/>.</summary>
+    private void Announce(string text, bool speak)
+    {
+        ShowStarCitizenAlert(text);
+        if (speak && _boot.Settings.Voice.Enabled && _boot.Settings.SpeakAlerts) _boot.Voice.Speak(text);
     }
 
     /// <summary>

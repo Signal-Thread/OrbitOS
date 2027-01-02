@@ -2,6 +2,7 @@ using OrbitOS.App.Services.Mining;
 using OrbitOS.App.Services.ScreenReading;
 using OrbitOS.App.Settings;
 using OrbitOS.App.ViewModels;
+using SignalThread.Orbit.GameLog;
 
 namespace OrbitOS.App.Tests;
 
@@ -70,6 +71,8 @@ public sealed class MiningReadersTests
     {
         Assert.Null(RefineryScreen.Read(Terminal.Where(l => l.Text != "41m 35s").ToArray()));
         Assert.Null(RefineryScreen.Read(Terminal.Where(l => !l.Text.StartsWith("TIME", StringComparison.Ordinal)).ToArray()));
+        Assert.Null(RefineryScreen.Read(Terminal.Where(l => l is not { Text: "TIME REMAINING", Left: 700 }).ToArray()));
+        Assert.Null(RefineryScreen.Read(Terminal.Where(l => !l.Text.StartsWith("ARC", StringComparison.Ordinal)).ToArray()));   // whose jobs?
         Assert.False(RefineryScreen.IsOpen([At("COMMODITIES", 0, 0)]));
     }
 
@@ -80,6 +83,33 @@ public sealed class MiningReadersTests
     [InlineData("0m", null)]
     public void Times_are_read(string text, int? minutes)
         => Assert.Equal(minutes, RefineryScreen.Time(text)?.TotalMinutes is { } m ? (int)m : null);
+
+    [Fact]
+    public void A_job_that_was_missed_in_reading_is_kept()
+    {
+        var settings = new OrbitOSSettings();
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        using var vm = new StarCitizenViewModel(() => settings) { Screen = new(new FakeScreen()), Clock = () => now };
+        vm.NoteRefineryJobs(new("ARC-L1", [new("Gold", TimeSpan.FromMinutes(40)), new("Ice", TimeSpan.FromHours(20))]));
+        now = now.AddMinutes(10);
+        vm.NoteRefineryJobs(new("ARC-L1", [new("Gold 1,240", TimeSpan.FromMinutes(30))]));
+        Assert.Equal(["Gold 1,240", "Ice"], settings.RefineryJobs.Select(j => j.Materials).Order());
+    }
+
+    [Theory]
+    [InlineData("A Refinery Work Order has been Completed at Levski", false)]
+    [InlineData("A Refinery Work Order has been Completed at ARC-L1 Wide Forest Station", true)]
+    [InlineData("Refinery work order completed", true)]
+    public void A_message_about_another_station_is_not_about_a_job_on_the_list(string text, bool same)
+    {
+        var settings = new OrbitOSSettings();
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        using var vm = new StarCitizenViewModel(() => settings) { Screen = new(new FakeScreen()), Clock = () => now };
+        vm.NoteRefineryJobs(new("ARC-L1", [new("Gold", TimeSpan.FromMinutes(1))]));
+        vm.ApplyLogEvent(new HudNotification(now, text, null));
+        Assert.Equal(same ? 0 : 1, vm.RefineryLines.Count);
+        Assert.Equal(same ? now : now.AddMinutes(1), Assert.Single(settings.RefineryJobs).DoneAt);
+    }
 
     [Fact]
     public void A_job_is_announced_once_when_it_is_done()

@@ -44,6 +44,9 @@ public static partial class RefineryScreen
         if (lines.Where(IsHeading).Take(2).ToList() is not [var heading]) return null;
 
         var clocks = lines.Where(l => BlueprintCatalog.Plain(l.Text).Contains(TimeText, StringComparison.Ordinal)).OrderBy(l => l.Left).ToList();
+        // A time that belongs to no TIME REMAINING: one of those was missed, and its job would pass for one that is gone.
+        if (lines.Count(l => Time(l.Text) is not null && clocks.Any(c => OnRow(l, c))) > clocks.Count) return null;
+        if (Station(lines, heading) is not { } station) return null;   // whose jobs they are decides which ones they replace
         var jobs = new List<RefineryJobReading>();
         for (var i = 0; i < clocks.Count; i++)
         {
@@ -55,19 +58,19 @@ public static partial class RefineryScreen
             var start = clock.Left - 2 * clock.Height;
             jobs.Add(new(Materials(lines.Where(l => l.Middle < clock.Middle && l.Middle > heading.Bottom && l.Left >= start && l.Left < end - 2 * clock.Height).ToList()), left));
         }
-        return jobs.Count == 0 ? null : new(Station(lines, heading), jobs);
+        return jobs.Count == 0 ? null : new(station, jobs);
     }
 
     private static bool OnRow(ScreenLine a, ScreenLine b) => Math.Abs(a.Middle - b.Middle) < Math.Max(a.Height, b.Height) / 2;
 
-    private static string Station(IReadOnlyList<ScreenLine> lines, ScreenLine heading)
+    private static string? Station(IReadOnlyList<ScreenLine> lines, ScreenLine heading)
     {
         // Read as one line with the heading, or as one of its own before it.
         var own = HeadingEnd().Replace(heading.Text, "");
         var text = own != heading.Text && own.Any(char.IsLetter) ? own
             : string.Join(' ', lines.Where(l => OnRow(l, heading) && l.Right <= heading.Left + heading.Height).OrderBy(l => l.Left).Select(l => l.Text));
         var name = text.Trim(' ', '/', '|', '-', ':', '>');
-        return name.Length < 3 ? "Refinery" : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
+        return name.Length < 3 ? null : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name.ToLowerInvariant());
     }
 
     /// <summary>The ores named in a panel, each with the whole number behind it.</summary>

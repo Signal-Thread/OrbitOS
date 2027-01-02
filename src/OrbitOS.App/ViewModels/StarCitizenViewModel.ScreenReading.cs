@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nexus.Core.Telemetry;
 using OrbitOS.App.Services;
+using OrbitOS.App.Services.Blueprints;
 using OrbitOS.App.Services.Mining;
 using OrbitOS.App.Services.ScreenReading;
 using OrbitOS.App.Settings;
@@ -29,6 +30,9 @@ public enum ScreenFeature
 // What is read off the screen, and the cards it goes to. Off until the player turns it on, and never on sample data.
 public sealed partial class StarCitizenViewModel
 {
+    /// <summary>Two times this close are the same job: the terminal shows minutes.</summary>
+    private static readonly TimeSpan SameJob = TimeSpan.FromMinutes(2);
+
     /// <summary>How long after a job was done it is still worth saying so; OrbitOS may have been closed.</summary>
     private static readonly TimeSpan NewsFor = TimeSpan.FromMinutes(5);
 
@@ -161,12 +165,19 @@ public sealed partial class StarCitizenViewModel
         _lastSignature = signature;
     }
 
-    /// <summary>The terminal lists every job that still runs at its station, so it replaces those. Finished ones stay until the player takes them off.</summary>
+    /// <summary>
+    /// The terminal lists every job that still runs at its station, so it replaces those. With fewer than are saved, one may
+    /// have been missed in reading: then only the ones it does list are replaced, told by when they are done. Finished ones
+    /// stay until the player takes them off.
+    /// </summary>
     internal void NoteRefineryJobs(RefineryReading reading)
     {
         var now = Clock();
         var jobs = _settings().RefineryJobs;
-        jobs.RemoveAll(j => j.DoneAt > now && string.Equals(j.Station, reading.Station, StringComparison.OrdinalIgnoreCase));
+        var running = jobs.Where(j => j.DoneAt > now && string.Equals(j.Station, reading.Station, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (reading.Jobs.Count < running.Count)
+            running = reading.Jobs.Select(r => running.Where(j => (now + r.Left - j.DoneAt).Duration() < SameJob).MinBy(j => (now + r.Left - j.DoneAt).Duration())).OfType<SavedRefineryJob>().ToList();
+        jobs.RemoveAll(running.Contains);
         jobs.AddRange(reading.Jobs.Select(j => new SavedRefineryJob { Station = reading.Station, Materials = j.Materials, DoneAt = now + j.Left }));
         _saveSettings?.Invoke();
         ShowRefineryJobs();
@@ -192,13 +203,18 @@ public sealed partial class StarCitizenViewModel
 
     /// <summary>
     /// Game.log says that a job is done. True when it is one on the list, which says so itself: the terminal shows
-    /// minutes, so the two can be a little apart.
+    /// minutes, so the two can be a little apart. A message that says "at" some place is only about a job there.
     /// </summary>
-    private bool IsKnownRefineryJob(DateTimeOffset at)
+    private bool IsKnownRefineryJob(string text, DateTimeOffset at)
     {
-        if (OnSample || _settings().RefineryJobs.Where(j => (j.DoneAt - at).Duration() < TimeSpan.FromMinutes(2)).MinBy(j => (j.DoneAt - at).Duration()) is not { } job) return false;
+        var place = text.LastIndexOf(" at ", StringComparison.OrdinalIgnoreCase) is >= 0 and var i ? BlueprintCatalog.Plain(text[(i + 4)..]) : "";
+        if (OnSample || _settings().RefineryJobs.Where(j => (j.DoneAt - at).Duration() < SameJob && IsThere(j.Station)).MinBy(j => (j.DoneAt - at).Duration()) is not { } job) return false;
         if (!job.Announced) job.DoneAt = at;   // said at the next tick
         return true;
+
+        // Either can be the short form of the other: "ARC-L1", "ARC-L1 Wide Forest Station".
+        bool IsThere(string station) => place.Length == 0 || BlueprintCatalog.Plain(station) is var plain
+            && (plain.StartsWith(place, StringComparison.Ordinal) || place.StartsWith(plain, StringComparison.Ordinal));
     }
 
     private void ShowRefineryJobs()

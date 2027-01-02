@@ -80,6 +80,15 @@ public sealed class ReputationReaderTests
     }
 
     [Fact]
+    public void The_number_of_a_rank_can_come_apart_from_it()
+    {
+        var (picture, lines) = Page("HEADHUNTERS", "SHIP COMBAT", ("APPLICANT", 1), ("RANK", 0.5), ("RANK II", 0));
+        var rank = lines.Single(l => l.Text == "RANK");
+        var reading = Read((picture, [.. lines, new("I", rank.Right + 6, rank.Top, rank.Right + 12, rank.Bottom), new("Q", rank.Left, rank.Top - 90, rank.Left + 12, rank.Top - 70)]))!;
+        Assert.Equal("Rank I", Assert.Single(reading.Standings).Rank);
+    }
+
+    [Fact]
     public void Bars_that_make_no_sense_are_not_read()
     {
         Assert.Null(Read(Page("BOUNTY HUNTERS GUILD", "BOUNTY HUNTING", Hunter(0, 0.5, 0))));     // a gap
@@ -87,6 +96,8 @@ public sealed class ReputationReaderTests
         Assert.Null(Read(Page("HEADHUNTERS", "STANDING", ("APPLICANT", 0), ("JR./CONTRACTOR", 0))));   // none
         // Four in a row, all lit, of a ladder that is not in the list: the one the player has may be below.
         Assert.Null(Read(Page("HEADHUNTERS", "ODD JOBS", ("ONE", 1), ("TWO", 1), ("THREE", 1), ("FOUR", 0.5))));
+        // The last three cards were missed, so the ladder is not recognized.
+        Assert.Null(Read(Page("BOUNTY HUNTERS GUILD", "BOUNTY HUNTING", Hunter(1, 1, 0.5)[..5])));
     }
 
     [Fact]

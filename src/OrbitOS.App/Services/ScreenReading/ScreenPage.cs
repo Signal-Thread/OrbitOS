@@ -65,6 +65,7 @@ public abstract class ScreenPage
 public abstract class ScreenPage<T> : ScreenPage where T : class
 {
     private readonly ConcurrentQueue<T> _seen = new();
+    private readonly Lock _gate = new();   // the player turns it off on another thread than the one that reads
     private T? _last, _reported;
 
     /// <summary>The next thing that was read, if there is one.</summary>
@@ -79,24 +80,31 @@ public abstract class ScreenPage<T> : ScreenPage where T : class
     /// </summary>
     private protected void Note(T? read, CancellationToken ct)
     {
-        if (read is not null && _last is not null && Same(read, _last) && (_reported is null || !Same(read, _reported)) && !ct.IsCancellationRequested)
+        lock (_gate)
         {
-            _reported = read;
-            _seen.Enqueue(read);
+            if (ct.IsCancellationRequested) return;
+            if (read is not null && _last is not null && Same(read, _last) && (_reported is null || !Same(read, _reported)))
+            {
+                _reported = read;
+                _seen.Enqueue(read);
+            }
+            _last = read;
         }
-        _last = read;
     }
 
     /// <summary>The page is not open, so the next thing read is news again.</summary>
     private protected bool Closed()
     {
-        _last = _reported = null;
+        lock (_gate) _last = _reported = null;
         return false;
     }
 
     private protected sealed override void Clear()
     {
-        _seen.Clear();
-        Closed();
+        lock (_gate)
+        {
+            _seen.Clear();
+            _last = _reported = null;
+        }
     }
 }

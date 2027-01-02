@@ -34,7 +34,7 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
   below.
 - **Reading the screen** (opt-in, default off, one switch each in Settings → Screen reading) sends nothing, but it watches your
   screen while Star Citizen is the window in front. Each reader looks at one part of the game's window about every 3 seconds for a
-  heading, and only while that is there, at the part it reads:
+  heading, and only while that is there, about once a second, at the heading and the part it reads:
   - *Blueprints*: FABRICATION KIOSK in the top left, then the selected blueprint's name. It asks before adding it to the Owned list.
   - *Reputation*: the tabs CAREER and DOSSIER of the mobiGlas, then the faction's page below them.
   - *Mining signature*: no heading; the middle of the window about once a second, only while telemetry says you scan or mine.

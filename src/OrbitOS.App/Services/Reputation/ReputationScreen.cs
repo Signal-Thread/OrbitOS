@@ -77,11 +77,16 @@ public static partial class ReputationScreen
     private static List<ScreenLine> Join(IReadOnlyList<ScreenLine> lines, double unit)
     {
         var joined = new List<ScreenLine>();
-        // A single letter is part of an emblem.
-        foreach (var word in lines.Where(l => l.Text.Trim().Length >= 2).OrderBy(l => l.Left))
+        foreach (var word in lines.OrderBy(l => l.Left))
         {
+            // A single letter is part of an emblem, unless it is the number of a rank: "RANK I".
+            var text = word.Text.Trim();
+            if (text.Length < 2 && text is not ("I" or "V" or "X")) continue;
             var i = joined.FindIndex(l => Math.Abs(l.Middle - word.Middle) < Math.Min(l.Height, word.Height) / 3 && word.Left - l.Right < WordGap * unit);
-            if (i < 0) joined.Add(word);
+            if (i < 0)
+            {
+                if (text.Length > 1) joined.Add(word);
+            }
             else
             {
                 var l = joined[i];
@@ -118,8 +123,8 @@ public static partial class ReputationScreen
 
         var at = ranks.FindLastIndex(r => r.Lit > 0.02);
         if (at < 0 || ranks.Take(at).Any(r => r.Lit < 0.9)) return null;
-        // With the last one on the page lit, more may follow further down.
-        if (at == ranks.Count - 1 && ladder is null && cards.Count is 4) return null;
+        // With the last one lit, more may follow that were not read. Only a known ladder says that it is the highest.
+        if (at == ranks.Count - 1 && ladder is null) return null;
         var next = at + 1 < ranks.Count ? ranks[at + 1] : default;
         return new(section, ranks[at].Name, ranks[at].Lit > 0.96 ? 1 : ranks[at].Lit, next.Name, ranks[at].From, next.From);
     }

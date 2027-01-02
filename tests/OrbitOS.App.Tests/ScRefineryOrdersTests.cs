@@ -31,17 +31,38 @@ public sealed class ScRefineryOrdersTests
 
     /// <summary>The game announces an order again at every login until it is collected, and does not log the collecting.</summary>
     [Fact]
-    public void An_order_still_waiting_at_the_next_login_is_listed_once()
+    public void An_order_announced_again_after_joining_is_listed_once()
     {
         Play([], new JoinedShard(T0, "a"), Notice(1), new JoinedShard(T0.AddMinutes(30), "b"), Notice(31));
         Assert.Equal([new RefineryOrder(T0.AddMinutes(31), Levski)], _orders.Waiting);
     }
 
     [Fact]
-    public void An_order_the_game_no_longer_announces_at_login_is_gone()
+    public void A_new_count_for_a_station_takes_the_place_of_the_old_one()
     {
-        Play([], new JoinedShard(T0, "a"), Notice(1), Notice(1, TwoAtHurL1), new JoinedShard(T0.AddMinutes(30), "b"), Notice(31, TwoAtHurL1));
-        Assert.Equal([TwoAtHurL1], Texts);
+        Play([], Notice(1), new JoinedShard(T0.AddMinutes(30), "b"), Notice(31, "2 Refinery Work Orders have been Completed at Levski"));
+        Assert.Equal(["2 Refinery Work Orders have been Completed at Levski"], Texts);
+    }
+
+    [Fact]
+    public void Changing_shards_without_an_announcement_keeps_what_waits()
+    {
+        Play([], new JoinedShard(T0, "a"), Notice(1), Notice(2, TwoAtHurL1), new JoinedShard(T0.AddMinutes(30), "b"));
+        Assert.Equal([TwoAtHurL1, Levski], Texts);
+    }
+
+    [Fact]
+    public void An_order_that_finishes_long_after_joining_is_another_one()
+    {
+        Play([], Notice(1), new JoinedShard(T0.AddMinutes(30), "b"), Notice(90));
+        Assert.Equal([Levski, Levski], Texts);
+    }
+
+    [Fact]
+    public void Every_order_is_listed_however_many_wait()
+    {
+        Play([], [.. Enumerable.Range(1, 6).Select(i => Notice(i, $"A Refinery Work Order has been Completed at Station {i}"))]);
+        Assert.Equal(6, _orders.Waiting.Count);
     }
 
     [Fact]

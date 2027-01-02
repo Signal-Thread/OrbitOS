@@ -188,6 +188,17 @@ public sealed class MiningSalvageCardTests
     }
 
     [Fact]
+    public void Collecting_the_newest_five_of_six_refinery_orders_leaves_the_sixth()
+    {
+        var vm = Create();
+        for (var i = 1; i <= 6; i++) vm.ApplyLogEvent(new HudNotification(T0.AddMinutes(i), $"A Refinery Work Order has been Completed at Station {i}", null));
+
+        for (var i = 0; i < 5; i++) vm.CollectRefineryOrderCommand.Execute(vm.RefineryOrders[0]);
+
+        Assert.EndsWith("Station 1", Assert.Single(vm.RefineryOrders).Text);
+    }
+
+    [Fact]
     public void Sample_market_has_prices_for_every_ore()
     {
         var data = ScSampleMarket.Create(T0);

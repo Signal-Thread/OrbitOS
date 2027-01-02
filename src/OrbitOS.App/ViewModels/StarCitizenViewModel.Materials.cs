@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using OrbitOS.App.Services;
+using OrbitOS.App.Settings;
 using OrbitOS.App.Telemetry;
 using SignalThread.Orbit.GameLog;
 
@@ -11,10 +13,10 @@ namespace OrbitOS.App.ViewModels;
 // no rock, laser, hopper or cargo data, so the rest is a lookup the player drives.
 public sealed partial class StarCitizenViewModel
 {
-    private const int MaxRefineryLines = 5;
+    /// <summary>How many collected orders are remembered: more than one Game.log is likely to report.</summary>
+    private const int MaxCollectedOrders = 50;
 
-    private readonly List<string> _refineryDone = new();
-    private string _refineryKey = "";
+    private readonly ScRefineryOrders _refineryOrders = new();
 
     /// <summary>Time in mining mode this session; "—" before the first.</summary>
     [ObservableProperty] private string _miningTime = "—";
@@ -28,8 +30,8 @@ public sealed partial class StarCitizenViewModel
     [ObservableProperty] private string _wreckSignature = "";
     [ObservableProperty] private string _wreckResult = "";
 
-    /// <summary>Finished refinery orders from Game.log notifications, newest first.</summary>
-    public ObservableCollection<string> RefineryLines { get; } = new();
+    /// <summary>Finished refinery orders that wait to be collected, newest first.</summary>
+    public ObservableCollection<RefineryOrder> RefineryOrders => _refineryOrders.Waiting;
 
     /// <summary>Ore prices and refineries.</summary>
     public ScMarketViewModel MiningMarket { get; private set; } = null!;
@@ -69,17 +71,15 @@ public sealed partial class StarCitizenViewModel
     private static string Signature(string text, Func<int, IReadOnlyList<string>> lookup, string none)
         => ScSignatures.Parse(text) is not { } n ? "" : lookup(n) is { Count: > 0 } found ? string.Join(" or ", found) : none;
 
-    /// <summary>
-    /// Keep a "refinery order finished" notification for the Mining card. The exact wording is not confirmed from a real
-    /// log, so any notification that names a refinery and says "complete" counts, shown as the game wrote it.
-    /// </summary>
-    private void NoteRefinery(GameLogEvent e)
+    /// <summary>The player collected this order: take it off the Mining card, also when the log is read again.</summary>
+    [RelayCommand]
+    private void CollectRefineryOrder(RefineryOrder order)
     {
-        if (e is not HudNotification n || !n.Text.Contains("refinery", StringComparison.OrdinalIgnoreCase)
-            || !n.Text.Contains("complete", StringComparison.OrdinalIgnoreCase)) return;
-        _refineryDone.Insert(0, $"{n.Timestamp.ToLocalTime().ToString("HH:mm", Inv)}  {n.Text.Replace('\n', ' ')}");
-        if (_refineryDone.Count > MaxRefineryLines) _refineryDone.RemoveAt(MaxRefineryLines);
-        SyncLines(RefineryLines, _refineryDone, ref _refineryKey);
+        RefineryOrders.Remove(order);
+        if (OnSample) return;
+        var settings = _settings();
+        settings.CollectedRefineryOrders = [.. settings.CollectedRefineryOrders.TakeLast(MaxCollectedOrders - 1), order];
+        _saveSettings?.Invoke();
     }
 
     private string TimeSpent(string activity)

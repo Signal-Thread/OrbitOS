@@ -308,7 +308,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         NoteTrade(e);   // both before the earnings, which may confirm it at once
         NoteMaterial(e);
         _earnings.Apply(e);
-        NoteRefinery(e);
+        _refineryOrders.Apply(e, _settings().CollectedRefineryOrders);
         NoteBlueprint(e);
         ReplayOnLog(e);
         _timeline.Add(e);

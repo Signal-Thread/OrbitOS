@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Nexus.Core.Dashboard;
 using OrbitOS.App.Services;
 using OrbitOS.App.Settings;
@@ -142,7 +143,7 @@ public sealed class MiningSalvageCardTests
         vm.Start();
 
         Assert.Empty(vm.MiningMarket.Sections);
-        Assert.Empty(vm.RefineryLines);
+        Assert.Empty(vm.RefineryOrders);
     }
 
     [Fact]
@@ -164,7 +165,37 @@ public sealed class MiningSalvageCardTests
         vm.ApplyLogEvent(new HudNotification(T0, "A Refinery Work Order has been Completed at Levski", null));
         vm.ApplyLogEvent(new HudNotification(T0, "Hangar Request Completed", null));
 
-        Assert.EndsWith("A Refinery Work Order has been Completed at Levski", Assert.Single(vm.RefineryLines));
+        Assert.EndsWith("A Refinery Work Order has been Completed at Levski", Assert.Single(vm.RefineryOrders).Line);
+    }
+
+    [Fact]
+    public void A_collected_refinery_order_leaves_the_card_and_does_not_come_back_after_a_restart()
+    {
+        var saves = 0;
+        var settings = new OrbitOSSettings();
+        var notice = new HudNotification(T0, "A Refinery Work Order has been Completed at Levski", null);
+        var vm = new StarCitizenViewModel(() => settings, saveSettings: () => saves++);
+        vm.ApplyLogEvent(notice);
+
+        vm.CollectRefineryOrderCommand.Execute(Assert.Single(vm.RefineryOrders));
+        Assert.Empty(vm.RefineryOrders);
+        Assert.Equal(1, saves);
+
+        settings = JsonSerializer.Deserialize<OrbitOSSettings>(JsonSerializer.Serialize(settings))!;
+        vm = Create(settings); // reads the log from its beginning
+        vm.ApplyLogEvent(notice);
+        Assert.Empty(vm.RefineryOrders);
+    }
+
+    [Fact]
+    public void Collecting_the_newest_five_of_six_refinery_orders_leaves_the_sixth()
+    {
+        var vm = Create();
+        for (var i = 1; i <= 6; i++) vm.ApplyLogEvent(new HudNotification(T0.AddMinutes(i), $"A Refinery Work Order has been Completed at Station {i}", null));
+
+        for (var i = 0; i < 5; i++) vm.CollectRefineryOrderCommand.Execute(vm.RefineryOrders[0]);
+
+        Assert.EndsWith("Station 1", Assert.Single(vm.RefineryOrders).Text);
     }
 
     [Fact]

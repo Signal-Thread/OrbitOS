@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Nexus.Core.Dashboard;
@@ -95,6 +96,13 @@ public sealed class OrbitOSSettings : NexusSettings
 
     /// <summary>The game's saved logs up to this time have been searched for received blueprints. Null: none yet.</summary>
     public DateTimeOffset? SavedLogsReadUpTo { get; set; }
+
+    /// <summary>
+    /// The refinery orders the player marked as collected, the last ones only. Game.log doesn't say that an order was
+    /// collected, and is read from its beginning when OrbitOS starts. Stays on this PC.
+    /// </summary>
+    public List<RefineryOrder> CollectedRefineryOrders { get => _collectedRefineryOrders; set => _collectedRefineryOrders = value ?? new(); }
+    private List<RefineryOrder> _collectedRefineryOrders = new();
 
     /// <summary>
     /// Look at the game's window for the fabricator, and offer to add the blueprint selected there to
@@ -214,6 +222,15 @@ public sealed class OwnedBlueprint
 
     /// <summary>When the player took it off the list, so that an older line in Game.log does not put it back. Null: it is on the list.</summary>
     public DateTimeOffset? RemovedAt { get; set; }
+}
+
+/// <summary>A finished refinery order, as Game.log reported it.</summary>
+/// <param name="At">When the game said so.</param>
+/// <param name="Text">What the game wrote.</param>
+public sealed record RefineryOrder(DateTimeOffset At, string Text)
+{
+    /// <summary>The time and the text, as the Mining card shows them.</summary>
+    [JsonIgnore] public string Line => $"{At.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}  {Text}";
 }
 
 /// <summary>

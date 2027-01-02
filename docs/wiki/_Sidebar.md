@@ -8,7 +8,6 @@
 - [Telemetry](Telemetry.md)
 - [Game actions](Game-actions.md)
 - [Game.log](Game-log.md)
-- [Alerts and earnings](Alerts-and-earnings.md)
 
 **[API reference](https://github.com/Signal-Thread/OrbitOS/wiki/API-reference)**
 

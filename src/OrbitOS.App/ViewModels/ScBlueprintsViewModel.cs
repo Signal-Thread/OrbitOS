@@ -122,6 +122,7 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
         _owned.Changed -= OnOwnedChanged;
         _owned = owned;
         Seen.Clear();
+        ReaderNote = "";
         _dismissed.Clear();
         OnPropertyChanged(nameof(HasSeen));
         OwnedQuery = "";
@@ -243,6 +244,7 @@ public sealed partial class ScBlueprintsViewModel : ObservableObject
         _syncing = true;
         foreach (var w in Wanted) w.Have = _owned.Has(w.Name);
         _syncing = false;
+        ReaderNote = "";   // it may be about what just changed
         if (Seen.Where(_owned.Has).ToList() is { Count: > 0 } known)
         {
             foreach (var name in known) Seen.Remove(name);

@@ -31,9 +31,14 @@ public class ArchitectureTests
         Assert.NotEmpty(references);
         Assert.DoesNotContain(references, r => Forbidden.Any(f => r.StartsWith(f, StringComparison.OrdinalIgnoreCase)));
         Assert.All(references, r => Assert.True(
-            r.StartsWith("Nexus.", StringComparison.Ordinal) || r.StartsWith("StarCitizen.", StringComparison.Ordinal) || r == "SignalThread.Orbit",
-            $"Unexpected reference {r}: OrbitOS.App builds on Nexus.*, SignalThread.Orbit and StarCitizen.* only."));
+            r.StartsWith("Nexus.", StringComparison.Ordinal) || r.StartsWith("StarCitizen.", StringComparison.Ordinal) || r is "SignalThread.Orbit" or "OrbitOS.Core",
+            $"Unexpected reference {r}: OrbitOS.App builds on Nexus.*, OrbitOS.Core, SignalThread.Orbit and StarCitizen.* only."));
     }
+
+    /// <summary>The library is published: it can't depend on OrbitOS's own rules.</summary>
+    [Fact]
+    public void The_library_references_none_of_our_projects()
+        => Assert.Empty(XDocument.Load(Path.Combine(RepoRoot(), "src", "SignalThread.Orbit", "SignalThread.Orbit.csproj")).Descendants("ProjectReference"));
 
     [Fact]
     public void Assembly_loads_no_Elite_assemblies()

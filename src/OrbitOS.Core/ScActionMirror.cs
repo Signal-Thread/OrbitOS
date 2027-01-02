@@ -1,4 +1,6 @@
-namespace SignalThread.Orbit.Telemetry;
+using SignalThread.Orbit.Telemetry;
+
+namespace OrbitOS.Core;
 
 /// <summary>The state a game action toggles, read from the telemetry snapshot.</summary>
 /// <param name="Text">Short state for a button ("On", "Deployed", "Locked", "Aligning"...).</param>

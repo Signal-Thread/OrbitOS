@@ -47,7 +47,8 @@ Game.log ──► GameLogTailer ──► GameLogParser ──► StarCitizenSe
 | Project | Role |
 |---|---|
 | `src/OrbitOS.App` | Avalonia 12 desktop app (MVVM via CommunityToolkit.Mvvm), executable `OrbitOS`. Must not reference `EDNexus.*` or `SignalThread.Elite` (`tests/OrbitOS.App.Tests` enforces it). Licence list: `Assets/third-party-licenses.json` (`tools/Update-ThirdPartyLicenses.ps1`). |
-| `src/OrbitOS.Cli` | Headless harness. References only `SignalThread.Orbit` and `StarCitizen.Community`. |
+| `src/OrbitOS.Core` | OrbitOS's own rules on the game data, without a UI, for the app and the CLI: alerts, earnings, labels and states of action buttons. Not published; app logic goes here and not in `SignalThread.Orbit`. |
+| `src/OrbitOS.Cli` | Headless harness. References only `OrbitOS.Core`, `SignalThread.Orbit` and `StarCitizen.Community`. |
 | `src/SignalThread.Orbit` | Standalone library, packed for NuGet (not on nuget.org yet): telemetry client (`Telemetry`) and Game.log reader (`GameLog`). Public API, no reference to the app. See [docs/libraries.md](docs/libraries.md); its guides are in `docs/wiki`. |
 | `src/StarCitizen.Community` | Standalone clients for the Star Citizen Wiki API and UEX Corp API 2.0. Not published. |
 | `external/Nexus` | Submodule: the code shared with EDNexus. OrbitOS uses `src/Nexus.Core` (settings, updates, crash-report scrubbing, Discord, voice, keybind backup), `src/Nexus.UI` (themes, card system, dialogs, shell services), `src/Shared` and `src/CrashReporting.targets`. |

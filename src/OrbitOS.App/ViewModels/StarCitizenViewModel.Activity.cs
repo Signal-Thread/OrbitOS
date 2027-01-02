@@ -131,8 +131,7 @@ public sealed partial class StarCitizenViewModel
         _activityLedger.Reset();
         _followCandidate = null;
         _followedActivity = null;
-        _refineryDone.Clear();
-        SyncLines(RefineryLines, _refineryDone, ref _refineryKey);
+        RefineryOrders.Clear();
     }
 
     /// <summary>Display name of an activity id.</summary>

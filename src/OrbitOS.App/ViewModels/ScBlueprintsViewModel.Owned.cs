@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OrbitOS.App.Services.Blueprints;
 
 namespace OrbitOS.App.ViewModels;
 
@@ -21,6 +22,8 @@ public sealed partial class ScBlueprintsViewModel
     [ObservableProperty] private string _readerStatus = "";
     /// <summary>Why the last choice made on the card did not fully take; empty when it did.</summary>
     [ObservableProperty] private string _readerProblem = "";
+    /// <summary>Why it does not ask about what was last selected at the fabricator; "" when it does.</summary>
+    [ObservableProperty] private string _readerNote = "";
     /// <summary>The reader is off and could be turned on.</summary>
     [ObservableProperty] private bool _canTurnOnReader;
 
@@ -38,6 +41,19 @@ public sealed partial class ScBlueprintsViewModel
 
     partial void OnOwnedQueryChanged(string value) => ShowOwned();
 
+    /// <summary>The player selected this at the fabricator: ask about it, or say why not.</summary>
+    internal void NoteSelected(FabricatorSelection selected)
+    {
+        var name = selected.Name;
+        ReaderNote = selected.Known
+            ? _owned.Has(name) ? $"Selected at the fabricator: {name}. It is already on your Owned list."
+            : _dismissed.Contains(name) ? $"Selected at the fabricator: {name}. You said you don't have it, so it won't ask again until OrbitOS restarts."
+            : ""
+            : name.Length > 0 ? $"The name selected at the fabricator reads “{name}”, and OrbitOS knows no such blueprint. If you have it, add it under Owned."
+            : "A blueprint is selected at the fabricator, but its name could not be read. If you have it, add it under Owned.";
+        if (selected.Known) NoteSeen(name);
+    }
+
     /// <summary>The fabricator reader saw this blueprint selected: ask about it, unless it is known or already answered.</summary>
     internal void NoteSeen(string blueprint)
     {
@@ -50,6 +66,7 @@ public sealed partial class ScBlueprintsViewModel
     internal void ClearSeen()
     {
         Seen.Clear();
+        ReaderNote = "";
         OnPropertyChanged(nameof(HasSeen));
     }
 

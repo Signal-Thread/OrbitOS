@@ -42,7 +42,7 @@ public sealed class ScTelemetryClient
     /// </summary>
     public static readonly TimeSpan AuthRetry = TimeSpan.FromSeconds(3);
 
-    /// <summary>Default for <see cref="StaleAfter"/>: StarDeck's STALE threshold.</summary>
+    /// <summary>Default for <see cref="StaleAfter"/>: the STALE threshold of RSI's StarDeck.</summary>
     public static readonly TimeSpan DefaultStaleAfter = TimeSpan.FromSeconds(5);
 
     private readonly string _host;

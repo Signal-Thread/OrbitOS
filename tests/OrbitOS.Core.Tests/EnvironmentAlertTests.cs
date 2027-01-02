@@ -1,4 +1,4 @@
-namespace SignalThread.Orbit.Telemetry.Tests;
+namespace OrbitOS.Core.Tests;
 
 /// <summary>The alerts added with the official 5.0 schema: warning lights, countermeasures, radiation, intoxication, pressure.</summary>
 public class EnvironmentAlertTests

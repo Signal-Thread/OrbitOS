@@ -4,6 +4,14 @@
              x:Class="OrbitOS.App.Views.Cards.ContractsCardView"
              x:DataType="vm:ScContractsCard">
   <StackPanel>
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8"
+          IsVisible="{Binding Sc.ContractReaderStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <TextBlock Classes="label" Text="{Binding Sc.ContractReaderStatus, StringFormat='● {0}'}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Classes="mini" Content="Turn off" VerticalAlignment="Center" Click="OnTurnOff"
+              AutomationProperties.Name="Stop watching the screen for the contracts page" />
+    </Grid>
+    <TextBlock Classes="label" Text="{Binding Sc.ContractReaderProblem}" TextWrapping="Wrap" Margin="0,0,0,8"
+               IsVisible="{Binding Sc.ContractReaderProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     <!-- Tracked contract (#377) from telemetry; the Game.log contracts follow. -->
     <Border IsVisible="{Binding Sc.HasTrackedContract}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1"
             Padding="0,0,0,10" Margin="0,0,0,10">
@@ -37,5 +45,7 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+    <Button Classes="mini" Content="Show what my contracts pay…" IsVisible="{Binding Sc.CanTurnOnContract}" Margin="0,8,0,0"
+            Click="OnTurnOn" ToolTip.Tip="Needs to watch your screen. Explains how before it starts." />
   </StackPanel>
 </UserControl>

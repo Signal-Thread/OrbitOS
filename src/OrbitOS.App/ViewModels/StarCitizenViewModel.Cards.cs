@@ -36,7 +36,7 @@ public sealed partial class StarCitizenViewModel
         _allCards =
         [
             new ScPilotCard(this), new ScVitalsCard(this), new ScFlightCard(this), new ScShipStatusCard(this), new ScCombatCard(this),
-            new ScEarningsCard(this), new ScLocationCard(this), new ScContractsCard(this), new ScBlueprintsCard(this), new ScCraftingCard(this), new ScTradeCard(this), new ScTradeLogCard(this), new ScCargoGridCard(this),
+            new ScEarningsCard(this), new ScLocationCard(this), new ScContractsCard(this), new ScReputationCard(this), new ScBlueprintsCard(this), new ScCraftingCard(this), new ScTradeCard(this), new ScTradeLogCard(this), new ScCargoGridCard(this),
             new ScSpecsCard(this), new ScHealthCard(this), new ScPartyCard(this), new ScTimelineCard(this),
             new ScPerformanceCard(this),
             new ScMiningCard(this), new ScSalvageCard(this),
@@ -129,7 +129,7 @@ public sealed partial class StarCitizenViewModel
             [
                 Tab(OverviewTab, StarCitizenStrings.TabOverview,
                     "sc.pilot", "sc.vitals", "sc.flight", "sc.status", "sc.combat", "sc.earnings", "sc.location",
-                    "sc.contracts", "sc.blueprints", "sc.crafting", "sc.trade", "sc.tradelog", "sc.cargo", "sc.specs", "sc.health", "sc.party", "sc.timeline", "sc.performance",
+                    "sc.contracts", "sc.reputation", "sc.blueprints", "sc.crafting", "sc.trade", "sc.tradelog", "sc.cargo", "sc.specs", "sc.health", "sc.party", "sc.timeline", "sc.performance",
                     "sc.mining", "sc.salvage", "sc.actions"),
                 Tab(FlightTab, StarCitizenStrings.TabFlight,
                     "sc.flight", "sc.combat", "sc.vitals", "sc.location", "sc.specs", "sc.contracts", "sc.timeline", "sc.actions"),
@@ -140,7 +140,7 @@ public sealed partial class StarCitizenViewModel
                 Tab(TradeTab, StarCitizenStrings.TabTrade,
                     "sc.trade", "sc.tradelog", "sc.cargo", "sc.specs", "sc.earnings", "sc.contracts", "sc.location"),
                 Tab(SessionTab, StarCitizenStrings.TabSession,
-                    "sc.performance", "sc.earnings", "sc.contracts", "sc.blueprints", "sc.health", "sc.party", "sc.timeline"),
+                    "sc.performance", "sc.earnings", "sc.contracts", "sc.reputation", "sc.blueprints", "sc.health", "sc.party", "sc.timeline"),
                 Tab(MiningTab, StarCitizenStrings.TabMining,
                     "sc.mining", "sc.flight", "sc.location", "sc.earnings", "sc.contracts", "sc.vitals", "sc.timeline"),
                 Tab(SalvageTab, StarCitizenStrings.TabSalvage,
@@ -187,7 +187,8 @@ public sealed partial class StarCitizenViewModel
     private static readonly (string TabId, string CardId, string? Below)[] LaterDefaultCards =
         [(MiningTab, "sc.mining", null), (SalvageTab, "sc.salvage", null), (TradeTab, "sc.tradelog", null),
          (OverviewTab, "sc.blueprints", "sc.contracts"), (SessionTab, "sc.blueprints", "sc.contracts"),
-         (TradeTab, "sc.cargo", "sc.tradelog")];
+         (TradeTab, "sc.cargo", "sc.tradelog"),
+         (OverviewTab, "sc.reputation", "sc.contracts"), (SessionTab, "sc.reputation", "sc.contracts")];
 
     /// <summary>
     /// Put each card in <see cref="LaterDefaultCards"/> in its place on its tab in a saved layout, once: a card already

@@ -71,6 +71,18 @@ public sealed partial class StarCitizenViewModel
     private static string Signature(string text, Func<int, IReadOnlyList<string>> lookup, string none)
         => ScSignatures.Parse(text) is not { } n ? "" : lookup(n) is { Count: > 0 } found ? string.Join(" or ", found) : none;
 
+    /// <summary>A finished order goes on the Mining card, unless the list of jobs read off the screen says it already.</summary>
+    private void NoteRefinery(GameLogEvent e)
+    {
+        _refineryOrders.Apply(e, _settings().CollectedRefineryOrders);
+        if (e is HudNotification n && RefineryOrders is [var order, ..] && order == new RefineryOrder(n.Timestamp, n.Text.Replace('\n', ' '))
+            && KnownRefineryJob(order.Text, order.At) is { } job)
+        {
+            RefineryOrders.RemoveAt(0);
+            _orderOfJob[job] = order;
+        }
+    }
+
     /// <summary>The player collected this order: take it off the Mining card, also when the log is read again.</summary>
     [RelayCommand]
     private void CollectRefineryOrder(RefineryOrder order)

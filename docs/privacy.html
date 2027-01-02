@@ -35,18 +35,32 @@
   <p>OrbitOS reads Star Citizen's local telemetry service (on <code>127.0.0.1</code>) and its <code>Game.log</code>
   on your computer. That data stays on your computer unless you turn on online lookups, the UEX trade log or Discord presence below. It is not
   pooled across players and not used for tracking or profiling, and crash reports and usage statistics never include it.</p>
-  <p><strong>Reading the fabricator's screen</strong> (opt-in, off by default, Windows only): to see which blueprint you select,
-  OrbitOS watches your screen. While Star Citizen is the window in front, it takes a picture of the top left part of the game's window
-  about every 3 seconds to look for the fabricator's heading, and only while the fabricator is open, of the part with the blueprint's name,
-  once or twice a second. It checks every few seconds that the heading is still there. Anything in front of the game in those parts, such as an overlay or a chat, is in the picture too. The pictures are
-  read on your computer, are never saved or sent, and are thrown away at once. Only the name of a blueprint is kept, and it goes on your list
-  only when you say so. When the name can't be matched, the Blueprints card shows the text that was read there; it is never saved or sent. You can turn it off on the Blueprints card or in Settings.</p>
+  <p><strong>Reading the screen</strong> (each of these is opt-in and off by default, Windows only): some things the game shows
+  but tells no other program, so OrbitOS can watch your screen for them. It looks only while Star Citizen is the window in front:</p>
+  <ul>
+    <li><strong>Blueprints:</strong> the top left part of the game's window about every 3 seconds, to look for the fabricator's heading, and only
+    while the fabricator is open, the part with the selected blueprint's name, once or twice a second. It checks every few seconds that the heading is
+    still there. Only the name of a blueprint is kept, and it goes on your list only when you say so. When the name can't be matched, the Blueprints card
+    shows the text that was read there; it is never saved or sent.</li>
+    <li><strong>Reputation:</strong> a strip at the top of where the mobiGlas appears about every 3 seconds, to look for the reputation page's tabs, and only
+    while they are there, the page below them, about once a second. The faction, your rank and how far you are through it are kept.</li>
+    <li><strong>Mining signature:</strong> the middle of the game's window about once a second, only while the game's telemetry says you are
+    scanning or mining. Only the number on the scanner is used.</li>
+    <li><strong>Refinery jobs:</strong> a strip near the top of the game's window about every 3 seconds, to look for the refinery's heading, and only while that
+    is there, most of the window, about once a second. Each job's station, materials and time are kept.</li>
+    <li><strong>Contract details:</strong> a strip at the top of where the mobiGlas appears about every 3 seconds, to look for the contracts page's tabs, and
+    only while they are there, the contract you have selected, about once a second. Its title, pay, giver and delivery places are kept until OrbitOS closes.</li>
+    <li><strong>Salvage depot:</strong> the part of the game's window right of and below the middle about once a second, only while the game's telemetry
+    says you are salvaging. How full the depot is stays on the card until OrbitOS closes.</li>
+  </ul>
+  <p>Anything in front of the game in those parts, such as an overlay or a chat, is in the picture too. The pictures are
+  read on your computer, are never saved or sent, and are thrown away at once. You can turn each one off on its card or in Settings.</p>
   <p>A telemetry passphrase or UEX keys you paste in are kept in your computer's own credential store: the Windows Credential
   Manager, or the keyring on Linux. On a computer without one they are in an unencrypted file, <code>secrets.json</code>, that
   only your user account can read. Settings says which it is. Emptying a box in Settings and saving deletes that key. Keys that
   an older version of OrbitOS kept in the settings file are moved, and removed from its backup. A damaged copy that may hold a key stays until you enter the key again, remove it or delete the copy in Settings, which tells you about it. Copies that other programs made
   of that file, such as a computer backup, are out of OrbitOS's reach: if one worries you, replace the key on UEX.</p>
-  <p>Settings (including your list of owned blueprints), logs and downloaded updates are kept in OrbitOS's own folder:
+  <p>Settings (including your list of owned blueprints, and the ranks and refinery jobs read off the screen), logs and downloaded updates are kept in OrbitOS's own folder:
   <code>%LOCALAPPDATA%\OrbitOS</code> on Windows, or the standard per-user data folders on Linux. The Windows uninstaller offers
   to delete them, and your keys with them. It does so for the Windows account that approves the uninstall, so if that is not yours,
   your own settings and keys stay until you delete them. On Linux, empty the boxes in Settings first, or delete the OrbitOS entries in your keyring.</p>

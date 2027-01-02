@@ -1,16 +1,7 @@
 using System.Text.RegularExpressions;
+using OrbitOS.App.Services.ScreenReading;
 
 namespace OrbitOS.App.Services.Blueprints;
-
-/// <summary>A line of text read off the screen, and where it was (pixels in the picture it came from).</summary>
-public readonly record struct ScreenLine(string Text, double Left, double Top, double Right, double Bottom)
-{
-    /// <summary>The height of its middle.</summary>
-    public double Middle => (Top + Bottom) / 2;
-}
-
-/// <summary>A part of the game's window, as fractions of its width and height.</summary>
-public readonly record struct ScreenArea(double Left, double Top, double Right, double Bottom);
 
 /// <summary>What is selected at the fabricator.</summary>
 /// <param name="Name">The blueprint; when it is not <paramref name="Known"/>, the text read where its name should be, or "".</param>

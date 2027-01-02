@@ -104,7 +104,8 @@ public static partial class RefineryScreen
     [GeneratedRegex(@"^(?:.*[a-z]{5}\W*)?(?=\d)(?:(\d{1,2})\s*d\s*)?(?:(\d{1,2})\s*h\s*)?(?:(\d{1,2})\s*m\s*)?(?:(\d{1,2})\s*s)?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex Duration();
 
-    [GeneratedRegex(@"^\s*(?:\d{1,3}(?:,\d{3})+|\d{1,6})\s*$")]
+    /// <summary>Up to 999,999; anything longer is misread.</summary>
+    [GeneratedRegex(@"^\s*(?:\d{1,3},\d{3}|\d{1,6})\s*$")]
     private static partial Regex Whole();
 
     [GeneratedRegex(@"\W*REFINEMENT\s*CENT\w*\W*$", RegexOptions.IgnoreCase)]

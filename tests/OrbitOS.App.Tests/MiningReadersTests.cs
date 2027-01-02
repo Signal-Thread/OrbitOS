@@ -63,7 +63,7 @@ public sealed class MiningReadersTests
     [
         At("CRU-L1 AMBITIOUS DREAM STATION", 40, 40), At("REFINEMENT CENTER", 700, 40), At("Gold (Ore)", 20, 220), At("-6%", 250, 220),
         .. Panel(400, null, "QUARTZ/330/264"),
-        .. Panel(800, "11m 24s", "TITANIUM/516/24/3/21", "AGRICIUM/346/253/30/224", "AGRICIUM/667/1,031/4/27", "GOLD/575/8/2"),
+        .. Panel(800, "11m 24s", "TITANIUM/516/24/3/21", "AGRICIUM/346/253/30/224", "AGRICIUM/667/1,031/4/27", "GOLD/575/8/2", "TIN/575/9,999,999,999/2/2"),
         .. Panel(1200, null, "SILICON/510/16"),
         .. Panel(1600, "1h 19m", "BEXALITE/512/40/40/0"),
         At("QUAR", 2000, 220), At("TIME REMA", 2000, 600),   // the edge of the terminal
@@ -75,8 +75,8 @@ public sealed class MiningReadersTests
         Assert.True(RefineryScreen.IsOpen(Terminal));
         var reading = RefineryScreen.Read(Terminal)!;
         Assert.Equal("Cru-L1 Ambitious Dream Station", reading.Station);
-        // Gold lacks a number, so there is no telling which of them is the yield.
-        Assert.Equal([new("Titanium 24 cSCU, Agricium 1,284 cSCU, Gold", new TimeSpan(0, 11, 24)), new("Bexalite 40 cSCU", new TimeSpan(1, 19, 0))], reading.Jobs);
+        // Gold lacks a number, and Tin has one misread, so there is no telling which of them is the yield.
+        Assert.Equal([new("Titanium 24 cSCU, Agricium 1,284 cSCU, Gold, Tin", new TimeSpan(0, 11, 24)), new("Bexalite 40 cSCU", new TimeSpan(1, 19, 0))], reading.Jobs);
     }
 
     [Fact]

@@ -42,8 +42,8 @@ public sealed partial class StarCitizenViewModel
     /// <summary>Why the last choice made about the reader did not fully take; empty when it did.</summary>
     [ObservableProperty] private string _contractReaderProblem = "";
 
-    /// <summary>More than anyone looks through between two contracts.</summary>
-    private const int MaxContractsRead = 100;
+    /// <summary>More than anyone looks through while they have one contract; they are small.</summary>
+    private const int MaxContractsRead = 1000;
 
     /// <summary>The log's line about accepting a contract, and the last look at its offer, need not come in that order.</summary>
     private static readonly TimeSpan AcceptLag = TimeSpan.FromSeconds(10);

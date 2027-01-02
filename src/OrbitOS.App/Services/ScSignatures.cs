@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace OrbitOS.App.Services;
 
 /// <summary>
@@ -8,7 +10,7 @@ namespace OrbitOS.App.Services;
 /// <remarks>
 /// Ore values: the tables scminer.rocks (marked 5.0), grimhex.net and starvein.app agree on, read December 2026. Panel and
 /// debris values: github.com/Diftic/SC_Signature_Scanner, extracted from the 4.7 game files. The game can change
-/// them in any patch.
+/// them in any patch. Largest cluster of one ore: dystopiandynasty.org/signatur, read January 2027.
 /// </remarks>
 public static class ScSignatures
 {
@@ -17,6 +19,9 @@ public static class ScSignatures
 
     /// <summary>The largest cluster of ground deposits considered.</summary>
     internal const int MaxDeposits = 20;
+
+    /// <summary>The cluster sizes listed for an ore: a community table has the common ores in clusters of up to six, the rare ones in fewer.</summary>
+    private const int ListedRocks = 6;
 
     private const int Panel = 2000, HandDeposit = 3000, GroundDeposit = 4000;
 
@@ -30,6 +35,9 @@ public static class ScSignatures
         ("Iron", 4270), ("Aluminum", 4285), ("Ice", 4300),
     ];
 
+    /// <summary>Gems mined by hand or with a ground vehicle. Their signature tells the size of the deposit, not the gem.</summary>
+    internal static readonly IReadOnlyList<string> Gems = ["Hadanite", "Dolivine", "Aphorite", "Janalite", "Beradom", "Glacosite", "Feynmaline"];
+
     private static readonly (string Name, int Signature)[] Debris =
         [("Small wreck debris", 1700), ("Medium wreck debris", 1850), ("Large wreck debris", 2400), ("Capital wreck debris", 3000)];
 
@@ -38,6 +46,16 @@ public static class ScSignatures
     {
         var digits = new string((text ?? "").Where(char.IsAsciiDigit).ToArray());
         return int.TryParse(digits, out var n) && n > 0 ? n : null;
+    }
+
+    /// <summary>The signatures to look for when mining a material, in one line; null for anything that is not mined.</summary>
+    public static string? Of(string material)
+    {
+        if (Gems.Contains(material))
+            return $"Signatures: {N(HandDeposit)} (hand-mining deposit) · {N(GroundDeposit)} (ground-vehicle deposit), the same for every gem";
+        var one = Ores.FirstOrDefault(o => o.Ore == material).Signature;
+        return one == 0 ? null
+            : $"Signatures: {N(one)} (1 rock) · " + string.Join(" · ", Enumerable.Range(2, ListedRocks - 1).Select(n => $"{N(one * n)} ({n})"));
     }
 
     /// <summary>What a rock signature can be, fewest rocks first. Empty when no single ore fits.</summary>
@@ -57,6 +75,8 @@ public static class ScSignatures
         if (signature % Panel == 0) found.Insert(0, $"Salvageable panels × {signature / Panel}");
         return found;
     }
+
+    private static string N(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
     private static bool Fits(int signature, int one, int max) => signature > 0 && signature % one == 0 && signature / one <= max;
 }

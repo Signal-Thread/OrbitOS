@@ -14,6 +14,9 @@
 //   --sc-trade [scu] [budget] [--from <place>]
 //               print the most profitable single-hop UEX trade runs (default 96 SCU, 100000 aUEC), then a route
 //               that starts at <place> (e.g. Area18, or "Pyro > Checkmate"; unset: anywhere) and ends in a loop.
+//   --mcp [port]
+//               serve the signature lookup to an AI assistant on this PC over MCP (http://127.0.0.1:2944/mcp by
+//               default). The assistant must send the token set in ORBITOS_MCP_TOKEN.
 //   --sc        accepted and ignored, for commands written for the old `EDNexus.Cli --sc` mode.
 // Exit status: 0 ok; 1 nothing found (no Game.log, game not answering, no vehicle/route); 2 usage error.
 

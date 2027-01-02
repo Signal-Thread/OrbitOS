@@ -1,5 +1,6 @@
 using Nexus.UI.Telemetry;
 using OrbitOS.App.Services.Blueprints;
+using OrbitOS.App.Services.Mining;
 using OrbitOS.App.Services.ScreenReading;
 using OrbitOS.App.Settings;
 using OrbitOS.App.ViewModels;
@@ -26,7 +27,8 @@ public sealed class FabricatorReaderTests
         new("STATISTICS", 39, 130, 119, 150), new("Attribute", 46, 152, 95, 171),
     ];
 
-    private static string? Selected(params ScreenLine[] lines) => FabricatorScreen.SelectedBlueprint(lines, BlueprintCatalog.Default);
+    private static string? Selected(params ScreenLine[] lines)
+        => FabricatorScreen.Selected(lines, BlueprintCatalog.Default) is { Known: true } selected ? selected.Name : null;
 
     [Fact]
     public void The_selected_blueprint_is_found_above_its_statistics()
@@ -82,24 +84,204 @@ public sealed class FabricatorReaderTests
     }
 
     [Fact]
-    public void A_selected_blueprint_is_reported_once_after_two_equal_reads()
+    public void A_selected_blueprint_is_reported_once()
     {
         var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
         var page = new FabricatorPage(BlueprintCatalog.Default);
         Assert.True(page.Look(screen, Ct));
-        Assert.False(page.TryTake(out _));
-        page.Look(screen, Ct);
-        Assert.True(page.TryTake(out var name));
-        Assert.Equal("TH-01 Propulsor", name);
+        Assert.True(page.TryTake(out var selected));
+        Assert.Equal(new("TH-01 Propulsor", true), selected);
         page.Look(screen, Ct);
         Assert.False(page.TryTake(out _));
 
         screen.Rest = Arms("ORC-MKX ARMS WOODLAND");
         page.Look(screen, Ct);
-        page.Look(screen, Ct);
-        Assert.True(page.TryTake(out name));
-        Assert.Equal("ORC-mkX Arms Woodland", name);
+        Assert.True(page.TryTake(out selected));
+        Assert.Equal(new("ORC-mkX Arms Woodland", true), selected);
     }
+
+    [Fact]
+    public void What_is_read_only_once_is_not_reported()
+    {
+        // The screen changes from each read of the name to the next.
+        string[] names = ["KARNA RIFLE", "PALATINO ARMS"];
+        var (reads, screen) = (0, new FakeScreen { Top = [Open] });
+        screen.OnRead = () =>
+        {
+            if (screen.Asked[^1] == FabricatorScreen.Name) screen.Rest = Arms(names[reads++ % 2]);
+        };
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        for (var i = 0; i < 5; i++) page.Look(screen, Ct);
+        Assert.False(page.TryTake(out _));
+    }
+
+    [Fact]
+    public void Closing_the_fabricator_is_noticed()
+    {
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        Assert.True(page.Look(screen, Ct));
+        (screen.Top, screen.Rest) = ([], []);
+        page.Look(screen, Ct);
+        screen.Asked.Clear();
+        Assert.False(page.Look(screen, Ct));
+        Assert.Equal([FabricatorScreen.Heading], screen.Asked);
+    }
+
+    [Fact]
+    public void The_game_going_to_the_back_is_noticed_at_once()
+    {
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        Assert.True(page.Look(screen, Ct));
+        (screen.Top, screen.Rest) = (null, null);
+        Assert.False(page.Look(screen, Ct));
+    }
+
+    [Fact]
+    public void The_whole_panel_is_read_when_the_name_is_not_where_it_usually_is()
+    {
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor, Name = [] };
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        page.Look(screen, Ct);
+        Assert.True(page.TryTake(out var selected));
+        Assert.Equal("TH-01 Propulsor", selected.Name);
+    }
+
+    // A name on two lines. The smaller part of the panel starts 24 px further down, which hides the first one.
+    private static readonly ScreenLine[] TwoLines =
+    [
+        new("GEIST ARMOR ARMS", 39, 0, 250, 24), new("WHITEOUT", 39, 28, 150, 52), new("Armor →ARMS · Tier", 37, 56, 208, 78),
+        new("STATISTICS", 39, 84, 119, 104),
+    ];
+
+    [Fact]
+    public void A_name_whose_first_line_is_cut_off_is_not_taken_for_another_blueprint()
+    {
+        var screen = new FakeScreen
+        {
+            Top = [Open], Rest = TwoLines,
+            Name = TwoLines.Skip(1).Select(l => l with { Top = l.Top - 24, Bottom = l.Bottom - 24 }).ToArray(),
+        };
+        Assert.NotNull(BlueprintCatalog.Default.Match("WHITEOUT"));   // a blueprint of its own
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        for (var i = 0; i < 3; i++) page.Look(screen, Ct);
+        Assert.True(page.TryTake(out var selected));
+        Assert.Equal(new("Geist Armor Arms Whiteout", true), selected);
+        Assert.False(page.TryTake(out _));
+    }
+
+    [Fact]
+    public void Another_screen_that_looks_like_the_panel_is_not_read_for_long()
+    {
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        Assert.True(page.Look(screen, Ct));
+        screen.Top = [];   // the player left, but the same item is still above a STATISTICS heading
+        Assert.Contains(false, Enumerable.Range(0, 3).Select(_ => page.Look(screen, Ct)).ToList());
+        screen.Asked.Clear();
+        for (var i = 0; i < 5; i++) Assert.False(page.Look(screen, Ct));
+        Assert.All(screen.Asked, a => Assert.Equal(FabricatorScreen.Heading, a));
+    }
+
+    [Theory]
+    [InlineData("KARNA RIFLE")]
+    [InlineData("SOMEBODY'S CHAT MESSAGE")]
+    public void What_another_screen_says_is_not_reported(string text)
+    {
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        page.Look(screen, Ct);
+        Assert.True(page.TryTake(out _));
+        (screen.Top, screen.Rest) = ([], Arms(text));
+        for (var i = 0; i < 5; i++) page.Look(screen, Ct);
+        Assert.False(page.TryTake(out _));
+    }
+
+    [Fact]
+    public void A_blueprint_read_twice_is_reported_when_the_player_then_leaves_the_game()
+    {
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        page.Look(screen, Ct);
+        Assert.True(page.TryTake(out _));
+        (screen.Top, screen.Rest) = (null, Arms("KARNA RIFLE"));   // in front for the name, gone for the heading
+        Assert.False(page.Look(screen, Ct));
+        Assert.True(page.TryTake(out var selected));
+        Assert.Equal("Karna Rifle", selected.Name);
+    }
+
+    [Fact]
+    public void What_was_read_before_it_was_turned_off_is_not_published_after()
+    {
+        using var off = new CancellationTokenSource();
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        off.Cancel();   // after the last look at the screen, before the result is handed over
+        page.Publish(new("SOMEBODY'S CHAT MESSAGE", false), off.Token);
+        Assert.False(page.TryTake(out _));
+    }
+
+    [Theory]
+    [InlineData(false)]   // turned off
+    [InlineData(true)]    // on, but showing sample data
+    public void The_card_never_shows_what_was_read_while_the_reader_is_off(bool on)
+    {
+        var settings = new OrbitOSSettings { WatchFabricatorScreen = on };
+        using var vm = new StarCitizenViewModel(() => settings, devMode: () => on) { Screen = new(new FakeScreen()) };
+        if (on) vm.Start();
+        vm.Screen.Fabricator.Publish(new("SOMEBODY'S CHAT MESSAGE", false), CancellationToken.None);
+        vm.Screen.Fabricator.Publish(new("Palatino Arms", true), CancellationToken.None);
+        vm.PumpScreen();
+        Assert.Equal("", vm.Blueprints.ReaderNote);
+        Assert.DoesNotContain("Palatino Arms", vm.Blueprints.Seen);
+        Assert.False(vm.Screen.Fabricator.TryTake(out _));   // and not later either
+    }
+
+    /// <summary>
+    /// A game in which the player selects one blueprint after another. Reading takes as long as the shipped recognition did
+    /// on a 1920 × 1080 screenshot, on one thread: 0.7 s for the heading, 1 s for the details, half that for their smaller part.
+    /// </summary>
+    private sealed class ClickedThrough(TimeSpan each, TimeSpan from, params string[] names) : IScreenReader
+    {
+        public TimeSpan Now { get; set; }
+        public bool Done => Now > from + each * names.Length;
+        public bool IsSupported => true;
+
+        public IReadOnlyList<ScreenLine>? Read(ScreenArea area, Action<SKBitmap, IReadOnlyList<ScreenLine>>? look = null)
+        {
+            if (Now < from) return null;   // another window is in front
+            var selected = Math.Min((int)((Now - from) / each), names.Length - 1);   // the picture is taken first, then read
+            Now += TimeSpan.FromSeconds(area == FabricatorScreen.Heading ? 0.7 : area == FabricatorScreen.Details ? 1 : 0.5);
+            return area == FabricatorScreen.Heading ? [Open] : Arms(names[selected].ToUpperInvariant());
+        }
+
+        public void Dispose() { }
+    }
+
+    private static List<string> Offered(ClickedThrough game)
+    {
+        var page = new FabricatorPage(BlueprintCatalog.Default);
+        var offered = new List<string>();
+        while (!game.Done)
+        {
+            page.Look(game, Ct);
+            while (page.TryTake(out var selected)) offered.Add(selected.Name);
+            game.Now += page.Pause + ScreenReaders.Tick;   // at the most
+        }
+        return offered;
+    }
+
+    private static readonly string[] Clicked =
+        ["Palatino Core Sunstone", "Antium Helmet Maroon", "Palatino Arms", "Karna Rifle", "S00 Hofstede", "TH-01 Propulsor", "Palatino Core"];
+
+    [Fact]
+    public void Each_of_several_blueprints_selected_for_two_seconds_is_reported()
+        => Assert.Equal(Clicked, Offered(new ClickedThrough(TimeSpan.FromSeconds(2), TimeSpan.Zero, Clicked)));
+
+    [Theory]
+    [InlineData(1.0), InlineData(1.9), InlineData(2.6)]
+    public void One_selected_right_after_the_player_comes_back_to_the_game_is_reported(double away)
+        => Assert.Equal(Clicked[..1], Offered(new ClickedThrough(TimeSpan.FromSeconds(2.5), TimeSpan.FromSeconds(away), Clicked[0])));
 
     [Fact]
     public async Task A_failure_stops_it_and_is_shown()
@@ -145,6 +327,43 @@ public sealed class FabricatorReaderTests
     }
 
     [Fact]
+    public async Task The_card_asks_about_all_of_them_and_says_why_it_does_not_ask()
+    {
+        var settings = new OrbitOSSettings { WatchFabricatorScreen = true, OwnedBlueprints = [new() { Name = "Karna Rifle" }] };
+        var screen = new FakeScreen { Top = [Open] };
+        using var vm = FakeScreen.Dashboard(settings, screen, _ => true);
+        var card = vm.Blueprints;
+        async Task Select(string name, Func<bool> until)
+        {
+            screen.Rest = Arms(name);
+            await Until(() => { vm.PumpScreen(); return until(); });
+        }
+
+        await Select("PALATINO CORE SUNSTONE", () => card.Seen.Count == 1);
+        await Select("ANTIUM HELMET MAROON", () => card.Seen.Count == 2);
+        Assert.Equal(["Palatino Core Sunstone", "Antium Helmet Maroon"], card.Seen);
+        Assert.Equal("", card.ReaderNote);
+
+        await Select("KARNA RIFLE", () => card.ReaderNote.Length > 0);
+        Assert.Equal("Selected at the fabricator: Karna Rifle. It is already on your Owned list.", card.ReaderNote);
+
+        await Select("NEW THING MK9", () => card.ReaderNote.Contains("NEW THING MK9"));
+        Assert.Equal("The name selected at the fabricator reads “NEW THING MK9”, and OrbitOS knows no such blueprint. If you have it, add it under Owned.", card.ReaderNote);
+
+        screen.Rest = Propulsor.Where(l => !l.Text.StartsWith("Container", StringComparison.Ordinal)).ToArray();
+        await Until(() => { vm.PumpScreen(); return card.ReaderNote.Contains("could not be read"); });
+
+        card.DismissSeenCommand.Execute("Antium Helmet Maroon");
+        await Select("ANTIUM HELMET MAROON", () => card.ReaderNote.Contains("you don't have it"));
+        Assert.Equal(["Palatino Core Sunstone"], card.Seen);
+
+        await Select("PALATINO CORE SUNSTONE", () => card.ReaderNote.Length == 0);   // still asked about
+        await Select("KARNA RIFLE", () => card.ReaderNote.Length > 0);
+        vm.SetReader(ScreenFeature.Fabricator, false);
+        Assert.Equal("", card.ReaderNote);
+    }
+
+    [Fact]
     public void Turning_it_on_does_nothing_when_that_cannot_be_saved()
     {
         var settings = new OrbitOSSettings();
@@ -187,6 +406,37 @@ public sealed class FabricatorReaderTests
         var screen = new FakeScreen { Top = [Open], Rest = Propulsor, OnRead = off.Cancel };
         new FabricatorPage(BlueprintCatalog.Default).Look(screen, off.Token);
         Assert.Equal([FabricatorScreen.Heading], screen.Asked);
+    }
+
+    [Fact]
+    public async Task Turned_on_again_it_looks_for_the_heading_first()
+    {
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
+        using var page = new FabricatorPage(BlueprintCatalog.Default);
+        readers.Set(readers.Fabricator, true);
+        var seen = false;
+        await Until(() => seen |= readers.Fabricator.TryTake(out _));
+        readers.Set(readers.Fabricator, false);
+        screen.OnRead = () => throw new InvalidOperationException("test");   // ends it at the first read
+        await Task.Delay(50, Ct);
+        lock (screen.Asked) screen.Asked.Clear();
+        readers.Set(readers.Fabricator, true);
+        await Until(() => readers.StateOf(readers.Fabricator) == ScreenWatch.Failed);
+        Assert.Equal([FabricatorScreen.Heading], screen.Asked);
+    }
+
+    [Fact]
+    public async Task While_it_is_open_no_other_screen_is_looked_for()
+    {
+        var screen = new FakeScreen { Top = [Open], Rest = Propulsor };
+        using var readers = new ScreenReaders(screen);
+        readers.Set(readers.Refinery, true);
+        readers.Set(readers.Fabricator, true);
+        await Until(() => readers.Fabricator.IsOpen);
+        lock (screen.Asked) screen.Asked.Clear();
+        readers.Refinery.Due = 0;
+        await Until(() => { lock (screen.Asked) return screen.Asked.Count > 2; });
+        lock (screen.Asked) Assert.DoesNotContain(RefineryScreen.Heading, screen.Asked);
     }
 
     [Fact]

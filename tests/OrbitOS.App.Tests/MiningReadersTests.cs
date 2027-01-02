@@ -166,8 +166,38 @@ public sealed class MiningReadersTests
         using var vm = new StarCitizenViewModel(() => settings) { Screen = new(new FakeScreen()), Clock = () => now };
         vm.NoteRefineryJobs(new("ARC-L1", [new("Gold", TimeSpan.FromMinutes(1))]));
         vm.ApplyLogEvent(new HudNotification(now, text, null));
-        Assert.Equal(same ? 0 : 1, vm.RefineryLines.Count);
+        Assert.Equal(same ? 0 : 1, vm.RefineryOrders.Count);
         Assert.Equal(same ? now : now.AddMinutes(1), Assert.Single(settings.RefineryJobs).DoneAt);
+    }
+
+    [Fact]
+    public void A_message_about_several_orders_is_listed_beside_the_job_on_the_list()
+    {
+        var settings = new OrbitOSSettings();
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        using var vm = new StarCitizenViewModel(() => settings) { Screen = new(new FakeScreen()), Clock = () => now };
+        vm.NoteRefineryJobs(new("ARC-L1", [new("Gold", TimeSpan.FromMinutes(1))]));
+        vm.ApplyLogEvent(new HudNotification(now, "2 Refinery Work Orders have been Completed at ARC-L1", null));
+        Assert.Single(vm.RefineryOrders);   // the list knows one of them
+    }
+
+    [Fact]
+    public void A_job_taken_off_the_list_does_not_come_back_as_an_order_when_the_log_is_read_again()
+    {
+        var settings = new OrbitOSSettings();
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        var notice = new HudNotification(now, "A Refinery Work Order has been Completed at ARC-L1", null);
+        StarCitizenViewModel Start() => new(() => settings) { Screen = new(new FakeScreen()), Clock = () => now };
+        using (var vm = Start())
+        {
+            vm.NoteRefineryJobs(new("ARC-L1", [new("Gold", TimeSpan.FromMinutes(1))]));
+            vm.ApplyLogEvent(notice);
+            vm.CheckRefineryJobs();
+            vm.RemoveRefineryJobCommand.Execute(Assert.Single(vm.RefineryJobs));
+        }
+        using var restarted = Start();
+        restarted.ApplyLogEvent(notice);
+        Assert.Empty(restarted.RefineryOrders);
     }
 
     private sealed class NoTelemetry : ITelemetryStream
@@ -191,7 +221,7 @@ public sealed class MiningReadersTests
         vm.Feeds.FindGameLog = _ => Path.Combine(Path.GetTempPath(), "no-such-game", channel, "Game.log");
         vm.Feeds.Start();
         vm.ApplyLogEvent(new HudNotification(now, "A Refinery Work Order has been Completed at ARC-L1", null));
-        Assert.Equal(listed, vm.RefineryLines.Count);
+        Assert.Equal(listed, vm.RefineryOrders.Count);
         Assert.Equal(now.AddMinutes(listed), Assert.Single(settings.RefineryJobs).DoneAt);
     }
 

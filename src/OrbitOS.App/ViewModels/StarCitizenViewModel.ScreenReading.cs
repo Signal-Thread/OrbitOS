@@ -45,6 +45,9 @@ public sealed partial class StarCitizenViewModel
     /// <summary>A finished job the player never took off the list goes by itself after this.</summary>
     private static readonly TimeSpan KeepJobs = TimeSpan.FromDays(7);
 
+    /// <summary>What Game.log said about the jobs on the list that are done.</summary>
+    private readonly Dictionary<SavedRefineryJob, RefineryOrder> _orderOfJob = [];
+
     private int? _lastSignature;
     private DepotReading? _depot;
 
@@ -117,7 +120,8 @@ public sealed partial class StarCitizenViewModel
         Screen.Salvage.Salvaging = TelemetryLive && snap?.Actor?.OperatorMode is ScOperatorMode.Salvage;
         foreach (var feature in Enum.GetValues<ScreenFeature>()) Screen.Set(PageOf(feature), IsWanted(feature));
 
-        while (Screen.Fabricator.TryTake(out var name)) Blueprints.NoteSeen(name);
+        while (Screen.Fabricator.TryTake(out var selected))
+            if (IsWanted(ScreenFeature.Fabricator)) Blueprints.NoteSelected(selected);
         while (Screen.Reputation.TryTake(out var reading))
             if (!OnTestServer) Reputation.Note(reading, Clock());
         while (Screen.Signature.TryTake(out var rock)) NoteSignature(rock.Signature);
@@ -278,16 +282,16 @@ public sealed partial class StarCitizenViewModel
         => Announce?.Invoke($"Refinery job done at {job.Station}" + (job.Materials.Length > 0 ? $": {job.Materials}" : ""), true);
 
     /// <summary>
-    /// Game.log says that a job is done. True when it is one on the list, which says so itself: the terminal shows
-    /// minutes, so the two can be a little apart. A message that says "at" some place is only about a job there, and one on a
-    /// test server about none: the list is of the live game.
+    /// Game.log says that a job is done: the one on the list that is meant, which says so itself, or null. The terminal shows
+    /// minutes, so the two can be a little apart. A message that says "at" some place is only about a job there. One about
+    /// several orders means more than one job, and one on a test server none: the list is of the live game.
     /// </summary>
-    private bool IsKnownRefineryJob(string text, DateTimeOffset at)
+    private SavedRefineryJob? KnownRefineryJob(string text, DateTimeOffset at)
     {
         var place = text.LastIndexOf(" at ", StringComparison.OrdinalIgnoreCase) is >= 0 and var i ? BlueprintCatalog.Plain(text[(i + 4)..]) : "";
-        if (OnSample || OnTestServer || _settings().RefineryJobs.Where(j => (j.DoneAt - at).Duration() < SameJob && IsThere(j.Station)).MinBy(j => (j.DoneAt - at).Duration()) is not { } job) return false;
+        if (OnSample || OnTestServer || text.Contains("work orders", StringComparison.OrdinalIgnoreCase) || _settings().RefineryJobs.Where(j => (j.DoneAt - at).Duration() < SameJob && IsThere(j.Station)).MinBy(j => (j.DoneAt - at).Duration()) is not { } job) return null;
         if (!job.Announced) job.DoneAt = at;   // said at the next tick
-        return true;
+        return job;
 
         // Either can be the short form of the other: "ARC-L1", "ARC-L1 Wide Forest Station".
         bool IsThere(string station) => place.Length == 0 || BlueprintCatalog.Plain(station) is var plain
@@ -309,6 +313,7 @@ public sealed partial class StarCitizenViewModel
     private void RemoveRefineryJob(ScRefineryJobRow? row)
     {
         if (row is null || !_settings().RefineryJobs.Remove(row.Job)) return;
+        if (_orderOfJob.Remove(row.Job, out var order)) CollectRefineryOrder(order);   // or the log brings it back at the next start
         _saveSettings?.Invoke();
         ShowRefineryJobs();
     }

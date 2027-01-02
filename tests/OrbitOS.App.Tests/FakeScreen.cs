@@ -10,10 +10,12 @@ namespace OrbitOS.App.Tests;
 internal sealed class FakeScreen : IScreenReader
 {
     public ScreenLine[]? Top { get; set; }
-    public ScreenLine[] Rest { get; set; } = [];
+    public ScreenLine[]? Rest { get; set; } = [];
+    /// <summary>The smaller part of the fabricator's details; the same lines as the rest unless set.</summary>
+    public ScreenLine[]? Name { get; init; }
     public SKBitmap? Picture { get; init; }
     public Exception? Problem { get; set; }
-    public Action? OnRead { get; init; }
+    public Action? OnRead { get; set; }
     public List<ScreenArea> Asked { get; } = [];
     public bool IsSupported { get; init; } = true;
 
@@ -24,7 +26,8 @@ internal sealed class FakeScreen : IScreenReader
         if (Problem is not null) throw Problem;
         var lines = area == Services.Blueprints.FabricatorScreen.Heading || area == Services.Reputation.ReputationScreen.Tabs
             || area == Services.Mining.SignaturePage.Area || area == Services.Mining.RefineryScreen.Heading
-            || area == Services.Contracts.ContractScreen.Tabs ? Top : Rest;
+            || area == Services.Contracts.ContractScreen.Tabs ? Top
+            : area == Services.Blueprints.FabricatorScreen.Name ? Name ?? Rest : Rest;
         if (lines is not null && Picture is not null) look?.Invoke(Picture, lines);
         return lines;
     }

@@ -43,6 +43,7 @@
 
   <ItemGroup>
     <Using Include="Nexus.UI.Shell" />
+    <Using Include="OrbitOS.Core" />
   </ItemGroup>
 
   <ItemGroup>
@@ -52,6 +53,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\external\Nexus\src\Nexus.Core\Nexus.Core.csproj" />
     <ProjectReference Include="..\..\external\Nexus\src\Nexus.UI\Nexus.UI.csproj" />
+    <ProjectReference Include="..\OrbitOS.Core\OrbitOS.Core.csproj" />
     <ProjectReference Include="..\SignalThread.Orbit\SignalThread.Orbit.csproj" />
     <ProjectReference Include="..\StarCitizen.Community\StarCitizen.Community.csproj" />
   </ItemGroup>

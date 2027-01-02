@@ -198,15 +198,6 @@ public class FixtureTests
         Assert.Equal(ScLocomotion.Unknown, dead.Actor!.LocomotionState);
         Assert.Equal("", dead.Actor.Locomotion);
     }
-
-    [Fact]
-    public void Combat_alerts_fire_from_the_fixture()
-    {
-        var alerts = new ScAlertMonitor();
-        var raised = TelemetryFixtures.Replay("combat").SelectMany(s => alerts.Update(s)).Select(a => a.Kind).ToList();
-        Assert.Contains(ScAlertKind.MissileWarning, raised);
-        Assert.Contains(ScAlertKind.ShieldsDown, raised);
-    }
 }
 
 public class PresenceTests
@@ -381,18 +372,5 @@ public class ContractLatchTests
         var snap = s.Apply(new TelemetryStreamResponse { Actor = new ActorFrame { Vitals = new ActorVitals { HeartRate = 80 } } }, DateTimeOffset.Now);
         Assert.Equal("Haul", snap.Actor!.TrackedContract!.Details!.Title);
         Assert.Equal(80, snap.Actor.HeartRate);
-    }
-}
-
-public class AlertPauseTests
-{
-    [Fact]
-    public void Alerts_hold_while_loading()
-    {
-        var alerts = new ScAlertMonitor();
-        var low = new ScActor(new ScGauge(5, 100), null, null, null, null, 0, 0, "", "", "", 0, 0, false);
-        var loading = new ScTelemetrySnapshot(null, low, [], 1, DateTimeOffset.Now) { Game = new ScGameInfo(ScGameState.Loading, false, null) };
-        Assert.Empty(alerts.Update(loading));
-        Assert.Contains(alerts.Update(loading with { Game = new ScGameInfo(ScGameState.InGame, false, null) }), a => a.Kind == ScAlertKind.HealthLow);
     }
 }

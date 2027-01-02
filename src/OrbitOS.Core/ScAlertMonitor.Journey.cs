@@ -1,4 +1,6 @@
-namespace SignalThread.Orbit.Telemetry;
+using SignalThread.Orbit.Telemetry;
+
+namespace OrbitOS.Core;
 
 // The journey alerts: quantum arrival, the tracked contract (objectives and time left), CrimeStat and armistice.
 // Most are one-off notices (returned once, never listed in Active); a CrimeStat is a condition that holds.

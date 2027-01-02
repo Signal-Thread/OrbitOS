@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/OrbitOS.App/OrbitOS.App.csproj" />
     <Project Path="src/OrbitOS.Cli/OrbitOS.Cli.csproj" />
+    <Project Path="src/OrbitOS.Core/OrbitOS.Core.csproj" />
     <Project Path="src/SignalThread.Orbit/SignalThread.Orbit.csproj" />
     <Project Path="src/StarCitizen.Community/StarCitizen.Community.csproj" />
   </Folder>
@@ -17,6 +18,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/OrbitOS.App.Tests/OrbitOS.App.Tests.csproj" />
     <Project Path="tests/OrbitOS.Cli.Tests/OrbitOS.Cli.Tests.csproj" />
+    <Project Path="tests/OrbitOS.Core.Tests/OrbitOS.Core.Tests.csproj" />
     <Project Path="tests/SignalThread.Orbit.Tests/SignalThread.Orbit.Tests.csproj" />
     <Project Path="tests/StarCitizen.Community.Tests/StarCitizen.Community.Tests.csproj" />
   </Folder>

@@ -14,7 +14,7 @@ using var actions = new ScGameActions(passphrase: () => ScPassphraseLocator.Find
 // To build your buttons: what the running game allows right now.
 var list = await actions.ListAsync();
 if (list.Outcome != ScActionOutcome.Ok) Console.WriteLine(list.Message);
-foreach (var action in list.Actions) Console.WriteLine($"{action.Name}: {action.DisplayName}");
+foreach (var action in list.Actions) Console.WriteLine($"{action.Category}: {action.Name}");
 
 // In a button's click handler, and nowhere else.
 async Task OnLightsClicked()
@@ -37,7 +37,7 @@ A hold lasts 10 seconds at most. The other outcomes come from the game, for exam
 ## Show the state on the button
 
 ```csharp
-var state = ScActionMirror.For("v_lights", client.Snapshot);   // null when telemetry doesn't show it
+var lightsOn = client.Snapshot.Vehicle?.LightsOn;   // null when you aren't in a vehicle
 ```
 
 This is for display only. Use it to draw the button, never to decide whether to press it.

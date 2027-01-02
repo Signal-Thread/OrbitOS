@@ -35,7 +35,11 @@ or captures network traffic. Details of every card and alert are in [STAR_CITIZE
 - **Reading the screen** (opt-in, default off, one switch each in Settings → Screen reading) sends nothing, but it watches your
   screen while Star Citizen is the window in front. Each reader looks at one part of the game's window about every 3 seconds for a
   heading, and only while that is there, about once a second, at the heading and the part it reads:
-  - *Blueprints*: FABRICATION KIOSK in the top left, then the selected blueprint's name. It asks before adding it to the Owned list.
+  - *Blueprints*: FABRICATION KIOSK in the top left, then the selected blueprint's name, once or twice a second (it checks every few
+    seconds that the words are still there). It asks before adding one to the Owned list. It asks about every one you select, so you
+    can click through several and answer later; leave each selected for about two seconds. When it does not ask, the Blueprints card
+    says why: you have that one already, you said you don't have it, or its name could not be matched, with the text it read. That
+    text is only shown there, never saved or sent. While the fabricator is open, the other readers wait.
   - *Reputation*: the tabs CAREER and DOSSIER of the mobiGlas, then the faction's page below them.
   - *Mining signature*: no heading; the middle of the window about once a second, only while telemetry says you scan or mine.
   - *Refinery jobs*: REFINEMENT CENTER near the top, then most of the window.

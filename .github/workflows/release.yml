@@ -65,11 +65,12 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       # E.g. 0.1.0-orbitos.1.10.0: new for every release, because NuGet caches a version it has seen, and
-      # never a version that nuget.org will get.
+      # never a version that nuget.org will get. The variable must not be called VERSION: MSBuild reads environment
+      # variables as properties, so it would set the package's whole Version and the suffix would be ignored.
       - name: Pack
         env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: dotnet pack src/SignalThread.Orbit --configuration Release --output artifacts --version-suffix "orbitos.$VERSION"
+          APP_VERSION: ${{ needs.version.outputs.version }}
+        run: dotnet pack src/SignalThread.Orbit --configuration Release --output artifacts --version-suffix "orbitos.$APP_VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-SignalThread.Orbit

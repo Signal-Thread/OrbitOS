@@ -18,6 +18,9 @@ public sealed class ScreenReaders : IDisposable
     /// <summary>How long after a look at an open one the next one is.</summary>
     internal static readonly TimeSpan ReadingPause = TimeSpan.FromMilliseconds(700);
 
+    /// <summary>How often it checks whose turn it is. Short, so that one just turned on, or in a hurry, does not wait.</summary>
+    internal static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(100);
+
     private readonly IScreenReader _screen;
     private readonly ScreenPage[] _pages;
     private CancellationTokenSource? _running;
@@ -93,12 +96,12 @@ public sealed class ScreenReaders : IDisposable
                 {
                     if (ct.IsCancellationRequested) return;
                     if (!page.IsOn || page.Due > clock.GetTimestamp()) continue;
+                    // The fabricator fills the window. Looking for another screen takes time in which the player's next choice goes unread.
+                    if (Fabricator.IsOpen && page != Fabricator) continue;
                     page.Look(_screen);
-                    var pause = page.IsOpen ? ReadingPause : WaitingPause;
-                    page.Due = clock.GetTimestamp() + (long)(pause.TotalSeconds * clock.TimestampFrequency);
+                    page.Due = clock.GetTimestamp() + (long)(page.Pause.TotalSeconds * clock.TimestampFrequency);
                 }
-                // Short, so that one just turned on does not wait for another's turn.
-                await Task.Delay(ReadingPause / 2, clock, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                await Task.Delay(Tick, clock, ct).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
         }
         catch (Exception ex)

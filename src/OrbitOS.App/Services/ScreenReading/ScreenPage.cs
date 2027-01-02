@@ -30,6 +30,9 @@ public abstract class ScreenPage
     /// <summary>When it is to be looked at next, in the clock's timestamps.</summary>
     internal long Due { get; set; }
 
+    /// <summary>How long after a look the next one is.</summary>
+    internal virtual TimeSpan Pause => IsOpen ? ScreenReaders.ReadingPause : ScreenReaders.WaitingPause;
+
     /// <summary>It was open at the last look.</summary>
     internal bool IsOpen => _open;
 
@@ -95,6 +98,18 @@ public abstract class ScreenPage<T> : ScreenPage where T : class
                 _seen.Enqueue(read);
             }
             _last = read;
+        }
+    }
+
+    /// <summary>
+    /// Reports this, unless the page was turned off since: <see cref="ScreenPage.Turn"/> cancels first and then drops what nobody
+    /// took, so nothing read before it can turn up after it.
+    /// </summary>
+    internal void Publish(T read, CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            if (!ct.IsCancellationRequested) _seen.Enqueue(read);
         }
     }
 

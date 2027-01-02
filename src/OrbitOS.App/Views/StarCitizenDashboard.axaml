@@ -6,6 +6,7 @@
              xmlns:res="clr-namespace:OrbitOS.App.Resources"
              xmlns:views="clr-namespace:OrbitOS.App.Views"
              xmlns:cards="clr-namespace:OrbitOS.App.Views.Cards"
+             xmlns:settings="clr-namespace:OrbitOS.App.Settings"
              xmlns:uex="clr-namespace:StarCitizen.Community.Uex;assembly=StarCitizen.Community"
              x:Class="OrbitOS.App.Views.StarCitizenDashboard"
              x:DataType="vm:StarCitizenViewModel">
@@ -412,12 +413,18 @@
                     </StackPanel>
                     <Button Classes="mini" Content="Follow my refinery jobs…" IsVisible="{Binding Sc.CanTurnOnRefinery}" Margin="0,0,0,10"
                             Click="OnTurnOnReader" Tag="{x:Static vm:ScreenFeature.Refinery}" ToolTip.Tip="Needs to watch your screen. Explains how before it starts." />
-                    <StackPanel IsVisible="{Binding Sc.RefineryLines.Count}" Margin="0,0,0,10">
+                    <StackPanel IsVisible="{Binding Sc.RefineryOrders.Count}" Margin="0,0,0,10">
                       <TextBlock Classes="label" Text="REFINERY" FontSize="11" LetterSpacing="1" />
-                      <ItemsControl ItemsSource="{Binding Sc.RefineryLines}">
+                      <ItemsControl x:Name="RefineryOrders" ItemsSource="{Binding Sc.RefineryOrders}">
                         <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="x:String">
-                            <TextBlock Classes="scvalue" Text="{Binding}" Foreground="{StaticResource Good}" Margin="0,2" />
+                          <DataTemplate x:DataType="settings:RefineryOrder">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2">
+                              <TextBlock Classes="scvalue" Text="{Binding Line}" Foreground="{StaticResource Good}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                              <Button Grid.Column="1" Classes="mini" Content="Collected" VerticalAlignment="Center"
+                                      ToolTip.Tip="Take it off the list. Game.log doesn't say when you collect an order. What still waits is listed again when you next start the game."
+                                      AutomationProperties.Name="{Binding Text, StringFormat='Collected: {0}'}"
+                                      Command="{Binding #RefineryOrders.((vm:ScMiningCard)DataContext).Sc.CollectRefineryOrderCommand}" CommandParameter="{Binding}" />
+                            </Grid>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
@@ -515,6 +522,8 @@
                     </Grid>
                     <TextBlock Classes="label" Text="{Binding ReaderProblem}" TextWrapping="Wrap" Margin="0,0,0,8"
                                IsVisible="{Binding ReaderProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="label" Text="{Binding ReaderNote}" TextWrapping="Wrap" Margin="0,0,0,8"
+                               IsVisible="{Binding ReaderNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <StackPanel IsVisible="{Binding HasSeen}" Margin="0,0,0,12">
                       <TextBlock Classes="label" Text="SEEN AT THE FABRICATOR. DO YOU HAVE THESE?" FontSize="11" LetterSpacing="1" TextWrapping="Wrap" />
                       <ItemsControl x:Name="BlueprintsSeen" ItemsSource="{Binding Seen}">

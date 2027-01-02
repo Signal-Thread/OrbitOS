@@ -463,7 +463,7 @@ public sealed partial class StarCitizenViewModel : ObservableObject, IDisposable
         foreach (var c in s.ActiveContracts.Values.OrderBy(c => c.AcceptedAt))
         {
             lines.Add($"{c.Title}  ({Elapsed(now - c.AcceptedAt)})");
-            lines.AddRange(ScreenLines(c, s.ActiveContracts.Values, now));
+            lines.AddRange(ScreenLines(c, now));
             lines.AddRange(c.Objectives.Select(o => (o.Done ? "   ✓ " : "   ○ ") + o.Objective));
         }
         SyncLines(ContractLines, lines, ref _contractsKey);

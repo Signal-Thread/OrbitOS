@@ -157,6 +157,40 @@ public sealed class ContractReaderTests
         Assert.Single(vm.ContractLines);
     }
 
+    [Theory]
+    [InlineData("Shipment Recovery Tier I", "Shipment Recovery Tier II", "Shipment Recovery Tier I", 1)]
+    [InlineData("Shipment Recovery Tier I", "Shipment Recovery Tier II", "Shipment Recovery Tier IT", 0)]   // either of them
+    [InlineData("Shipment Recovery", "SHIPMENT RECOVERY", "Shipment Recovery", 0)]
+    [InlineData("Shipment Recovery Tier I", "Ship in Distress", "Shipment Recovery Tier l", 1)]
+    public void A_page_says_what_one_contract_pays_when_titles_are_alike(string title, string other, string read, int shown)
+    {
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        using var vm = new StarCitizenViewModel(() => new OrbitOSSettings()) { Screen = new(new FakeScreen()), Clock = () => now };
+        vm.ApplyLogEvent(new ContractUpdated(now.AddMinutes(-2), ContractChange.Accepted, title, "a"));
+        vm.ApplyLogEvent(new ContractUpdated(now.AddMinutes(-1), ContractChange.Accepted, other, "b"));
+        vm.NoteContract(new(read, false, 88_000, "Covalex", null, []));
+        vm.ShowSession();
+        Assert.Equal(shown, vm.ContractLines.Count(l => l.Contains("88,000", StringComparison.Ordinal)));
+        if (shown > 0) Assert.Contains("88,000", vm.ContractLines[1], StringComparison.Ordinal);
+
+        // Still not the other one's once the one it was about is done.
+        vm.ApplyLogEvent(new ContractUpdated(now, ContractChange.Completed, title, "a"));
+        vm.ShowSession();
+        Assert.Single(vm.ContractLines);
+    }
+
+    [Fact]
+    public void An_offer_with_the_very_title_counts_before_one_that_is_alike()
+    {
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        using var vm = new StarCitizenViewModel(() => new OrbitOSSettings()) { Screen = new(new FakeScreen()), Clock = () => now };
+        vm.NoteContract(Offer("Shipment Recovery Tier I", 88_000));
+        vm.NoteContract(Offer("Shipment Recovery Tier II", 20_000));
+        vm.ApplyLogEvent(new ContractUpdated(now.AddSeconds(5), ContractChange.Accepted, "Shipment Recovery Tier I", "a"));
+        vm.ShowSession();
+        Assert.Contains("   88,000 aUEC · Covalex", vm.ContractLines);
+    }
+
     [Fact]
     public void An_offer_that_is_looked_at_for_long_still_counts()
     {

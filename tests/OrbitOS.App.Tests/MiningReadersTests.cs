@@ -1,8 +1,10 @@
+using OrbitOS.App.Services;
 using OrbitOS.App.Services.Mining;
 using OrbitOS.App.Services.ScreenReading;
 using OrbitOS.App.Settings;
 using OrbitOS.App.ViewModels;
 using SignalThread.Orbit.GameLog;
+using SignalThread.Orbit.Telemetry;
 
 namespace OrbitOS.App.Tests;
 
@@ -166,6 +168,31 @@ public sealed class MiningReadersTests
         vm.ApplyLogEvent(new HudNotification(now, text, null));
         Assert.Equal(same ? 0 : 1, vm.RefineryLines.Count);
         Assert.Equal(same ? now : now.AddMinutes(1), Assert.Single(settings.RefineryJobs).DoneAt);
+    }
+
+    private sealed class NoTelemetry : ITelemetryStream
+    {
+        public ScTelemetryStatus Status => ScTelemetryStatus.Connecting;
+        public ScTelemetrySnapshot Snapshot => ScTelemetrySnapshot.Empty;
+        public string? LastError => null;
+        public Task RunAsync(CancellationToken ct) => Task.CompletedTask;
+    }
+
+    [Theory]
+    [InlineData("LIVE", 0)]
+    [InlineData("PTU", 1)]
+    public void A_message_on_a_test_server_is_not_about_a_job_on_the_list(string channel, int listed)
+    {
+        var settings = new OrbitOSSettings();
+        var now = new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+        using var vm = new StarCitizenViewModel(() => settings) { Screen = new(new FakeScreen()), Clock = () => now };
+        vm.NoteRefineryJobs(new("ARC-L1", [new("Gold", TimeSpan.FromMinutes(1))]));
+        vm.Feeds.OpenTelemetry = _ => new NoTelemetry();
+        vm.Feeds.FindGameLog = _ => Path.Combine(Path.GetTempPath(), "no-such-game", channel, "Game.log");
+        vm.Feeds.Start();
+        vm.ApplyLogEvent(new HudNotification(now, "A Refinery Work Order has been Completed at ARC-L1", null));
+        Assert.Equal(listed, vm.RefineryLines.Count);
+        Assert.Equal(now.AddMinutes(listed), Assert.Single(settings.RefineryJobs).DoneAt);
     }
 
     [Fact]

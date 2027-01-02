@@ -73,6 +73,9 @@ public static partial class ContractScreen
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    /// <summary>Whether the two are one title, but for spaces, capitals and punctuation.</summary>
+    public static bool IsVeryTitle(string read, string title) => BlueprintCatalog.Plain(read) == BlueprintCatalog.Plain(title);
+
     /// <summary>Whether the game's log or telemetry means the contract with this title. A letter or two can be misread.</summary>
     public static bool IsSameTitle(string read, string title)
     {

@@ -279,12 +279,13 @@ public sealed partial class StarCitizenViewModel
 
     /// <summary>
     /// Game.log says that a job is done. True when it is one on the list, which says so itself: the terminal shows
-    /// minutes, so the two can be a little apart. A message that says "at" some place is only about a job there.
+    /// minutes, so the two can be a little apart. A message that says "at" some place is only about a job there, and one on a
+    /// test server about none: the list is of the live game.
     /// </summary>
     private bool IsKnownRefineryJob(string text, DateTimeOffset at)
     {
         var place = text.LastIndexOf(" at ", StringComparison.OrdinalIgnoreCase) is >= 0 and var i ? BlueprintCatalog.Plain(text[(i + 4)..]) : "";
-        if (OnSample || _settings().RefineryJobs.Where(j => (j.DoneAt - at).Duration() < SameJob && IsThere(j.Station)).MinBy(j => (j.DoneAt - at).Duration()) is not { } job) return false;
+        if (OnSample || OnTestServer || _settings().RefineryJobs.Where(j => (j.DoneAt - at).Duration() < SameJob && IsThere(j.Station)).MinBy(j => (j.DoneAt - at).Duration()) is not { } job) return false;
         if (!job.Announced) job.DoneAt = at;   // said at the next tick
         return true;
 

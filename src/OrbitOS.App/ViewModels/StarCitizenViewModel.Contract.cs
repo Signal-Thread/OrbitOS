@@ -55,6 +55,9 @@ public sealed partial class StarCitizenViewModel
     /// <summary>The offer behind each contract that was accepted while it was on the screen.</summary>
     private readonly Dictionary<(string Title, DateTimeOffset AcceptedAt), ContractReading> _acceptedOffers = [];
 
+    /// <summary>The titles of all contracts the log said were accepted.</summary>
+    private readonly HashSet<string> _acceptedTitles = new(StringComparer.Ordinal);
+
     /// <summary>Keeps what the contracts page said, until OrbitOS closes.</summary>
     internal void NoteContract(ContractReading read)
     {
@@ -77,28 +80,40 @@ public sealed partial class StarCitizenViewModel
     {
         if (e is not ContractUpdated { Change: ContractChange.Accepted } accepted) return;
         var at = accepted.Timestamp;
-        if (_contractsRead.FindLast(r => r.Read.IsOffer && r.At <= at && at - r.Until <= LookingAt && ContractScreen.IsSameTitle(r.Read.Title, accepted.Title)) is { Read: { } offer })
+        _acceptedTitles.Add(accepted.Title);
+        // One with the very title, or else one that is alike.
+        if (_contractsRead.Where(r => r.Read.IsOffer && r.At <= at && at - r.Until <= LookingAt && IsAbout(r.Read.Title, accepted.Title))
+                .OrderBy(r => ContractScreen.IsVeryTitle(r.Read.Title, accepted.Title)).LastOrDefault() is { Read: { } offer })
             _acceptedOffers[(accepted.Title, at)] = offer;
         _contractsRead.RemoveAll(r => r.Read.IsOffer && r.At <= at);
+    }
+
+    /// <summary>
+    /// Whether a title on the page means this contract, and no other that was accepted: "Tier I" misread can be "Tier II". Also
+    /// those that are done count, since the page may have been read before.
+    /// </summary>
+    private bool IsAbout(string read, string title)
+    {
+        var very = _acceptedTitles.Where(t => ContractScreen.IsVeryTitle(read, t)).ToList();
+        return (very.Count > 0 ? very : _acceptedTitles.Where(t => ContractScreen.IsSameTitle(read, t)).ToList()) is [var one] && one == title;
     }
 
     /// <summary>
     /// What was read about a contract the player has: from the page of that contract itself, or else its offer. Null when they do
     /// not pay the same: then one of them is another contract with its title, or misread.
     /// </summary>
-    private (ContractReading Read, DateTimeOffset At)? ReadOf(ScContract contract, IEnumerable<ScContract> active)
+    private (ContractReading Read, DateTimeOffset At)? ReadOf(ScContract contract)
     {
         if (OnSample) return (ScSampleScreen.Contract(contract.Title), Clock());
-        var found = active.Count(c => c.Title == contract.Title) > 1 ? []
-            : _contractsRead.Where(r => !r.Read.IsOffer && r.At >= contract.AcceptedAt && ContractScreen.IsSameTitle(r.Read.Title, contract.Title)).Select(r => (r.Read, r.At)).ToList();
+        var found = _contractsRead.Where(r => !r.Read.IsOffer && r.At >= contract.AcceptedAt && IsAbout(r.Read.Title, contract.Title)).Select(r => (r.Read, r.At)).ToList();
         if (_acceptedOffers.TryGetValue((contract.Title, contract.AcceptedAt), out var offer)) found.Insert(0, (offer, contract.AcceptedAt));
         return found.Select(r => r.Read.Reward).Distinct().Count() == 1 ? found[^1] : null;
     }
 
     /// <summary>The lines about a contract that come from the screen.</summary>
-    private IEnumerable<string> ScreenLines(ScContract contract, IEnumerable<ScContract> active, DateTimeOffset now)
+    private IEnumerable<string> ScreenLines(ScContract contract, DateTimeOffset now)
     {
-        if (ReadOf(contract, active) is not var (read, at)) yield break;
+        if (ReadOf(contract) is not var (read, at)) yield break;
         yield return $"   {read.Reward.ToString("N0", Inv)} aUEC" + (read.Giver.Length > 0 ? $" · {read.Giver}" : "")
             + (at + read.Left - now is { } left ? left > TimeSpan.Zero ? $" · {Elapsed(left)} left" : " · out of time" : "");
         if (read.DropOffs.Count > 0) yield return $"   Deliver to {string.Join(", ", read.DropOffs)}";
